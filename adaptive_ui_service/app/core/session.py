@@ -14,6 +14,8 @@ class Session:
     user_id: int
     created_at: datetime
     last_accessed: datetime
+    project_id: int | None = None
+    api_token: str | None = None
 
 
 class SessionStore:
@@ -21,7 +23,12 @@ class SessionStore:
         self._sessions: dict[str, Session] = {}
         self._lock = Lock()
 
-    def create_session(self, user_id: int) -> Session:
+    def create_session(
+        self,
+        user_id: int,
+        project_id: int | None = None,
+        api_token: str | None = None,
+    ) -> Session:
         now = datetime.now(timezone.utc)
 
         session = Session(
@@ -29,6 +36,8 @@ class SessionStore:
             user_id=user_id,
             created_at=now,
             last_accessed=now,
+            project_id=project_id,
+            api_token=api_token,
         )
 
         with self._lock:
