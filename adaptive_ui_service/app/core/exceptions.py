@@ -34,6 +34,8 @@ class NormalizationError(APIError):
     status_code = 502
     error_code = "NORMALIZATION_ERROR"
     default_message = "Intent normalization failed"
+
+
 class IndexNotFoundError(APIError):
     status_code = 503
     error_code = "RETRIEVAL_INDEX_NOT_FOUND"
