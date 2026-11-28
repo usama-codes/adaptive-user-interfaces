@@ -1,0 +1,135 @@
+from adaptive_ui_service.app.models.capability import Capability
+from adaptive_ui_service.app.models.retrieval import ScoredCapability
+from adaptive_ui_service.app.services import router
+from adaptive_ui_service.app.services.fast_path_service import FastPathService
+from adaptive_ui_service.app.services.permissions_service import PermissionSet
+
+
+class StubRetriever:
+    def __init__(self, results: list[ScoredCapability]) -> None:
+        self._results = results
+        self.calls: list[tuple[str, int]] = []
+
+    def retrieve(self, query: str, k: int = 5) -> list[ScoredCapability]:
+        self.calls.append((query, k))
+        return list(self._results[:k])
+
+
+VALID_INTENT = {
+    "action": "hide",
+    "target_capability_id": "column_hide_assignee",
+    "destination": None,
+    "confidence": 0.95,
+    "clarification_question": None,
+}
+
+
+def test_route_returns_ok_on_fast_path_hit(capabilities: list[Capability]) -> None:
+    retriever = StubRetriever(
+        [ScoredCapability(capability=capabilities[0], score=0.92)]
+    )
+    fast_path = FastPathService(retriever=retriever, threshold=0.80, candidate_k=10)
+    permissions = PermissionSet(
+        user_id=1,
+        project_id=10,
+        permissions=["view_work_packages"],
+    )
+
+    decision = router.route(
+        VALID_INTENT,
+        permissions,
+        fast_path,
+        query_text="Hide the Assignee column",
+    )
+
+    assert decision.status == "ok"
+    assert decision.intent == VALID_INTENT
+    assert decision.capability == capabilities[0]
+    assert decision.message == capabilities[0].name
+    assert retriever.calls == [("Hide the Assignee column", 10)]
+
+
+def test_route_returns_slow_path_placeholder_on_low_confidence(
+    capabilities: list[Capability],
+) -> None:
+    retriever = StubRetriever(
+        [ScoredCapability(capability=capabilities[0], score=0.61)]
+    )
+    fast_path = FastPathService(retriever=retriever, threshold=0.80, candidate_k=10)
+    permissions = PermissionSet(
+        user_id=1,
+        project_id=10,
+        permissions=["view_work_packages"],
+    )
+
+    decision = router.route(VALID_INTENT, permissions, fast_path)
+
+    assert decision.status == "fallback"
+    assert decision.intent == VALID_INTENT
+    assert decision.capability is None
+    assert decision.message == router.SLOW_PATH_PLACEHOLDER_MESSAGE
+    assert retriever.calls == [("hide column hide assignee", 10)]
+
+
+def test_route_returns_rejected_on_permission_filtered(
+    capabilities: list[Capability],
+) -> None:
+    elevated = capabilities[4]
+    retriever = StubRetriever([ScoredCapability(capability=elevated, score=0.94)])
+    fast_path = FastPathService(retriever=retriever, threshold=0.80, candidate_k=10)
+    permissions = PermissionSet(
+        user_id=2,
+        project_id=10,
+        permissions=["view_work_packages"],
+    )
+
+    decision = router.route(
+        {
+            "action": "move",
+            "target_capability_id": elevated.capability_id,
+            "destination": "sidebar",
+            "confidence": 0.93,
+            "clarification_question": None,
+        },
+        permissions,
+        fast_path,
+        query_text="Move the project summary widget",
+    )
+
+    assert decision.status == "rejected"
+    assert decision.capability is None
+    assert decision.message == router.PERMISSION_REJECTED_MESSAGE
+
+
+def test_route_short_circuits_normalization_fallback(
+    capabilities: list[Capability],
+) -> None:
+    retriever = StubRetriever(
+        [ScoredCapability(capability=capabilities[0], score=0.99)]
+    )
+    fast_path = FastPathService(retriever=retriever, threshold=0.80, candidate_k=10)
+    permissions = PermissionSet(
+        user_id=1,
+        project_id=10,
+        permissions=["view_work_packages"],
+    )
+    fallback_intent = {
+        "action": "clarify",
+        "target_capability_id": None,
+        "destination": None,
+        "confidence": 0.1,
+        "clarification_question": "I couldn't understand that request. Try rephrasing.",
+    }
+
+    decision = router.route(
+        fallback_intent,
+        permissions,
+        fast_path,
+        query_text="asdf qwer",
+    )
+
+    assert decision.status == "fallback"
+    assert decision.intent == fallback_intent
+    assert decision.capability is None
+    assert decision.message == "I couldn't understand that request. Try rephrasing."
+    assert retriever.calls == []

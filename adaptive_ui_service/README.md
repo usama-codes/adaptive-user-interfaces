@@ -42,3 +42,26 @@ Expected response:
 ```json
 {"status":"ok","version":"0.1.0"}
 ```
+
+## Required `.env` values
+
+Fill these in `adaptive_ui_service/.env` (copied from `.env.example`):
+
+- `OPENPROJECT_URL` (e.g. `http://localhost:3000`)
+- `OPENPROJECT_API_TOKEN` (OpenProject API token; ensure the test user is a member of the target project, e.g. `Project admin` on project `1`, and that OpenProject includes this repo's `lib/api/v3/roles/role_representer.rb`)
+- `GEMINI_API_KEY`
+- `GEMINI_MODEL` (default `gemini-2.5-flash`)
+
+## Quick pipeline test (`POST /session` → `POST /intent`)
+
+```bash
+SESSION_ID=$(curl -s -X POST http://127.0.0.1:8000/session \
+  -H "Content-Type: application/json" \
+  -d '{"project_id": 1}' | python3 -c "import sys, json; print(json.load(sys.stdin)['session_id'])")
+
+curl -s -X POST http://127.0.0.1:8000/intent \
+  -H "Content-Type: application/json" \
+  -d "{\"session_id\": \"$SESSION_ID\", \"raw_text\": \"Hide the Assignee column in the work-package list\", \"project_id\": 1}"
+```
+
+To test a different OpenProject user (e.g. a viewer), pass `-H "Authorization: Bearer <token>"` to `POST /session`. See `adaptive_ui_service/CONTRACTS.md` for full request/response contracts.

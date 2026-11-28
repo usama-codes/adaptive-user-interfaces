@@ -6,22 +6,48 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from loguru import logger
 
-from adaptive_ui_service.app.core import exceptions, logging_config
+from adaptive_ui_service.app.core import dependencies, exceptions, logging_config
 from adaptive_ui_service.app.core.config import settings
+from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.models.capability import load_manifest
+from adaptive_ui_service.app.models.retrieval import ScoredCapability
 from adaptive_ui_service.app.routes.health import router as health_router
 from adaptive_ui_service.app.routes.intent import router as intent_router
-from adaptive_ui_service.app.services.retrieval_service import RetrievalService
+from adaptive_ui_service.app.routes.session import router as session_router
+from adaptive_ui_service.app.services import fast_path_service
+
+get_capabilities = dependencies.get_capabilities
+get_fast_path_service = dependencies.get_fast_path_service
+get_openproject_client = dependencies.get_openproject_client
+get_retrieval_service = dependencies.get_retrieval_service
+
+__all__ = [
+    "app",
+    "create_app",
+    "get_capabilities",
+    "get_fast_path_service",
+    "get_openproject_client",
+    "get_retrieval_service",
+]
+
+
+class _EmptyRetriever:
+    def retrieve(self, query: str, k: int = 5) -> list[ScoredCapability]:
+        return []
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     capabilities = load_manifest()
     try:
-        retrieval_service = RetrievalService.from_artifacts(
-            index_dir=settings.index_dir,
-            capabilities=capabilities,
-            model_name=settings.embedding_model_name,
+        from adaptive_ui_service.app.services.retrieval_service import RetrievalService
+
+        retrieval_service: fast_path_service.Retriever = (
+            RetrievalService.from_artifacts(
+                index_dir=settings.index_dir,
+                capabilities=capabilities,
+                model_name=settings.embedding_model_name,
+            )
         )
     except exceptions.IndexNotFoundError:
         logger.warning(
@@ -29,13 +55,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             "to enable capability retrieval"
         )
         retrieval_service = RetrievalService.empty()
+    except ModuleNotFoundError as exc:
+        logger.warning(
+            f"Retrieval dependency missing ({exc.name}); capability retrieval disabled"
+        )
+        retrieval_service = _EmptyRetriever()
 
+    openproject_client = OpenProjectClient()
+    app.state.capabilities = capabilities
     app.state.retrieval_service = retrieval_service
-    yield
-
-
-def get_retrieval_service(request: Request) -> RetrievalService:
-    return request.app.state.retrieval_service
+    app.state.fast_path_service = fast_path_service.FastPathService.from_settings(
+        retrieval_service,
+        settings,
+    )
+    app.state.openproject_client = openproject_client
+    try:
+        yield
+    finally:
+        await openproject_client.close()
 
 
 def create_app() -> FastAPI:
@@ -49,6 +86,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(exceptions.APIError, exceptions.api_error_handler)
     app.add_exception_handler(Exception, exceptions.unhandled_exception_handler)
     app.include_router(health_router)
+    app.include_router(session_router)
     app.include_router(intent_router)
 
     @app.exception_handler(HTTPException)

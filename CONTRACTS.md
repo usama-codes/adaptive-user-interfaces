@@ -43,3 +43,24 @@ supplied context raise `NormalizationError`. The API key is read from `GEMINI_AP
 model, base URL, timeout, confidence threshold, and retry cap are configurable with
 `GEMINI_MODEL`, `GEMINI_BASE_URL`, `GEMINI_TIMEOUT`, `INTENT_CONFIDENCE_THRESHOLD`, and
 `INTENT_VALIDATION_MAX_RETRIES`.
+
+## Session & Intent Pipeline (T2.6)
+
+- `POST /session` resolves the current OpenProject user via `GET /api/v3/users/me`,
+  creates an in-memory session, and returns HTTP `201` with
+  `{"session_id": "...", "user_id": 42}`.
+- `POST /intent` accepts `{"session_id": "...", "raw_text": "...", "project_id": 10}`
+  (`project_id` optional), executes `session lookup -> permissions -> normalize ->
+  fast-path lookup`, logs per-stage latencies via `loguru`, and returns HTTP `200` with:
+
+```json
+{
+  "status": "ok | fallback | rejected",
+  "intent": {},
+  "capability": null,
+  "message": "..."
+}
+```
+
+See [`adaptive_ui_service/CONTRACTS.md`](adaptive_ui_service/CONTRACTS.md) for full
+response examples, status rules, and error mappings.
