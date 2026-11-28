@@ -26,8 +26,20 @@ The asynchronous function returns an object matching
 `clarification_question` may be `null`; non-null capability and destination values
 must be present in `user_context`.
 
-Invalid input raises `IntentValidationError`. Missing Gemini configuration, provider
-failures, absent function calls, malformed arguments, schema violations, or references
-outside the supplied context raise `NormalizationError`. The API key is read from
-`GEMINI_API_KEY`; model, base URL, and timeout are configurable with `GEMINI_MODEL`,
-`GEMINI_BASE_URL`, and `GEMINI_TIMEOUT`.
+Invalid input raises `IntentValidationError`. Every model output is validated against
+`adaptive_ui_service/schemas/intent.json` using `jsonschema`. On malformed JSON
+arguments or schema violations, normalization retries up to
+`INTENT_VALIDATION_MAX_RETRIES` times (default `2`, 3 total attempts), feeding the
+validation error back into the prompt and logging `retry_count` via `loguru`. After
+retries are exhausted, it raises `IntentValidationError` (HTTP 422 via the global error
+handler).
+
+Low-confidence (`confidence < INTENT_CONFIDENCE_THRESHOLD`, default `0.5`) or
+unresolvable intents return a schema-valid fallback intent with
+`target_capability_id` and `destination` set to `null` and `clarification_question` set
+to `"I couldn't understand that request. Try rephrasing."`. Missing Gemini
+configuration, provider failures, absent function calls, or references outside the
+supplied context raise `NormalizationError`. The API key is read from `GEMINI_API_KEY`;
+model, base URL, timeout, confidence threshold, and retry cap are configurable with
+`GEMINI_MODEL`, `GEMINI_BASE_URL`, `GEMINI_TIMEOUT`, `INTENT_CONFIDENCE_THRESHOLD`, and
+`INTENT_VALIDATION_MAX_RETRIES`.
