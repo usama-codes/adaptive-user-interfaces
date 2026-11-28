@@ -21,6 +21,16 @@ is not cached locally. Set `EMBEDDING_MODEL_NAME` in
 stored in `adaptive_ui_service/data/index/` and is not committed; rebuild it
 after changing the capability manifest or model.
 
+## Fast-path configuration
+
+`FAST_PATH_THRESHOLD` sets the minimum cosine-similarity score for a capability
+to be returned as a hit. It defaults to `0.80` and accepts values from `0.0` to
+`1.0`; scores are similarities, not probabilities.
+
+`FAST_PATH_CANDIDATE_K` sets how many ranked candidates are checked for a
+permitted match. It defaults to `10` and must be at least `1`. Values below the
+manifest size can miss a permitted capability ranked below the candidate limit.
+
 The service listens on `http://127.0.0.1:8000`. Verify it with:
 
 ```bash

@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,6 +15,8 @@ class Settings(BaseSettings):
     openproject_api_token: str = ""
     embedding_model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
     index_dir: Path = Path(__file__).resolve().parents[2] / "data" / "index"
+    fast_path_threshold: float = Field(default=0.80, ge=0.0, le=1.0)
+    fast_path_candidate_k: int = Field(default=10, ge=1)
 
     model_config = SettingsConfigDict(
         env_file="adaptive_ui_service/.env",

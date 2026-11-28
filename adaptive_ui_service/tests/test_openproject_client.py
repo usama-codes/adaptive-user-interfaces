@@ -20,7 +20,7 @@ async def test_get_success() -> None:
         await client.close()
 
     assert result == {"id": 1, "name": "Ada"}
-    assert route.calls[0].request.headers["Authorization"] == "Token test-token"
+    assert route.calls[0].request.headers["Authorization"] == "Bearer test-token"
 
 
 @pytest.mark.asyncio
