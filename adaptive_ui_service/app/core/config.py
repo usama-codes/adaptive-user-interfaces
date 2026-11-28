@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     port: int = 8000
     openproject_url: str = "http://localhost:3000"
     openproject_api_token: str = ""
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    gemini_timeout: float = 30.0
     embedding_model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
     index_dir: Path = Path(__file__).resolve().parents[2] / "data" / "index"
     fast_path_threshold: float = Field(default=0.80, ge=0.0, le=1.0)
