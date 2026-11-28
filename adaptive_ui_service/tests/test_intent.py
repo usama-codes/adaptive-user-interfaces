@@ -1,52 +1,358 @@
-import pytest
-from fastapi.testclient import TestClient
+import json
+from io import StringIO
 
+import httpx
+import pytest
+import respx
+from fastapi.testclient import TestClient
+from loguru import logger
+
+from adaptive_ui_service.app.core import dependencies
+from adaptive_ui_service.app.core.config import Settings
+from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.core.session import SessionStore, get_session_store
 from adaptive_ui_service.app.main import app
+from adaptive_ui_service.app.models.capability import Capability
+from adaptive_ui_service.app.models.retrieval import ScoredCapability
+from adaptive_ui_service.app.services import normalization_service
+from adaptive_ui_service.app.services.fast_path_service import FastPathService
+
+OPENPROJECT_URL = "http://openproject.test"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+
+
+class StubRetriever:
+    def __init__(self, results: list[ScoredCapability]) -> None:
+        self._results = results
+
+    def retrieve(self, query: str, k: int = 5) -> list[ScoredCapability]:
+        return list(self._results[:k])
+
+
+def _gemini_tool_response(intent: dict) -> httpx.Response:
+    return httpx.Response(
+        200,
+        json={
+            "choices": [
+                {
+                    "message": {
+                        "tool_calls": [
+                            {
+                                "function": {
+                                    "name": "normalize_intent",
+                                    "arguments": json.dumps(intent),
+                                }
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+    )
+
+
+def _mock_openproject_permissions(
+    *,
+    project_id: int = 10,
+    role_id: int = 3,
+    permissions: list[str],
+) -> None:
+    respx.get(f"{OPENPROJECT_URL}/api/v3/memberships").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "_embedded": {
+                    "elements": [
+                        {
+                            "_links": {
+                                "project": {
+                                    "href": f"/api/v3/projects/{project_id}",
+                                    "title": "Demo Project",
+                                }
+                            },
+                            "_embedded": {"roles": [{"id": role_id}]},
+                        }
+                    ]
+                }
+            },
+        )
+    )
+    respx.get(f"{OPENPROJECT_URL}/api/v3/roles/{role_id}").mock(
+        return_value=httpx.Response(
+            200,
+            json={"id": role_id, "name": "Role", "permissions": permissions},
+        )
+    )
 
 
 @pytest.fixture
-def client_and_store():
+def pipeline_client(capabilities: list[Capability], monkeypatch: pytest.MonkeyPatch):
     store = SessionStore()
+    retriever_holder = {"results": []}
+    op_client = OpenProjectClient(
+        base_url=OPENPROJECT_URL,
+        api_token="test-op-token",
+        max_retries=0,
+    )
+
+    class DynamicRetriever:
+        def retrieve(self, query: str, k: int = 5) -> list[ScoredCapability]:
+            return list(retriever_holder["results"][:k])
+
+    fast_path = FastPathService(
+        retriever=DynamicRetriever(),
+        threshold=0.80,
+        candidate_k=10,
+    )
+
+    monkeypatch.setattr(
+        normalization_service.config,
+        "get_settings",
+        lambda: Settings(
+            _env_file=None,
+            gemini_api_key="test-gemini-key",
+            gemini_model="gemini-test",
+            gemini_base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+            gemini_timeout=12,
+        ),
+    )
+
     app.dependency_overrides[get_session_store] = lambda: store
+    app.dependency_overrides[dependencies.get_openproject_client] = lambda: op_client
+    app.dependency_overrides[dependencies.get_fast_path_service] = lambda: fast_path
+    app.dependency_overrides[dependencies.get_capabilities] = lambda: capabilities
 
     try:
         with TestClient(app) as client:
-            yield client, store
+            yield client, store, retriever_holder
     finally:
         app.dependency_overrides.clear()
 
 
-def test_valid_intent_returns_202(client_and_store, monkeypatch) -> None:
-    client, store = client_and_store
-    session = store.create_session(user_id=42)
+@respx.mock
+def test_create_session_resolves_openproject_user(pipeline_client) -> None:
+    client, store, _retriever = pipeline_client
+    respx.get(f"{OPENPROJECT_URL}/api/v3/users/me").mock(
+        return_value=httpx.Response(200, json={"id": 42, "name": "Admin User"})
+    )
 
-    updated = []
-    monkeypatch.setattr(
-        store,
-        "update_last_accessed",
-        lambda session_id: updated.append(session_id),
+    response = client.post("/session", json={"project_id": 10})
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["user_id"] == 42
+    assert isinstance(body["session_id"], str) and body["session_id"]
+
+    stored = store.get_session(body["session_id"])
+    assert stored is not None
+    assert stored.user_id == 42
+    assert stored.project_id == 10
+
+
+@respx.mock
+def test_create_session_maps_openproject_auth_error(pipeline_client) -> None:
+    client, _store, _retriever = pipeline_client
+    respx.get(f"{OPENPROJECT_URL}/api/v3/users/me").mock(
+        return_value=httpx.Response(401, json={"message": "Unauthorized"})
+    )
+
+    response = client.post("/session")
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "OPENPROJECT_AUTH_ERROR"
+
+
+@respx.mock
+def test_intent_pipeline_returns_ok_and_logs_stage_latencies(
+    pipeline_client,
+    capabilities: list[Capability],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, store, retriever = pipeline_client
+    session = store.create_session(user_id=42, project_id=10)
+    retriever["results"] = [ScoredCapability(capability=capabilities[0], score=0.93)]
+
+    updated: list[str] = []
+    original_update = store.update_last_accessed
+
+    def track_update(session_id: str) -> None:
+        updated.append(session_id)
+        original_update(session_id)
+
+    monkeypatch.setattr(store, "update_last_accessed", track_update)
+
+    _mock_openproject_permissions(
+        project_id=10,
+        role_id=3,
+        permissions=["view_work_packages"],
+    )
+    normalized_intent = {
+        "action": "hide",
+        "target_capability_id": "column_hide_assignee",
+        "destination": None,
+        "confidence": 0.95,
+        "clarification_question": None,
+    }
+    respx.post(GEMINI_URL).mock(return_value=_gemini_tool_response(normalized_intent))
+
+    stream = StringIO()
+    sink_id = logger.add(stream, serialize=True, level="INFO")
+    try:
+        response = client.post(
+            "/intent",
+            json={
+                "session_id": session.session_id,
+                "raw_text": "Hide the assignee column",
+            },
+        )
+    finally:
+        logger.remove(sink_id)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ok",
+        "intent": normalized_intent,
+        "capability": capabilities[0].model_dump(mode="json"),
+        "message": capabilities[0].name,
+    }
+    assert updated == [session.session_id]
+
+    records = [json.loads(line)["record"] for line in stream.getvalue().splitlines()]
+    pipeline_log = next(
+        record for record in records if record["message"] == "intent_pipeline_completed"
+    )
+    for field in (
+        "session_ms",
+        "permissions_ms",
+        "normalize_ms",
+        "route_ms",
+        "total_ms",
+    ):
+        assert isinstance(pipeline_log["extra"][field], (int, float))
+    assert pipeline_log["extra"]["status"] == "ok"
+
+
+@respx.mock
+def test_intent_pipeline_returns_fallback_on_low_confidence_fast_path(
+    pipeline_client,
+    capabilities: list[Capability],
+) -> None:
+    client, store, retriever = pipeline_client
+    session = store.create_session(user_id=42, project_id=10)
+    retriever["results"] = [ScoredCapability(capability=capabilities[0], score=0.55)]
+
+    _mock_openproject_permissions(
+        project_id=10,
+        role_id=3,
+        permissions=["view_work_packages"],
+    )
+    normalized_intent = {
+        "action": "hide",
+        "target_capability_id": "column_hide_assignee",
+        "destination": None,
+        "confidence": 0.91,
+        "clarification_question": None,
+    }
+    respx.post(GEMINI_URL).mock(return_value=_gemini_tool_response(normalized_intent))
+
+    response = client.post(
+        "/intent",
+        json={
+            "session_id": session.session_id,
+            "raw_text": "Hide the assignee column",
+            "project_id": 10,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "fallback",
+        "intent": normalized_intent,
+        "capability": None,
+        "message": "slow path not available yet",
+    }
+
+
+@respx.mock
+def test_intent_pipeline_returns_fallback_for_gibberish(pipeline_client) -> None:
+    client, store, _retriever = pipeline_client
+    session = store.create_session(user_id=42, project_id=10)
+
+    _mock_openproject_permissions(
+        project_id=10,
+        role_id=3,
+        permissions=["view_work_packages"],
+    )
+    respx.post(GEMINI_URL).mock(
+        return_value=_gemini_tool_response(
+            {
+                "action": "clarify",
+                "target_capability_id": None,
+                "destination": None,
+                "confidence": 0.1,
+                "clarification_question": None,
+            }
+        )
     )
 
     response = client.post(
         "/intent",
         json={
             "session_id": session.session_id,
-            "raw_text": "Create a project plan",
+            "raw_text": "asdf qwer",
         },
     )
 
-    assert response.status_code == 202
-    assert response.json() == {
-        "status": "received",
-        "intent": None,
-        "message": "normalization not yet implemented",
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "fallback"
+    assert body["capability"] is None
+    assert body["message"] == "I couldn't understand that request. Try rephrasing."
+
+
+@respx.mock
+def test_intent_pipeline_returns_rejected_on_permission_filtered(
+    pipeline_client,
+    capabilities: list[Capability],
+) -> None:
+    client, store, retriever = pipeline_client
+    session = store.create_session(user_id=7, project_id=10)
+    elevated = capabilities[4]
+    retriever["results"] = [ScoredCapability(capability=elevated, score=0.95)]
+
+    _mock_openproject_permissions(
+        project_id=10,
+        role_id=4,
+        permissions=["view_work_packages"],
+    )
+    normalized_intent = {
+        "action": "move",
+        "target_capability_id": elevated.capability_id,
+        "destination": "sidebar",
+        "confidence": 0.94,
+        "clarification_question": None,
     }
-    assert updated == [session.session_id]
+    respx.post(GEMINI_URL).mock(return_value=_gemini_tool_response(normalized_intent))
+
+    response = client.post(
+        "/intent",
+        json={
+            "session_id": session.session_id,
+            "raw_text": "Move the project summary widget to the sidebar",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "rejected",
+        "intent": normalized_intent,
+        "capability": None,
+        "message": "You do not have permission to perform this action.",
+    }
 
 
-def test_missing_session_id_returns_422(client_and_store) -> None:
-    client, _store = client_and_store
+def test_missing_session_id_returns_422(pipeline_client) -> None:
+    client, _store, _retriever = pipeline_client
 
     response = client.post(
         "/intent",
@@ -57,8 +363,8 @@ def test_missing_session_id_returns_422(client_and_store) -> None:
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
-def test_empty_raw_text_returns_422(client_and_store) -> None:
-    client, store = client_and_store
+def test_empty_raw_text_returns_422(pipeline_client) -> None:
+    client, store, _retriever = pipeline_client
     session = store.create_session(user_id=42)
 
     response = client.post(
@@ -73,8 +379,8 @@ def test_empty_raw_text_returns_422(client_and_store) -> None:
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
-def test_unknown_session_returns_401(client_and_store) -> None:
-    client, _store = client_and_store
+def test_unknown_session_returns_401(pipeline_client) -> None:
+    client, _store, _retriever = pipeline_client
 
     response = client.post(
         "/intent",
@@ -93,9 +399,75 @@ def test_unknown_session_returns_401(client_and_store) -> None:
     }
 
 
-def test_schema_file_is_loaded() -> None:
-    from adaptive_ui_service.app.services import normalization_service
+@respx.mock
+def test_permissions_stage_failure_maps_to_502(pipeline_client) -> None:
+    client, store, _retriever = pipeline_client
+    session = store.create_session(user_id=42, project_id=10)
+    respx.get(f"{OPENPROJECT_URL}/api/v3/memberships").mock(
+        return_value=httpx.Response(500, text="OpenProject down")
+    )
 
+    response = client.post(
+        "/intent",
+        json={
+            "session_id": session.session_id,
+            "raw_text": "Hide the assignee column",
+        },
+    )
+
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "OPENPROJECT_API_ERROR"
+
+
+@respx.mock
+def test_normalization_validation_failure_maps_to_422(pipeline_client) -> None:
+    client, store, _retriever = pipeline_client
+    session = store.create_session(user_id=42, project_id=10)
+    _mock_openproject_permissions(
+        project_id=10,
+        role_id=3,
+        permissions=["view_work_packages"],
+    )
+    respx.post(GEMINI_URL).mock(
+        return_value=_gemini_tool_response({"action": "invalid_action"})
+    )
+
+    response = client.post(
+        "/intent",
+        json={
+            "session_id": session.session_id,
+            "raw_text": "Hide the assignee column",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "INTENT_VALIDATION_ERROR"
+
+
+@respx.mock
+def test_normalization_upstream_failure_maps_to_502(pipeline_client) -> None:
+    client, store, _retriever = pipeline_client
+    session = store.create_session(user_id=42, project_id=10)
+    _mock_openproject_permissions(
+        project_id=10,
+        role_id=3,
+        permissions=["view_work_packages"],
+    )
+    respx.post(GEMINI_URL).mock(return_value=httpx.Response(503, text="Unavailable"))
+
+    response = client.post(
+        "/intent",
+        json={
+            "session_id": session.session_id,
+            "raw_text": "Hide the assignee column",
+        },
+    )
+
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "NORMALIZATION_ERROR"
+
+
+def test_schema_file_is_loaded() -> None:
     schema = normalization_service.load_intent_schema()
 
     assert schema["title"] == "Intent"
