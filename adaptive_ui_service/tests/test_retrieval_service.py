@@ -23,60 +23,6 @@ class HashEmbedder:
         return vectors
 
 
-@pytest.fixture
-def capabilities() -> list[Capability]:
-    return [
-        Capability(
-            capability_id="column_hide_assignee",
-            name="Hide the Assignee column",
-            description="Hide the Assignee column in the work-package list.",
-            category="column_visibility",
-            required_permissions=["view_work_packages"],
-            ui_change={"action": "set_column_visibility", "target": "assignedTo"},
-        ),
-        Capability(
-            capability_id="column_show_status",
-            name="Show the Status column",
-            description="Show the Status column in the work-package list.",
-            category="column_visibility",
-            required_permissions=["view_work_packages"],
-            ui_change={"action": "set_column_visibility", "target": "status"},
-        ),
-        Capability(
-            capability_id="view_switch_to_gantt",
-            name="Show work packages as a Gantt chart",
-            description="Display work packages in the Gantt representation.",
-            category="view_toggles",
-            required_permissions=["view_work_packages"],
-            ui_change={"action": "select_view", "target": "work_packages"},
-        ),
-        Capability(
-            capability_id="time_chart_group_by_month",
-            name="Group the work-over-time chart by month",
-            description="Display the work-over-time chart with monthly grouping.",
-            category="time_charts",
-            required_permissions=["view_work_packages"],
-            ui_change={"action": "set_grouping", "target": "time_chart"},
-        ),
-        Capability(
-            capability_id="widget_move_project_summary",
-            name="Move the project summary widget",
-            description="Move the project summary widget to another position.",
-            category="widget_placement",
-            required_permissions=["manage_dashboards"],
-            ui_change={"action": "move_widget", "target": "project_summary"},
-        ),
-        Capability(
-            capability_id="view_expand_all",
-            name="Expand all work-package hierarchies",
-            description="Expand all parent and child work-package rows.",
-            category="view_toggles",
-            required_permissions=["view_work_packages"],
-            ui_change={"action": "expand_all", "target": "work_packages"},
-        ),
-    ]
-
-
 def _write_manifest(path, capabilities: list[Capability]) -> None:
     path.write_text(
         json.dumps(
