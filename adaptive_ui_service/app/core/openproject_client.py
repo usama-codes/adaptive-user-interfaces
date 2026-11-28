@@ -20,7 +20,7 @@ class OpenProjectClient:
         self._max_retries = max_retries
         self._client = httpx.AsyncClient(
             base_url=self._base_url,
-            headers={"Authorization": f"Token {self._api_token}"},
+            headers={"Authorization": f"Bearer {self._api_token}"},
             timeout=httpx.Timeout(self._timeout),
         )
 
