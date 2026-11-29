@@ -10,43 +10,51 @@
 
     root.dataset.initialized = "true";
 
-    // The BFF URL is configurable through ADAPTIVE_UI_BFF_URL.
     const bffBaseUrl = (root.dataset.bffBaseUrl || "").replace(/\/+$/, "");
 
-    // Keep the session ID in memory only. T2.8 will use it for /intent.
-    let sessionId = null;
-
-    async function initializeSession() {
+    async function createSession() {
       if (!bffBaseUrl) {
-        console.error("Adaptive Assistant: BFF URL is not configured.");
-        return;
+        throw new Error("BFF_NOT_CONFIGURED");
+      }
+
+      const response = await fetch(`${bffBaseUrl}/session`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error("SESSION_INITIALIZATION_FAILED");
+      }
+
+      const data = await response.json();
+
+      if (!data || typeof data.session_id !== "string" || !data.session_id) {
+        throw new Error("INVALID_SESSION_RESPONSE");
+      }
+
+      return data.session_id;
+    }
+
+    let sessionPromise = createSession();
+
+    // Avoid an unhandled rejection if initialization fails before submission.
+    sessionPromise.catch(function () {});
+
+    async function getSession() {
+      if (!sessionPromise) {
+        sessionPromise = createSession();
+        sessionPromise.catch(function () {});
       }
 
       try {
-        const response = await fetch(`${bffBaseUrl}/session`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        });
-
-        if (!response.ok) {
-          throw new Error(`Session request failed with HTTP ${response.status}`);
-        }
-
-        const data = await response.json();
-
-        if (!data.session_id) {
-          throw new Error("Session response did not contain a session_id.");
-        }
-
-        sessionId = data.session_id;
+        return await sessionPromise;
       } catch (error) {
-        console.error("Adaptive Assistant: session initialization failed.", error);
+        sessionPromise = null;
+        throw error;
       }
     }
-
-    initializeSession();
 
     const launcher = document.createElement("button");
     launcher.type = "button";
@@ -124,10 +132,131 @@
           ? "aiw-message aiw-user-message"
           : "aiw-message aiw-assistant-message";
 
-      // Use textContent to prevent user input from being interpreted as HTML.
       message.textContent = text;
       messages.appendChild(message);
       messages.scrollTop = messages.scrollHeight;
+    }
+
+    async function submitIntent(rawText) {
+      let sessionId = await getSession();
+
+      let response = await fetch(`${bffBaseUrl}/intent`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          session_id: sessionId,
+          raw_text: rawText,
+        }),
+      });
+
+      if (response.status === 401) {
+        let errorBody = null;
+
+        try {
+          errorBody = await response.json();
+        } catch {
+          // An unreadable error response is handled as a normal request failure.
+        }
+
+        if (errorBody?.error?.code !== "SESSION_NOT_FOUND") {
+          throw new Error("AUTHENTICATION_FAILED");
+        }
+
+        sessionPromise = null;
+        sessionId = await getSession();
+
+        response = await fetch(`${bffBaseUrl}/intent`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            session_id: sessionId,
+            raw_text: rawText,
+          }),
+        });
+      }
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          throw new Error("AUTHENTICATION_FAILED");
+        }
+
+        throw new Error("INTENT_REQUEST_FAILED");
+      }
+
+      return response.json();
+    }
+
+    function displayIntentResult(data) {
+      if (!data || typeof data.status !== "string") {
+        appendMessage(
+          "I couldn't interpret the assistant's response. Please try again.",
+          "assistant"
+        );
+        return;
+      }
+
+      if (data.status === "ok") {
+        const capability = data.capability;
+
+        if (
+          !capability ||
+          typeof capability.name !== "string" ||
+          typeof capability.description !== "string"
+        ) {
+          appendMessage(
+            "I couldn't retrieve the details for that request. Please try again.",
+            "assistant"
+          );
+          return;
+        }
+
+        appendMessage(
+          `${capability.name}\n${capability.description}`,
+          "assistant"
+        );
+        return;
+      }
+
+      if (data.status === "fallback" || data.status === "rejected") {
+        const message =
+          typeof data.message === "string" && data.message.trim()
+            ? data.message
+            : data.status === "fallback"
+              ? "I couldn't understand that request. Try rephrasing."
+              : "You do not have permission to perform this action.";
+
+        appendMessage(message, "assistant");
+        return;
+      }
+
+      appendMessage(
+        "I couldn't process that request. Please try again.",
+        "assistant"
+      );
+    }
+
+    function getUserFriendlyError(error) {
+      if (error && error.message === "BFF_NOT_CONFIGURED") {
+        return "The assistant is not configured yet. Please contact your administrator.";
+      }
+
+      if (
+        error &&
+        (error.message === "SESSION_INITIALIZATION_FAILED" ||
+          error.message === "INVALID_SESSION_RESPONSE")
+      ) {
+        return "I couldn't start an assistant session. Please try again.";
+      }
+
+      if (error && error.message === "AUTHENTICATION_FAILED") {
+        return "Your assistant session could not be authenticated. Please refresh the page and try again.";
+      }
+
+      return "I couldn't reach the assistant or process your request. Please check your connection and try again.";
     }
 
     launcher.addEventListener("click", function () {
@@ -138,20 +267,36 @@
       setPanelOpen(false);
     });
 
-    form.addEventListener("submit", function (event) {
+    form.addEventListener("submit", async function (event) {
       event.preventDefault();
 
       const message = input.value.trim();
 
-      if (!message) {
+      if (!message || sendButton.disabled) {
         return;
       }
 
       appendMessage(message, "user");
       input.value = "";
-      input.focus();
-    });
+      input.disabled = true;
+      sendButton.disabled = true;
+      sendButton.textContent = "Sending…";
+      form.setAttribute("aria-busy", "true");
 
+      try {
+        const result = await submitIntent(message);
+        displayIntentResult(result);
+      } catch (error) {
+        appendMessage(getUserFriendlyError(error), "assistant");
+        input.value = message;
+      } finally {
+        input.disabled = false;
+        sendButton.disabled = false;
+        sendButton.textContent = "Send";
+        form.removeAttribute("aria-busy");
+        input.focus();
+      }
+    });
   }
 
   if (document.readyState === "loading") {
