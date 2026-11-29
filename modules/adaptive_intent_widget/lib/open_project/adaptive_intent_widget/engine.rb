@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 module OpenProject::AdaptiveIntentWidget
   class Engine < ::Rails::Engine
     engine_name :openproject_adaptive_intent_widget

@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 Gem::Specification.new do |s|
   s.name = "openproject-adaptive_intent_widget"
   s.version = "1.0.0"
