@@ -1,3 +1,4 @@
+import base64
 import httpx
 import pytest
 import respx
@@ -20,7 +21,8 @@ async def test_get_success() -> None:
         await client.close()
 
     assert result == {"id": 1, "name": "Ada"}
-    assert route.calls[0].request.headers["Authorization"] == "Bearer test-token"
+    expected = base64.b64encode(b"apikey:test-token").decode()
+    assert route.calls[0].request.headers["Authorization"] == f"Basic {expected}"
 
 
 @pytest.mark.asyncio
