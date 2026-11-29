@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8000
     openproject_url: str = "http://localhost:3000"
+    openproject_origin: str = "http://localhost:3000"
     openproject_api_token: str = ""
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
