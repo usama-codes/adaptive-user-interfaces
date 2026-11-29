@@ -62,6 +62,16 @@ Rails.application.config.after_initialize do
 
       # Allow requests to CLI in dev mode
       connect_src = default_src + [OpenProject::Configuration.enterprise_trial_creation_host]
+      # Allow the Adaptive Intent Widget to connect to its configured BFF.
+      bff_uri = Addressable::URI.parse(
+        ENV.fetch("ADAPTIVE_UI_BFF_URL", "http://localhost:8000")
+      )
+      if %w[http https].include?(bff_uri.scheme) && bff_uri.host.present?
+        bff_origin = "#{bff_uri.scheme}://#{bff_uri.host}"
+        default_port = bff_uri.scheme == "https" ? 443 : 80
+        bff_origin += ":#{bff_uri.port}" if bff_uri.port != default_port
+        connect_src << bff_origin
+      end
 
       # Allow connections to asset host for source maps
       connect_src << asset_host if asset_host.present?
