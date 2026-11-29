@@ -149,3 +149,23 @@
     bottom: 16px;
   }
 }
+
+#adaptive-intent-widget-root .aiw-input:disabled {
+  background: #f6f8fa;
+  color: #57606a;
+  cursor: wait;
+}
+
+#adaptive-intent-widget-root .aiw-send:disabled {
+  background: #8c959f;
+  cursor: wait;
+  opacity: 0.8;
+}
+
+#adaptive-intent-widget-root .aiw-send:disabled:hover {
+  background: #8c959f;
+}
+
+#adaptive-intent-widget-root .aiw-form[aria-busy="true"] {
+  cursor: progress;
+}
