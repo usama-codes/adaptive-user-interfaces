@@ -57,7 +57,7 @@ Examples:
 }
 ```
 
-`FAST_PATH_THRESHOLD` defaults to `0.80`, must be in `[0.0, 1.0]`, and uses
+`FAST_PATH_THRESHOLD` defaults to `0.85`, must be in `[0.0, 1.0]`, and uses
 `score >= threshold` for a hit. Scores are cosine similarities, not
 probabilities. `FAST_PATH_CANDIDATE_K` defaults to `10` and must be at least
 `1`; a value smaller than the capability manifest only checks that many

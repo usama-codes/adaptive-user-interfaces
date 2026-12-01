@@ -258,7 +258,7 @@ def test_threshold_defaults_when_environment_variable_is_absent(
 
     settings = _settings_without_env_file(monkeypatch)
 
-    assert settings.fast_path_threshold == 0.80
+    assert settings.fast_path_threshold == 0.85
     assert settings.fast_path_candidate_k == 10
 
 
