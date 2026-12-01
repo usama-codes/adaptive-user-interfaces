@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Protocol
 
 from adaptive_ui_service.app.core.config import Settings
@@ -60,8 +61,22 @@ class FastPathService:
                 status=retrieval_models.FastPathStatus.LOW_CONFIDENCE
             )
 
+        candidates = self._retriever.retrieve(query, k=self._candidate_k)
+        return self.decide_candidates(candidates, permission_set)
+
+    def decide_candidates(
+        self,
+        candidates: Sequence[retrieval_models.ScoredCapability],
+        permission_set: PermissionSet,
+        *,
+        threshold: float | None = None,
+    ) -> retrieval_models.FastPathResult:
+        active_threshold = self._threshold if threshold is None else threshold
+        if not 0.0 <= active_threshold <= 1.0:
+            raise ValueError("threshold must be between 0.0 and 1.0")
+
         candidates = sorted(
-            self._retriever.retrieve(query, k=self._candidate_k),
+            candidates,
             key=lambda candidate: candidate.score,
             reverse=True,
         )
@@ -76,7 +91,7 @@ class FastPathService:
             for candidate in candidates
             if is_permitted(candidate.capability, granted_permissions)
         ]
-        if permitted and permitted[0].score >= self._threshold:
+        if permitted and permitted[0].score >= active_threshold:
             match = permitted[0]
             return retrieval_models.FastPathResult(
                 status=retrieval_models.FastPathStatus.HIT,
@@ -84,7 +99,7 @@ class FastPathService:
                 score=float(match.score),
             )
 
-        if candidates[0].score >= self._threshold:
+        if candidates[0].score >= active_threshold:
             return retrieval_models.FastPathResult(
                 status=retrieval_models.FastPathStatus.PERMISSION_FILTERED
             )
