@@ -14,6 +14,7 @@ from adaptive_ui_service.app.core.session import SessionStore, get_session_store
 from adaptive_ui_service.app.main import app
 from adaptive_ui_service.app.models.capability import Capability
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
+from adaptive_ui_service.app.routes import intent as intent_route
 from adaptive_ui_service.app.services import normalization_service
 from adaptive_ui_service.app.services.fast_path_service import FastPathService
 
@@ -400,11 +401,76 @@ def test_unknown_session_returns_401(pipeline_client) -> None:
 
 
 @respx.mock
-def test_permissions_stage_failure_maps_to_502(pipeline_client) -> None:
-    client, store, _retriever = pipeline_client
+def test_destructive_capability_is_rejected_before_permissions(
+    pipeline_client,
+    capabilities: list[Capability],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, store, retriever = pipeline_client
     session = store.create_session(user_id=42, project_id=10)
+
+    destructive_capability = capabilities[0].model_copy(
+        update={"ui_change": {"action": "delete", "target": "assignedTo"}}
+    )
+    retriever["results"] = [
+        ScoredCapability(capability=destructive_capability, score=0.93)
+    ]
+
+    def fail_if_permissions_requested(*args, **kwargs):
+        pytest.fail("Permissions must not be checked for a rejected capability.")
+
+    monkeypatch.setattr(
+        intent_route, "_resolve_permissions", fail_if_permissions_requested
+    )
+
+    respx.post(GEMINI_URL).mock(
+        return_value=_gemini_tool_response(
+            {
+                "action": "hide",
+                "target_capability_id": "column_hide_assignee",
+                "destination": None,
+                "confidence": 0.95,
+                "clarification_question": None,
+            }
+        )
+    )
+
+    response = client.post(
+        "/intent",
+        json={
+            "session_id": session.session_id,
+            "raw_text": "Hide the assignee column",
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "rejected"
+    assert "Destructive action 'delete' is not allowed." in body["message"]
+
+
+@respx.mock
+def test_permissions_stage_failure_maps_to_502(
+    pipeline_client,
+    capabilities: list[Capability],
+) -> None:
+    client, store, retriever = pipeline_client
+    session = store.create_session(user_id=42, project_id=10)
+    retriever["results"] = [ScoredCapability(capability=capabilities[0], score=0.93)]
+
     respx.get(f"{OPENPROJECT_URL}/api/v3/memberships").mock(
         return_value=httpx.Response(500, text="OpenProject down")
+    )
+    respx.post(GEMINI_URL).mock(
+        return_value=_gemini_tool_response(
+            {
+                "action": "hide",
+                "target_capability_id": "column_hide_assignee",
+                "destination": None,
+                "confidence": 0.95,
+                "clarification_question": None,
+            }
+        )
     )
 
     response = client.post(
