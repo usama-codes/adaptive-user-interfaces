@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
 from adaptive_ui_service.app.models.capability import Capability
-from adaptive_ui_service.app.models.retrieval import FastPathStatus
+from adaptive_ui_service.app.models.retrieval import FastPathStatus, ScoredCapability
 from adaptive_ui_service.app.services.fast_path_service import FastPathService
 from adaptive_ui_service.app.services.normalization_service import FALLBACK_MESSAGE
 from adaptive_ui_service.app.services.permissions_service import PermissionSet
@@ -24,7 +25,7 @@ class RouteDecision(BaseModel):
     message: str
 
 
-def _derive_query(intent: dict, query_text: str | None = None) -> str:
+def derive_query(intent: dict, query_text: str | None = None) -> str:
     if query_text is not None and query_text.strip():
         return query_text.strip()
 
@@ -46,6 +47,7 @@ def route(
     fast_path_service: FastPathService,
     *,
     query_text: str | None = None,
+    candidates: Sequence[ScoredCapability] | None = None,
 ) -> RouteDecision:
     if intent.get("action") in NON_EXECUTABLE_ACTIONS:
         message = intent.get("clarification_question") or FALLBACK_MESSAGE
@@ -56,8 +58,11 @@ def route(
             message=message,
         )
 
-    query = _derive_query(intent, query_text=query_text)
-    result = fast_path_service.fast_path_lookup(query, permission_set)
+    if candidates is None:
+        query = derive_query(intent, query_text=query_text)
+        result = fast_path_service.fast_path_lookup(query, permission_set)
+    else:
+        result = fast_path_service.decide_candidates(candidates, permission_set)
 
     if result.status == FastPathStatus.HIT and result.capability is not None:
         return RouteDecision(
