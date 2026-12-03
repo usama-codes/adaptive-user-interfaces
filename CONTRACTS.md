@@ -50,8 +50,9 @@ model, base URL, timeout, confidence threshold, and retry cap are configurable w
   creates an in-memory session, and returns HTTP `201` with
   `{"session_id": "...", "user_id": 42}`.
 - `POST /intent` accepts `{"session_id": "...", "raw_text": "...", "project_id": 10}`
-  (`project_id` optional), executes `session lookup -> permissions -> normalize ->
-  fast-path lookup`, logs per-stage latencies via `loguru`, and returns HTTP `200` with:
+  (`project_id` optional), executes `session lookup -> normalize -> candidate
+  retrieval -> schema gate -> safety gate -> permissions -> fast-path decision`,
+  logs per-stage latencies via `loguru`, and returns HTTP `200` with:
 
 ```json
 {
@@ -64,3 +65,19 @@ model, base URL, timeout, confidence threshold, and retry cap are configurable w
 
 See [`adaptive_ui_service/CONTRACTS.md`](adaptive_ui_service/CONTRACTS.md) for full
 response examples, status rules, and error mappings.
+
+
+## Governance gates (T3.1)
+
+Before permission checks, each retrieved capability diff is validated against
+[`adaptive_ui_service/schemas/diff.json`](adaptive_ui_service/schemas/diff.json)
+and then checked by the rule-based safety classifier. The schema gate runs first;
+the safety gate is skipped when schema validation fails.
+
+The safety gate rejects destructive actions, unknown action types, and bulk
+updates outside the user's project scope. Both gates return a `GateResult`
+with a pass/fail status and a specific reason. Candidates rejected by governance
+are never sent to permission checking or routing.
+
+See [`adaptive_ui_service/CONTRACTS.md`](adaptive_ui_service/CONTRACTS.md)
+for the complete schema, gate behavior, and response contract.

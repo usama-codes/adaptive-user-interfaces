@@ -10,7 +10,7 @@ repos:
     hooks:
       - id: isort
         types: [python]
-        args: [--profile, black]
+        args: [--profile, black, --line-length, "88"]
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.9.2

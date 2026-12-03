@@ -63,11 +63,16 @@ probabilities. `FAST_PATH_CANDIDATE_K` defaults to `10` and must be at least
 `1`; a value smaller than the capability manifest only checks that many
 highest-ranked candidates and can miss a permitted candidate below that rank.
 
-The caller must fetch the `PermissionSet` before calling the fast-path lookup.
-Embedding is CPU-bound, so call the lookup from a synchronous endpoint or wrap
-it in `run_in_threadpool` from an asynchronous endpoint. On
-`permission_filtered`, the pipeline must not route to the LLM fallback as if it
-were a plain miss; any fallback proposal must pass the same permission check.
+Candidate retrieval and permission filtering are separate operations.
+`retrieve_candidates` retrieves and ranks candidates without checking permissions;
+`decide_candidates` applies the `PermissionSet` and the fast-path threshold.
+This separation allows governance validation to run before any permission lookup.
+
+Embedding is CPU-bound, so call retrieval and decision operations from a
+synchronous endpoint or wrap them in `run_in_threadpool` from an asynchronous
+endpoint. On `permission_filtered`, the pipeline must not route to the LLM
+fallback as if it were a plain miss; any fallback proposal must pass the same
+permission check.
 
 ## Session Creation (`POST /session`) (T2.6)
 
@@ -94,7 +99,32 @@ Response (`201 Created`):
 
 ## Intent Pipeline (`POST /intent`) (T2.6)
 
-Runs: `session lookup -> permissions -> normalize -> fast-path lookup -> response`.
+Runs: `session lookup -> normalize -> candidate retrieval -> schema gate -> safety gate -> permissions -> fast-path decision -> response`.
+
+### Governance gates (T3.1)
+
+Every retrieved candidate's `ui_change` payload must pass both gates, in this
+fixed order, before OpenProject permissions are requested:
+
+1. **Gate 1 — Schema validation:** `validate_diff` validates the payload against
+   [`schemas/diff.json`](schemas/diff.json), using JSON Schema Draft 2020-12.
+   The object requires non-empty `action` and `target` strings, permits optional
+   `value` and positive `project_id` fields, and rejects additional properties.
+2. **Gate 2 — Safety classification:** `classify_safety` rejects destructive
+   actions (`delete`, `delete_all`, `destroy`, `remove`, `bulk_delete`), unknown
+   action types, and `bulk_update` actions without a project scope or targeting
+   a project outside the user's scope.
+
+Gate 2 is skipped if Gate 1 fails. Each gate returns a `GateResult` containing
+`passed` and a user-readable `reason`. A candidate rejected by either gate is
+excluded from permission checking and routing. If candidates are found but none
+pass governance, the endpoint returns `rejected` with the applicable rejection
+reason. If no candidates are retrieved, normal fallback behavior applies.
+
+The governance contract is implemented by
+`app/services/governance_service.py`; its public orchestration function is
+`run_governance_gates(diff, project_scope=None)`, which returns the schema
+result followed by the safety result.
 
 Request body:
 
@@ -145,5 +175,5 @@ Status values:
 Stage errors flow through the global error handler: `SESSION_NOT_FOUND` (`401`),
 `OPENPROJECT_AUTH_ERROR` (`401`), `VALIDATION_ERROR` / `INTENT_VALIDATION_ERROR` (`422`),
 `OPENPROJECT_API_ERROR` / `NORMALIZATION_ERROR` (`502`), and `INTERNAL_ERROR` (`500`).
-Per-stage latencies (`session_ms`, `permissions_ms`, `normalize_ms`, `route_ms`,
-`total_ms`) are logged via `loguru`.
+Per-stage latencies (`session_ms`, `normalize_ms`, `governance_ms`,
+`permissions_ms`, `route_ms`, `total_ms`) are logged via `loguru`.
