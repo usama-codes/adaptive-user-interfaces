@@ -3,9 +3,7 @@ import pytest
 from adaptive_ui_service.app.services.governance_service import (
     classify_safety,
     run_governance_gates,
-    validate_diff,
 )
-
 
 VALID_DIFF = {
     "action": "set_column_visibility",
@@ -106,9 +104,7 @@ def test_manifest_action_payloads_pass_schema_and_safety() -> None:
     capabilities = json.loads(manifest_path.read_text(encoding="utf-8"))
 
     for capability in capabilities:
-        schema_result, safety_result = run_governance_gates(
-            capability["ui_change"]
-        )
+        schema_result, safety_result = run_governance_gates(capability["ui_change"])
         assert schema_result.passed, (
             capability["capability_id"],
             schema_result.reason,
