@@ -50,18 +50,28 @@ class FastPathService:
             candidate_k=settings.fast_path_candidate_k,
         )
 
+    def retrieve_candidates(
+        self,
+        intent: str,
+    ) -> list[retrieval_models.ScoredCapability]:
+        """Retrieve and rank candidates without performing permission checks."""
+        query = intent.strip()
+        if not query:
+            return []
+
+        candidates = self._retriever.retrieve(query, k=self._candidate_k)
+        return sorted(
+            candidates,
+            key=lambda candidate: candidate.score,
+            reverse=True,
+        )
+
     def fast_path_lookup(
         self,
         intent: str,
         permission_set: PermissionSet,
     ) -> retrieval_models.FastPathResult:
-        query = intent.strip()
-        if not query:
-            return retrieval_models.FastPathResult(
-                status=retrieval_models.FastPathStatus.LOW_CONFIDENCE
-            )
-
-        candidates = self._retriever.retrieve(query, k=self._candidate_k)
+        candidates = self.retrieve_candidates(intent)
         return self.decide_candidates(candidates, permission_set)
 
     def decide_candidates(

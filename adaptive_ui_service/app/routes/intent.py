@@ -11,7 +11,11 @@ from adaptive_ui_service.app.core import dependencies, exceptions
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.core.session import SessionStore, get_session_store
 from adaptive_ui_service.app.models.capability import Capability
-from adaptive_ui_service.app.services import normalization_service, permissions_service
+from adaptive_ui_service.app.services import (
+    governance_service,
+    normalization_service,
+    permissions_service,
+)
 from adaptive_ui_service.app.services import router as router_service
 from adaptive_ui_service.app.services.fast_path_service import FastPathService
 from adaptive_ui_service.app.services.permissions_service import PermissionSet
@@ -120,50 +124,117 @@ async def receive_intent(
     request.state.session_id = body.session_id
     session_ms = _elapsed_ms(session_start)
 
-    permissions_start = time.perf_counter()
-    scoped_client = (
-        OpenProjectClient(api_token=session.api_token)
-        if session.api_token is not None
-        else None
-    )
-    client = scoped_client or openproject_client
     resolved_project_id = (
         body.project_id if body.project_id is not None else session.project_id
     )
-    try:
-        permission_set = await _resolve_permissions(
-            user_id=session.user_id,
-            project_id=resolved_project_id,
-            client=client,
-        )
-    finally:
-        if scoped_client is not None:
-            await scoped_client.close()
-    permissions_ms = _elapsed_ms(permissions_start)
 
     normalize_start = time.perf_counter()
     user_context = _build_user_context(capabilities)
     intent = await normalization_service.normalize_intent(body.raw_text, user_context)
     normalize_ms = _elapsed_ms(normalize_start)
 
-    route_start = time.perf_counter()
-    decision = await run_in_threadpool(
-        router_service.route,
-        intent,
-        permission_set,
-        fast_path_service,
-        query_text=body.raw_text,
-    )
-    route_ms = _elapsed_ms(route_start)
+    permissions_ms = 0.0
+    governance_start = time.perf_counter()
+    safe_candidates = []
+    rejection_reason = None
+
+    if intent.get("action") not in router_service.NON_EXECUTABLE_ACTIONS:
+        query = router_service.derive_query(intent, query_text=body.raw_text)
+        candidates = await run_in_threadpool(
+            fast_path_service.retrieve_candidates,
+            query,
+        )
+
+        project_scope = (
+            {resolved_project_id} if resolved_project_id is not None else None
+        )
+
+        for candidate in candidates:
+            schema_result, safety_result = await run_in_threadpool(
+                governance_service.run_governance_gates,
+                candidate.capability.ui_change,
+                project_scope=project_scope,
+            )
+
+            if not schema_result.passed:
+                if rejection_reason is None:
+                    rejection_reason = schema_result.reason
+                continue
+
+            if not safety_result.passed:
+                if rejection_reason is None:
+                    rejection_reason = safety_result.reason
+                continue
+
+            safe_candidates.append(candidate)
+
+        if candidates and not safe_candidates:
+            decision = router_service.RouteDecision(
+                status="rejected",
+                intent=intent,
+                capability=None,
+                message=f"Proposed action rejected: {rejection_reason}",
+            )
+        else:
+            decision = None
+    else:
+        candidates = []
+        decision = None
+
+    governance_ms = _elapsed_ms(governance_start)
+
+    if decision is None:
+        permission_set = PermissionSet(
+            user_id=session.user_id,
+            project_id=resolved_project_id or 0,
+            permissions=[],
+        )
+
+        if safe_candidates:
+            permissions_start = time.perf_counter()
+            scoped_client = (
+                OpenProjectClient(api_token=session.api_token)
+                if session.api_token is not None
+                else None
+            )
+            client = scoped_client or openproject_client
+            try:
+                permission_set = await _resolve_permissions(
+                    user_id=session.user_id,
+                    project_id=resolved_project_id,
+                    client=client,
+                )
+            finally:
+                if scoped_client is not None:
+                    await scoped_client.close()
+            permissions_ms = _elapsed_ms(permissions_start)
+
+        route_start = time.perf_counter()
+        decision = await run_in_threadpool(
+            router_service.route,
+            intent,
+            permission_set,
+            fast_path_service,
+            query_text=body.raw_text,
+            candidates=safe_candidates,
+        )
+        route_ms = _elapsed_ms(route_start)
+    else:
+        route_ms = 0.0
 
     logger.bind(
         session_id=body.session_id,
         user_id=session.user_id,
-        project_id=permission_set.project_id,
+        project_id=(
+            resolved_project_id or permission_set.project_id
+            if decision.status != "rejected" or not rejection_reason
+            else resolved_project_id
+        ),
         status=decision.status,
         session_ms=session_ms,
-        permissions_ms=permissions_ms,
         normalize_ms=normalize_ms,
+        governance_ms=governance_ms,
+        permissions_ms=permissions_ms,
         route_ms=route_ms,
         total_ms=_elapsed_ms(pipeline_start),
     ).info("intent_pipeline_completed")
