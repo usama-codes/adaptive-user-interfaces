@@ -545,3 +545,53 @@ def test_schema_file_is_loaded() -> None:
         "unsupported",
         "clarify",
     ]
+
+
+@respx.mock
+def test_intent_reads_permissions_with_service_token_not_session_token(
+    pipeline_client,
+    capabilities: list[Capability],
+) -> None:
+    client, store, retriever = pipeline_client
+    session = store.create_session(
+        user_id=31,
+        project_id=10,
+        api_token="reader-token",
+    )
+    retriever["results"] = [ScoredCapability(capability=capabilities[0], score=0.93)]
+    _mock_openproject_permissions(
+        project_id=10,
+        role_id=3,
+        permissions=["view_work_packages"],
+    )
+    respx.post(GEMINI_URL).mock(
+        return_value=_gemini_tool_response(
+            {
+                "action": "hide",
+                "target_capability_id": "column_hide_assignee",
+                "destination": None,
+                "confidence": 0.95,
+                "clarification_question": None,
+            }
+        )
+    )
+
+    response = client.post(
+        "/intent",
+        json={"session_id": session.session_id, "raw_text": "Hide the assignee"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+    service_auth = httpx.BasicAuth("apikey", "test-op-token")
+    expected = next(service_auth.auth_flow(httpx.Request("GET", OPENPROJECT_URL)))
+    openproject_calls = [
+        call
+        for call in respx.calls
+        if str(call.request.url).startswith(OPENPROJECT_URL)
+    ]
+    assert openproject_calls
+    for call in openproject_calls:
+        assert (
+            call.request.headers["Authorization"] == expected.headers["Authorization"]
+        )

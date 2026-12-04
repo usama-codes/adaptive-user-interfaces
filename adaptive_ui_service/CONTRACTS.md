@@ -139,6 +139,11 @@ Request body:
 `project_id` is optional; when omitted, the endpoint falls back to the session's
 `project_id` or the user's first OpenProject project membership.
 
+Permissions are read with the service account token (`OPENPROJECT_API_TOKEN`),
+filtered to the session's `user_id`. A Bearer token given to `POST /session` is
+only used there, to identify the user: non-admin users cannot read their own
+memberships, so their token would always yield an empty permission set.
+
 Response (`200 OK`):
 
 ```json
