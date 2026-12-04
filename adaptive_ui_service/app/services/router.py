@@ -8,11 +8,11 @@ from pydantic import BaseModel, ConfigDict
 from adaptive_ui_service.app.models.capability import Capability
 from adaptive_ui_service.app.models.retrieval import FastPathStatus, ScoredCapability
 from adaptive_ui_service.app.services.fast_path_service import FastPathService
+from adaptive_ui_service.app.services.governance_service import govern
 from adaptive_ui_service.app.services.normalization_service import FALLBACK_MESSAGE
 from adaptive_ui_service.app.services.permissions_service import PermissionSet
 
 SLOW_PATH_PLACEHOLDER_MESSAGE = "slow path not available yet"
-PERMISSION_REJECTED_MESSAGE = "You do not have permission to perform this action."
 NON_EXECUTABLE_ACTIONS = frozenset({"clarify", "unsupported"})
 
 
@@ -41,6 +41,15 @@ def derive_query(intent: dict, query_text: str | None = None) -> str:
     return " ".join(parts)
 
 
+def _rejected(intent: dict, message: str) -> RouteDecision:
+    return RouteDecision(
+        status="rejected",
+        intent=intent,
+        capability=None,
+        message=message,
+    )
+
+
 def route(
     intent: dict,
     permission_set: PermissionSet,
@@ -60,11 +69,13 @@ def route(
 
     if candidates is None:
         query = derive_query(intent, query_text=query_text)
-        result = fast_path_service.fast_path_lookup(query, permission_set)
-    else:
-        result = fast_path_service.decide_candidates(candidates, permission_set)
+        candidates = fast_path_service.retrieve_candidates(query)
+    result = fast_path_service.decide_candidates(candidates, permission_set)
 
     if result.status == FastPathStatus.HIT and result.capability is not None:
+        verdict = govern(result.capability, permission_set)
+        if not verdict.approved:
+            return _rejected(intent, verdict.message)
         return RouteDecision(
             status="ok",
             intent=intent,
@@ -73,12 +84,9 @@ def route(
         )
 
     if result.status == FastPathStatus.PERMISSION_FILTERED:
-        return RouteDecision(
-            status="rejected",
-            intent=intent,
-            capability=None,
-            message=PERMISSION_REJECTED_MESSAGE,
-        )
+        top_candidate = max(candidates, key=lambda candidate: candidate.score)
+        verdict = govern(top_candidate.capability, permission_set)
+        return _rejected(intent, verdict.message)
 
     return RouteDecision(
         status="fallback",

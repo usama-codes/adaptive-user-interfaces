@@ -116,18 +116,25 @@ async def receive_intent(
         project_scope = (
             {resolved_project_id} if resolved_project_id is not None else None
         )
-        safe_candidates, rejection_reason = await run_in_threadpool(
+        safe_candidates, _first_rejection = await run_in_threadpool(
             governance_service.screen_candidates,
             candidates,
             project_scope,
         )
 
         if candidates and not safe_candidates:
+            # The top candidate fails gate 1 or 2, so govern() never reaches the
+            # permission gate and the empty permission set is not evaluated.
+            verdict = await run_in_threadpool(
+                governance_service.govern,
+                candidates[0].capability,
+                permission_set,
+            )
             decision = router_service.RouteDecision(
                 status="rejected",
                 intent=intent,
                 capability=None,
-                message=f"Proposed action rejected: {rejection_reason}",
+                message=verdict.message,
             )
 
     governance_ms = _elapsed_ms(governance_start)
