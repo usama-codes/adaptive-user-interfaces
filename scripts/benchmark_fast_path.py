@@ -178,6 +178,27 @@ def _permission_set(case: dict, profiles: dict) -> PermissionSet:
     )
 
 
+def _classify_cases(
+    fast_path: Any,
+    cases: list[dict],
+    candidate_lists: list[list[retrieval.ScoredCapability]],
+    profiles: dict,
+    threshold: float,
+) -> list[dict[str, Any]]:
+    classifications = []
+    for case, ranked in zip(cases, candidate_lists, strict=True):
+        permission_set = _permission_set(case, profiles)
+        result = fast_path.decide_candidates(
+            ranked,
+            permission_set,
+            threshold=threshold,
+        )
+        classifications.append(
+            classify_result(result, case, ranked, permission_set, threshold)
+        )
+    return classifications
+
+
 def _summarize_latency(samples: list[float]) -> dict[str, float]:
     return {
         "min_ms": min(samples),
@@ -348,32 +369,13 @@ def run_benchmark(
     case_results: dict[str, list[dict]] = {}
     for threshold in THRESHOLDS:
         key = f"{threshold:.2f}"
-        records = []
-        classifications = []
-        for case, ranked in zip(cases, candidate_lists, strict=True):
-            permission_set = _permission_set(case, profiles)
-            result = fast_path.decide_candidates(
-                ranked,
-                permission_set,
-                threshold=threshold,
-            )
-            classification = classify_result(
-                result,
-                case,
-                ranked,
-                permission_set,
-                threshold,
-            )
-            classifications.append(classification)
-            records.append(
-                {
-                    "id": case["id"],
-                    "bucket": classification["bucket"],
-                    "expected_pass": classification["expected_pass"],
-                    "returned_capability_id": classification["returned_capability_id"],
-                    "score": classification["score"],
-                }
-            )
+        classifications = _classify_cases(
+            fast_path, cases, candidate_lists, profiles, threshold
+        )
+        records = [
+            {"id": case["id"], **classification}
+            for case, classification in zip(cases, classifications, strict=True)
+        ]
         per_threshold[key] = aggregate_metrics(classifications, cases)
         per_threshold[key]["failing_cases"] = _failing_cases(cases, records)
         case_results[key] = records
@@ -381,17 +383,9 @@ def run_benchmark(
     fine_sweep = []
     for threshold_step in range(60, 96):
         threshold = threshold_step / 100
-        classifications = []
-        for case, ranked in zip(cases, candidate_lists, strict=True):
-            permission_set = _permission_set(case, profiles)
-            result = fast_path.decide_candidates(
-                ranked,
-                permission_set,
-                threshold=threshold,
-            )
-            classifications.append(
-                classify_result(result, case, ranked, permission_set, threshold)
-            )
+        classifications = _classify_cases(
+            fast_path, cases, candidate_lists, profiles, threshold
+        )
         summary = aggregate_metrics(classifications, cases)
         fine_sweep.append(
             {
@@ -419,25 +413,17 @@ def run_benchmark(
         for index, case in enumerate(cases)
         if case["origin"] == "authored_baseline_18"
     ]
-    baseline_metrics = {}
-    for threshold in THRESHOLDS:
-        baseline_classifications = []
-        for index in baseline_indices:
-            case = cases[index]
-            ranked = candidate_lists[index]
-            permission_set = _permission_set(case, profiles)
-            result = fast_path.decide_candidates(
-                ranked,
-                permission_set,
-                threshold=threshold,
-            )
-            baseline_classifications.append(
-                classify_result(result, case, ranked, permission_set, threshold)
-            )
-        baseline_metrics[f"{threshold:.2f}"] = aggregate_metrics(
-            baseline_classifications,
-            [cases[index] for index in baseline_indices],
+    baseline_cases = [cases[index] for index in baseline_indices]
+    baseline_candidates = [candidate_lists[index] for index in baseline_indices]
+    baseline_metrics = {
+        f"{threshold:.2f}": aggregate_metrics(
+            _classify_cases(
+                fast_path, baseline_cases, baseline_candidates, profiles, threshold
+            ),
+            baseline_cases,
         )
+        for threshold in THRESHOLDS
+    }
 
     device = str(getattr(getattr(embedder, "_model", None), "device", "unknown"))
     result_data = {

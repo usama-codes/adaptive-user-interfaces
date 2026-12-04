@@ -1,4 +1,5 @@
 import json
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
@@ -27,17 +28,26 @@ class Intent(BaseModel):
     clarification_question: str | None
 
 
+@lru_cache(maxsize=1)
+def _read_intent_schema() -> str:
+    return SCHEMA_PATH.read_text(encoding="utf-8")
+
+
 def load_intent_schema() -> dict:
     try:
-        with SCHEMA_PATH.open(encoding="utf-8") as schema_file:
-            return json.load(schema_file)
+        return json.loads(_read_intent_schema())
     except (OSError, json.JSONDecodeError) as error:
         raise exceptions.NormalizationError() from error
 
 
+@lru_cache(maxsize=1)
+def _intent_validator() -> Draft202012Validator:
+    return Draft202012Validator(load_intent_schema())
+
+
 def validate_intent_output(data: object, schema: dict | None = None) -> dict:
-    intent_schema = load_intent_schema() if schema is None else schema
-    Draft202012Validator(intent_schema).validate(data)
+    validator = _intent_validator() if schema is None else Draft202012Validator(schema)
+    validator.validate(data)
     return data
 
 
@@ -138,17 +148,29 @@ def _build_retry_messages(arguments: str, error_detail: str) -> list[dict[str, s
     ]
 
 
-def _build_fallback_intent(
-    confidence: float,
+def _fallback_intent(
+    intent: dict,
+    event: str,
     action: Literal["clarify", "unsupported"] = "clarify",
+    **log_fields: object,
 ) -> dict:
-    return {
+    confidence = float(intent["confidence"])
+    logger.bind(confidence=confidence, **log_fields, action=intent["action"]).info(
+        event
+    )
+    fallback = {
         "action": action,
         "target_capability_id": None,
         "destination": None,
-        "confidence": float(confidence),
+        "confidence": confidence,
         "clarification_question": FALLBACK_MESSAGE,
     }
+    _intent_validator().validate(fallback)
+    return fallback
+
+
+def _has_text(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
 
 
 def _resolve_intent(
@@ -156,53 +178,28 @@ def _resolve_intent(
     capability_ids: set[str],
     destinations: set[str],
     confidence_threshold: float,
-    validator: Draft202012Validator,
 ) -> dict:
-    confidence = float(intent["confidence"])
     action = intent["action"]
 
-    if confidence < confidence_threshold:
-        logger.bind(
-            confidence=confidence,
+    if float(intent["confidence"]) < confidence_threshold:
+        return _fallback_intent(
+            intent,
+            "intent_low_confidence_fallback",
             threshold=confidence_threshold,
-            action=action,
-        ).info("intent_low_confidence_fallback")
-        fallback = _build_fallback_intent(confidence=confidence, action="clarify")
-        validator.validate(fallback)
-        return fallback
+        )
 
     if action == "unsupported":
-        logger.bind(confidence=confidence, action=action).info(
-            "intent_unresolvable_fallback"
+        return _fallback_intent(
+            intent, "intent_unresolvable_fallback", action="unsupported"
         )
-        fallback = _build_fallback_intent(confidence=confidence, action="unsupported")
-        validator.validate(fallback)
-        return fallback
 
-    if action == "clarify":
-        question = intent.get("clarification_question")
-        if not isinstance(question, str) or not question.strip():
-            logger.bind(confidence=confidence, action=action).info(
-                "intent_unresolvable_fallback"
-            )
-            fallback = _build_fallback_intent(confidence=confidence, action="clarify")
-            validator.validate(fallback)
-            return fallback
-        _validate_context_references(intent, capability_ids, destinations)
-        return intent
+    if action == "clarify" and not _has_text(intent.get("clarification_question")):
+        return _fallback_intent(intent, "intent_unresolvable_fallback")
 
-    if action in EXECUTABLE_ACTIONS:
-        target_capability_id = intent.get("target_capability_id")
-        if (
-            not isinstance(target_capability_id, str)
-            or not target_capability_id.strip()
-        ):
-            logger.bind(confidence=confidence, action=action).info(
-                "intent_unresolvable_fallback"
-            )
-            fallback = _build_fallback_intent(confidence=confidence, action="clarify")
-            validator.validate(fallback)
-            return fallback
+    if action in EXECUTABLE_ACTIONS and not _has_text(
+        intent.get("target_capability_id")
+    ):
+        return _fallback_intent(intent, "intent_unresolvable_fallback")
 
     _validate_context_references(intent, capability_ids, destinations)
     return intent
@@ -232,7 +229,7 @@ async def normalize_intent(raw_text: str, user_context: dict) -> dict:
         ) from error
 
     intent_schema = load_intent_schema()
-    validator = Draft202012Validator(intent_schema)
+    validator = _intent_validator()
     max_retries = settings.intent_validation_max_retries
 
     messages: list[dict[str, str]] = [
@@ -308,7 +305,6 @@ async def normalize_intent(raw_text: str, user_context: dict) -> dict:
                 capability_ids=capability_ids,
                 destinations=destinations,
                 confidence_threshold=settings.intent_confidence_threshold,
-                validator=validator,
             )
 
     raise exceptions.IntentValidationError("Intent output failed schema validation")

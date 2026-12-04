@@ -59,6 +59,28 @@ async def get_role_permissions(role_id: int, client: OpenProjectClient) -> list[
     return data.get("permissions", [])
 
 
+async def _permission_set_for(
+    user_id: int,
+    membership: Membership,
+    client: OpenProjectClient,
+) -> PermissionSet:
+    role_permissions_lists = await asyncio.gather(
+        *[get_role_permissions(role_id, client) for role_id in membership.role_ids]
+    )
+    permissions = list(
+        dict.fromkeys(
+            permission
+            for role_permissions in role_permissions_lists
+            for permission in role_permissions
+        )
+    )
+    return PermissionSet(
+        user_id=user_id,
+        project_id=membership.project_id,
+        permissions=permissions,
+    )
+
+
 async def get_user_permissions(
     user_id: int, project_id: int, client: OpenProjectClient
 ) -> PermissionSet:
@@ -75,23 +97,23 @@ async def get_user_permissions(
     if project_membership is None:
         return PermissionSet(user_id=user_id, project_id=project_id, permissions=[])
 
-    role_permissions_lists = await asyncio.gather(
-        *[
-            get_role_permissions(role_id, client)
-            for role_id in project_membership.role_ids
-        ]
-    )
+    return await _permission_set_for(user_id, project_membership, client)
 
-    seen: set[str] = set()
-    permissions: list[str] = []
-    for role_permissions in role_permissions_lists:
-        for permission in role_permissions:
-            if permission not in seen:
-                seen.add(permission)
-                permissions.append(permission)
 
-    return PermissionSet(
-        user_id=user_id,
-        project_id=project_id,
-        permissions=permissions,
-    )
+async def resolve_permissions(
+    user_id: int,
+    project_id: int | None,
+    client: OpenProjectClient,
+) -> PermissionSet:
+    """Resolve permissions for ``project_id``, or the user's first project if None.
+
+    A user with no memberships gets an empty set with ``project_id`` 0.
+    """
+    if project_id is not None:
+        return await get_user_permissions(user_id, project_id, client)
+
+    memberships = await get_user_memberships(user_id, client)
+    if not memberships:
+        return PermissionSet(user_id=user_id, project_id=0, permissions=[])
+
+    return await _permission_set_for(user_id, memberships[0], client)

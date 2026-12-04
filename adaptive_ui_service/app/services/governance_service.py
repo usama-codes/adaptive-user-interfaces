@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 from jsonschema import Draft202012Validator
+
+from adaptive_ui_service.app.models.retrieval import ScoredCapability
 
 SCHEMA_PATH = Path(__file__).parents[2] / "schemas" / "diff.json"
 
@@ -48,15 +51,15 @@ class GateResult:
     reason: str
 
 
-def _load_schema() -> dict[str, Any]:
-    return json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+@lru_cache(maxsize=1)
+def _diff_validator() -> Draft202012Validator:
+    return Draft202012Validator(json.loads(SCHEMA_PATH.read_text(encoding="utf-8")))
 
 
 def validate_diff(diff: Any) -> GateResult:
     """Gate 1: validate the proposed diff's structure."""
-    validator = Draft202012Validator(_load_schema())
     errors = sorted(
-        validator.iter_errors(diff),
+        _diff_validator().iter_errors(diff),
         key=lambda error: list(error.absolute_path),
     )
 
@@ -138,3 +141,28 @@ def run_governance_gates(
 
     safety_result = classify_safety(diff, project_scope=project_scope)
     return schema_result, safety_result
+
+
+def screen_candidates(
+    candidates: Sequence[ScoredCapability],
+    project_scope: Collection[int] | None = None,
+) -> tuple[list[ScoredCapability], str | None]:
+    """Keep candidates whose diff passes gates 1 and 2.
+
+    Also returns the first rejection reason, in candidate order, or None.
+    """
+    safe_candidates: list[ScoredCapability] = []
+    first_rejection: str | None = None
+
+    for candidate in candidates:
+        for result in run_governance_gates(
+            candidate.capability.ui_change,
+            project_scope=project_scope,
+        ):
+            if not result.passed:
+                first_rejection = first_rejection or result.reason
+                break
+        else:
+            safe_candidates.append(candidate)
+
+    return safe_candidates, first_rejection
