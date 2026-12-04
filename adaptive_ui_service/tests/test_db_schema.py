@@ -1,37 +1,27 @@
 import asyncio
-import os
 import uuid
-from collections.abc import AsyncIterator, Iterator
-from pathlib import Path
+from collections.abc import AsyncIterator
 
 import pytest
 import pytest_asyncio
 from alembic import command
 from alembic.autogenerate import compare_metadata
-from alembic.config import Config
 from alembic.migration import MigrationContext
 from sqlalchemy import inspect, pool, select, text, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
 from adaptive_ui_service.app.core.database import create_sessionmaker
 from adaptive_ui_service.app.db.models import AuditLog, Base, Diff, Version
-
-TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
-
-pytestmark = pytest.mark.skipif(
-    not TEST_DATABASE_URL, reason="TEST_DATABASE_URL is not set"
+from adaptive_ui_service.tests.postgres import (
+    TEST_DATABASE_URL,
+    alembic_config,
+    requires_postgres,
 )
 
-ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
+pytestmark = requires_postgres
+
 TABLES = {"versions", "diffs", "audit_log"}
-
-
-def alembic_config() -> Config:
-    config = Config(ALEMBIC_INI)
-    config.attributes["database_url"] = TEST_DATABASE_URL
-    config.attributes["configure_logger"] = False
-    return config
 
 
 async def fetch_table_names() -> set[str]:
@@ -48,25 +38,10 @@ def table_names() -> set[str]:
     return asyncio.run(fetch_table_names())
 
 
-@pytest.fixture(scope="module")
-def migrated_database() -> Iterator[None]:
-    config = alembic_config()
-    command.downgrade(config, "base")
-    command.upgrade(config, "head")
-    yield
-    command.downgrade(config, "base")
-
-
 @pytest_asyncio.fixture
-async def session(migrated_database: None) -> AsyncIterator[AsyncSession]:
-    engine = create_async_engine(TEST_DATABASE_URL, poolclass=pool.NullPool)
-    async with engine.begin() as connection:
-        await connection.execute(
-            text("TRUNCATE audit_log, diffs, versions RESTART IDENTITY")
-        )
-    async with create_sessionmaker(engine)() as db_session:
+async def session(db_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
+    async with create_sessionmaker(db_engine)() as db_session:
         yield db_session
-    await engine.dispose()
 
 
 async def add_version(session: AsyncSession, **values) -> Version:

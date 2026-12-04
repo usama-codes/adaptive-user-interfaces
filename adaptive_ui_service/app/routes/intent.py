@@ -6,9 +6,13 @@ from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from adaptive_ui_service.app.core import dependencies, exceptions
+from adaptive_ui_service.app.core import dependencies
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
-from adaptive_ui_service.app.core.session import SessionStore, get_session_store
+from adaptive_ui_service.app.core.session import (
+    SessionStore,
+    get_session_store,
+    require_session,
+)
 from adaptive_ui_service.app.models.capability import Capability
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
 from adaptive_ui_service.app.services import (
@@ -80,10 +84,7 @@ async def receive_intent(
     pipeline_start = time.perf_counter()
 
     session_start = time.perf_counter()
-    session = session_store.get_session(body.session_id)
-    if session is None:
-        raise exceptions.SessionNotFoundError()
-    session_store.update_last_accessed(body.session_id)
+    session = require_session(session_store, body.session_id)
     request.state.session_id = body.session_id
     session_ms = _elapsed_ms(session_start)
 

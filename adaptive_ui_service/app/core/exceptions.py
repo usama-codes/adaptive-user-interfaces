@@ -25,6 +25,26 @@ class SessionNotFoundError(APIError):
     default_message = "Session not found"
 
 
+class ProjectRequiredError(APIError):
+    status_code = 422
+    error_code = "PROJECT_REQUIRED"
+    default_message = "A project_id is required for this request"
+
+
+class DiffRejectedError(APIError):
+    status_code = 422
+    error_code = "DIFF_REJECTED"
+    default_message = "Proposed action rejected"
+
+
+class DiffWriteConflictError(APIError):
+    status_code = 409
+    error_code = "DIFF_WRITE_CONFLICT"
+    default_message = (
+        "Another change to this project was saved at the same time; retry the request"
+    )
+
+
 class IntentValidationError(APIError):
     status_code = 422
     error_code = "INTENT_VALIDATION_ERROR"

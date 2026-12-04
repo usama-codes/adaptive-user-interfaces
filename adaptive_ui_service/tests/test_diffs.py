@@ -1,0 +1,267 @@
+from collections.abc import AsyncIterator
+
+import httpx
+import pytest
+import pytest_asyncio
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from adaptive_ui_service.app.core.database import create_sessionmaker
+from adaptive_ui_service.app.core.dependencies import get_db_session
+from adaptive_ui_service.app.core.session import SessionStore, get_session_store
+from adaptive_ui_service.app.db.models import AuditLog, Diff, Version
+from adaptive_ui_service.app.main import app
+from adaptive_ui_service.app.services import diff_store_service
+from adaptive_ui_service.tests.postgres import requires_postgres
+
+pytestmark = [requires_postgres, pytest.mark.asyncio]
+
+USER_ID = 7
+PROJECT_ID = 10
+HIDE_ASSIGNEE = {"action": "set_column_visibility", "target": "assignedTo"}
+SHOW_STATUS = {"action": "set_column_visibility", "target": "status", "value": True}
+GANTT_VIEW = {"action": "select_view", "target": "work_packages", "value": "gantt"}
+
+
+@pytest.fixture
+def session_store() -> SessionStore:
+    return SessionStore()
+
+
+@pytest_asyncio.fixture
+async def client(
+    db_engine: AsyncEngine, session_store: SessionStore
+) -> AsyncIterator[httpx.AsyncClient]:
+    sessionmaker = create_sessionmaker(db_engine)
+
+    async def test_db_session():
+        async with sessionmaker() as db_session:
+            yield db_session
+
+    app.dependency_overrides[get_db_session] = test_db_session
+    app.dependency_overrides[get_session_store] = lambda: session_store
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def session_id(session_store: SessionStore) -> str:
+    return session_store.create_session(
+        user_id=USER_ID, project_id=PROJECT_ID
+    ).session_id
+
+
+async def post_diff(
+    client: httpx.AsyncClient, session_id: str, diff: dict, **extra
+) -> httpx.Response:
+    return await client.post(
+        "/diffs", json={"session_id": session_id, "diff": diff, **extra}
+    )
+
+
+async def all_rows(engine: AsyncEngine, model) -> list:
+    async with create_sessionmaker(engine)() as db:
+        return list((await db.scalars(select(model))).all())
+
+
+async def test_first_write_creates_active_root_version(
+    client: httpx.AsyncClient, session_id: str, db_engine: AsyncEngine
+) -> None:
+    response = await post_diff(client, session_id, HIDE_ASSIGNEE)
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["parent_id"] is None
+
+    [version] = await all_rows(db_engine, Version)
+    assert str(version.version_id) == body["version_id"]
+    assert (version.user_id, version.project_id, version.is_active) == (
+        USER_ID,
+        PROJECT_ID,
+        True,
+    )
+    [diff] = await all_rows(db_engine, Diff)
+    assert diff.payload == HIDE_ASSIGNEE
+    [entry] = await all_rows(db_engine, AuditLog)
+    assert (entry.action, entry.version_id) == ("apply", version.version_id)
+
+
+async def test_three_writes_form_a_parent_chain(
+    client: httpx.AsyncClient, session_id: str, db_engine: AsyncEngine
+) -> None:
+    ids = []
+    for diff in (HIDE_ASSIGNEE, SHOW_STATUS, GANTT_VIEW):
+        response = await post_diff(client, session_id, diff)
+        assert response.status_code == 201
+        ids.append(response.json()["version_id"])
+
+    versions = {str(v.version_id): v for v in await all_rows(db_engine, Version)}
+    first, second, third = (versions[version_id] for version_id in ids)
+    assert first.parent_id is None
+    assert second.parent_id == first.version_id
+    assert third.parent_id == second.version_id
+    assert [v.is_active for v in (first, second, third)] == [False, False, True]
+    assert len(await all_rows(db_engine, AuditLog)) == 3
+
+
+async def test_writes_in_other_projects_start_their_own_chain(
+    client: httpx.AsyncClient, session_id: str, db_engine: AsyncEngine
+) -> None:
+    await post_diff(client, session_id, HIDE_ASSIGNEE)
+    response = await post_diff(client, session_id, SHOW_STATUS, project_id=11)
+
+    assert response.json()["parent_id"] is None
+    active = [v for v in await all_rows(db_engine, Version) if v.is_active]
+    assert sorted(v.project_id for v in active) == [PROJECT_ID, 11]
+
+
+@pytest.mark.parametrize(
+    "diff",
+    [
+        {"action": "set_column_visibility"},
+        {"action": "delete_all", "target": "work_packages"},
+    ],
+    ids=["schema", "safety"],
+)
+async def test_rejected_diff_stores_nothing(
+    client: httpx.AsyncClient, session_id: str, db_engine: AsyncEngine, diff: dict
+) -> None:
+    response = await post_diff(client, session_id, diff)
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "DIFF_REJECTED"
+    assert await all_rows(db_engine, Version) == []
+    assert await all_rows(db_engine, AuditLog) == []
+
+
+async def test_failed_write_rolls_back_every_row(
+    client: httpx.AsyncClient,
+    session_id: str,
+    db_engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = (await post_diff(client, session_id, HIDE_ASSIGNEE)).json()
+    # An empty action violates ck_audit_log_action_not_empty, so the audit
+    # insert fails after the version and diff rows were flushed.
+    monkeypatch.setattr(diff_store_service, "APPLY_ACTION", "")
+
+    response = await post_diff(client, session_id, SHOW_STATUS)
+
+    assert response.status_code == 500
+    [version] = await all_rows(db_engine, Version)
+    assert str(version.version_id) == first["version_id"]
+    assert version.is_active
+    assert len(await all_rows(db_engine, Diff)) == 1
+    assert len(await all_rows(db_engine, AuditLog)) == 1
+
+
+async def test_unknown_session_is_rejected(client: httpx.AsyncClient) -> None:
+    response = await post_diff(client, "missing", HIDE_ASSIGNEE)
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "SESSION_NOT_FOUND"
+
+
+async def test_project_is_required_when_session_has_none(
+    client: httpx.AsyncClient, session_store: SessionStore
+) -> None:
+    session_id = session_store.create_session(user_id=USER_ID).session_id
+
+    response = await post_diff(client, session_id, HIDE_ASSIGNEE)
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "PROJECT_REQUIRED"
+
+
+async def test_audit_lists_own_entries_in_order(
+    client: httpx.AsyncClient, session_id: str, session_store: SessionStore
+) -> None:
+    other_user = session_store.create_session(user_id=8, project_id=PROJECT_ID)
+    ids = [
+        (await post_diff(client, session_id, diff)).json()["version_id"]
+        for diff in (HIDE_ASSIGNEE, SHOW_STATUS)
+    ]
+    await post_diff(client, other_user.session_id, GANTT_VIEW)
+    await post_diff(client, session_id, GANTT_VIEW, project_id=11)
+
+    response = await client.get(
+        "/diffs/audit", params={"session_id": session_id, "project_id": PROJECT_ID}
+    )
+
+    assert response.status_code == 200
+    entries = response.json()["entries"]
+    assert [entry["version_id"] for entry in entries] == ids
+    assert {(e["user_id"], e["project_id"], e["action"]) for e in entries} == {
+        (USER_ID, PROJECT_ID, "apply")
+    }
+
+
+async def test_active_chain_is_empty_without_history(
+    client: httpx.AsyncClient, session_id: str
+) -> None:
+    response = await client.get("/diffs/active", params={"session_id": session_id})
+
+    assert response.status_code == 200
+    assert response.json() == {"version_id": None, "diffs": []}
+
+
+async def test_active_chain_lists_diffs_from_root(
+    client: httpx.AsyncClient, session_id: str
+) -> None:
+    for diff in (HIDE_ASSIGNEE, SHOW_STATUS, GANTT_VIEW):
+        last = (await post_diff(client, session_id, diff)).json()
+
+    response = await client.get("/diffs/active", params={"session_id": session_id})
+
+    body = response.json()
+    assert body["version_id"] == last["version_id"]
+    assert [d["payload"] for d in body["diffs"]] == [
+        HIDE_ASSIGNEE,
+        SHOW_STATUS,
+        GANTT_VIEW,
+    ]
+
+
+async def test_active_chain_follows_the_active_pointer(
+    client: httpx.AsyncClient, session_id: str, db_engine: AsyncEngine
+) -> None:
+    first, second, _third = [
+        (await post_diff(client, session_id, diff)).json()
+        for diff in (HIDE_ASSIGNEE, SHOW_STATUS, GANTT_VIEW)
+    ]
+    async with create_sessionmaker(db_engine)() as db, db.begin():
+        await db.execute(update(Version).values(is_active=False))
+        await db.execute(
+            update(Version)
+            .where(Version.version_id == second["version_id"])
+            .values(is_active=True)
+        )
+
+    response = await client.get("/diffs/active", params={"session_id": session_id})
+
+    body = response.json()
+    assert body["version_id"] == second["version_id"]
+    assert [d["version_id"] for d in body["diffs"]] == [
+        first["version_id"],
+        second["version_id"],
+    ]
+
+
+async def test_next_write_after_rollback_branches_from_active_version(
+    client: httpx.AsyncClient, session_id: str, db_engine: AsyncEngine
+) -> None:
+    first = (await post_diff(client, session_id, HIDE_ASSIGNEE)).json()
+    await post_diff(client, session_id, SHOW_STATUS)
+    async with create_sessionmaker(db_engine)() as db, db.begin():
+        await db.execute(update(Version).values(is_active=False))
+        await db.execute(
+            update(Version)
+            .where(Version.version_id == first["version_id"])
+            .values(is_active=True)
+        )
+
+    response = await post_diff(client, session_id, GANTT_VIEW)
+
+    assert response.json()["parent_id"] == first["version_id"]
