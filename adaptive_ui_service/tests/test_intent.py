@@ -14,8 +14,7 @@ from adaptive_ui_service.app.core.session import SessionStore, get_session_store
 from adaptive_ui_service.app.main import app
 from adaptive_ui_service.app.models.capability import Capability
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
-from adaptive_ui_service.app.routes import intent as intent_route
-from adaptive_ui_service.app.services import normalization_service
+from adaptive_ui_service.app.services import normalization_service, permissions_service
 from adaptive_ui_service.app.services.fast_path_service import FastPathService
 
 OPENPROJECT_URL = "http://openproject.test"
@@ -420,7 +419,7 @@ def test_destructive_capability_is_rejected_before_permissions(
         pytest.fail("Permissions must not be checked for a rejected capability.")
 
     monkeypatch.setattr(
-        intent_route, "_resolve_permissions", fail_if_permissions_requested
+        permissions_service, "resolve_permissions", fail_if_permissions_requested
     )
 
     respx.post(GEMINI_URL).mock(

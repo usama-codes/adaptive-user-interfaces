@@ -74,3 +74,38 @@ async def test_timeout_raises_openproject_api_error() -> None:
         await client.close()
 
     assert error.value.upstream_status_code == 0
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_connection_error_raises_openproject_api_error() -> None:
+    respx.get("http://testserver/api/v3/users/me").mock(
+        side_effect=httpx.ConnectError("connection refused")
+    )
+    client = OpenProjectClient(base_url="http://testserver", api_token="test-token")
+
+    try:
+        with pytest.raises(exceptions.OpenProjectAPIError) as error:
+            await client.get("/api/v3/users/me")
+    finally:
+        await client.close()
+
+    assert error.value.upstream_status_code == 0
+    assert str(error.value) == "OpenProject API is unreachable"
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_invalid_json_raises_openproject_api_error() -> None:
+    respx.get("http://testserver/api/v3/users/me").mock(
+        return_value=httpx.Response(200, text="<html>login</html>")
+    )
+    client = OpenProjectClient(base_url="http://testserver", api_token="test-token")
+
+    try:
+        with pytest.raises(exceptions.OpenProjectAPIError) as error:
+            await client.get("/api/v3/users/me")
+    finally:
+        await client.close()
+
+    assert str(error.value) == "OpenProject API returned invalid JSON"

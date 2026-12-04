@@ -1,4 +1,3 @@
-import asyncio
 import time
 from typing import Any, Literal
 
@@ -11,6 +10,7 @@ from adaptive_ui_service.app.core import dependencies, exceptions
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.core.session import SessionStore, get_session_store
 from adaptive_ui_service.app.models.capability import Capability
+from adaptive_ui_service.app.models.retrieval import ScoredCapability
 from adaptive_ui_service.app.services import (
     governance_service,
     normalization_service,
@@ -62,43 +62,6 @@ def _build_user_context(capabilities: list[Capability]) -> dict[str, Any]:
     }
 
 
-async def _resolve_permissions(
-    user_id: int,
-    project_id: int | None,
-    client: OpenProjectClient,
-) -> PermissionSet:
-    if project_id is not None:
-        return await permissions_service.get_user_permissions(
-            user_id, project_id, client
-        )
-
-    memberships = await permissions_service.get_user_memberships(user_id, client)
-    if not memberships:
-        return PermissionSet(user_id=user_id, project_id=0, permissions=[])
-
-    membership = memberships[0]
-    role_permissions_lists = await asyncio.gather(
-        *[
-            permissions_service.get_role_permissions(role_id, client)
-            for role_id in membership.role_ids
-        ]
-    )
-
-    seen: set[str] = set()
-    permissions: list[str] = []
-    for role_permissions in role_permissions_lists:
-        for permission in role_permissions:
-            if permission not in seen:
-                seen.add(permission)
-                permissions.append(permission)
-
-    return PermissionSet(
-        user_id=user_id,
-        project_id=membership.project_id,
-        permissions=permissions,
-    )
-
-
 @router.post(
     "/intent",
     status_code=status.HTTP_200_OK,
@@ -133,10 +96,16 @@ async def receive_intent(
     intent = await normalization_service.normalize_intent(body.raw_text, user_context)
     normalize_ms = _elapsed_ms(normalize_start)
 
-    permissions_ms = 0.0
     governance_start = time.perf_counter()
-    safe_candidates = []
-    rejection_reason = None
+    permission_set = PermissionSet(
+        user_id=session.user_id,
+        project_id=resolved_project_id or 0,
+        permissions=[],
+    )
+    permissions_ms = 0.0
+    route_ms = 0.0
+    decision: router_service.RouteDecision | None = None
+    safe_candidates: list[ScoredCapability] = []
 
     if intent.get("action") not in router_service.NON_EXECUTABLE_ACTIONS:
         query = router_service.derive_query(intent, query_text=body.raw_text)
@@ -144,29 +113,14 @@ async def receive_intent(
             fast_path_service.retrieve_candidates,
             query,
         )
-
         project_scope = (
             {resolved_project_id} if resolved_project_id is not None else None
         )
-
-        for candidate in candidates:
-            schema_result, safety_result = await run_in_threadpool(
-                governance_service.run_governance_gates,
-                candidate.capability.ui_change,
-                project_scope=project_scope,
-            )
-
-            if not schema_result.passed:
-                if rejection_reason is None:
-                    rejection_reason = schema_result.reason
-                continue
-
-            if not safety_result.passed:
-                if rejection_reason is None:
-                    rejection_reason = safety_result.reason
-                continue
-
-            safe_candidates.append(candidate)
+        safe_candidates, rejection_reason = await run_in_threadpool(
+            governance_service.screen_candidates,
+            candidates,
+            project_scope,
+        )
 
         if candidates and not safe_candidates:
             decision = router_service.RouteDecision(
@@ -175,26 +129,15 @@ async def receive_intent(
                 capability=None,
                 message=f"Proposed action rejected: {rejection_reason}",
             )
-        else:
-            decision = None
-    else:
-        candidates = []
-        decision = None
 
     governance_ms = _elapsed_ms(governance_start)
 
     if decision is None:
-        permission_set = PermissionSet(
-            user_id=session.user_id,
-            project_id=resolved_project_id or 0,
-            permissions=[],
-        )
-
         if safe_candidates:
             permissions_start = time.perf_counter()
             # The session token only proves identity. Non-admin users cannot
             # read their own memberships, so the service account looks them up.
-            permission_set = await _resolve_permissions(
+            permission_set = await permissions_service.resolve_permissions(
                 user_id=session.user_id,
                 project_id=resolved_project_id,
                 client=openproject_client,
@@ -211,17 +154,11 @@ async def receive_intent(
             candidates=safe_candidates,
         )
         route_ms = _elapsed_ms(route_start)
-    else:
-        route_ms = 0.0
 
     logger.bind(
         session_id=body.session_id,
         user_id=session.user_id,
-        project_id=(
-            resolved_project_id or permission_set.project_id
-            if decision.status != "rejected" or not rejection_reason
-            else resolved_project_id
-        ),
+        project_id=resolved_project_id or permission_set.project_id,
         status=decision.status,
         session_ms=session_ms,
         normalize_ms=normalize_ms,
