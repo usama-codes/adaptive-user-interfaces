@@ -62,7 +62,7 @@ Fill these in `adaptive_ui_service/.env` (copied from `.env.example`):
 - `OPENPROJECT_URL` (e.g. `http://localhost:3000`)
 - `OPENPROJECT_API_TOKEN` (OpenProject API token; ensure the test user is a member of the target project, e.g. `Project admin` on project `1`, and that OpenProject includes this repo's `lib/api/v3/roles/role_representer.rb`)
 - `GEMINI_API_KEY`
-- `GEMINI_MODEL` (default `gemini-2.5-flash`)
+- `GEMINI_MODEL` (default `gemini-3.5-flash-lite`)
 
 ## Quick pipeline test (`POST /session` → `POST /intent`)
 
