@@ -192,21 +192,13 @@ async def receive_intent(
 
         if safe_candidates:
             permissions_start = time.perf_counter()
-            scoped_client = (
-                OpenProjectClient(api_token=session.api_token)
-                if session.api_token is not None
-                else None
+            # The session token only proves identity. Non-admin users cannot
+            # read their own memberships, so the service account looks them up.
+            permission_set = await _resolve_permissions(
+                user_id=session.user_id,
+                project_id=resolved_project_id,
+                client=openproject_client,
             )
-            client = scoped_client or openproject_client
-            try:
-                permission_set = await _resolve_permissions(
-                    user_id=session.user_id,
-                    project_id=resolved_project_id,
-                    client=client,
-                )
-            finally:
-                if scoped_client is not None:
-                    await scoped_client.close()
             permissions_ms = _elapsed_ms(permissions_start)
 
         route_start = time.perf_counter()
