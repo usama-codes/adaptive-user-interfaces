@@ -206,3 +206,98 @@ Stage errors flow through the global error handler: `SESSION_NOT_FOUND` (`401`),
 `OPENPROJECT_API_ERROR` / `NORMALIZATION_ERROR` (`502`), and `INTERNAL_ERROR` (`500`).
 Per-stage latencies (`session_ms`, `normalize_ms`, `governance_ms`,
 `permissions_ms`, `route_ms`, `total_ms`) are logged via `loguru`.
+
+## Diff store (T3.4)
+
+Persists approved diffs as versions and exposes the history. Every endpoint
+identifies the user by `session_id` (from `POST /session`), never by a
+client-supplied `user_id`, so a user can only read and write their own history.
+`project_id` is optional everywhere; when omitted it falls back to the session's
+`project_id`, and if neither is set the request fails with `PROJECT_REQUIRED`.
+
+### `POST /diffs`
+
+Stores an approved diff as a new version of the user's history in the project.
+Before writing, the diff runs through governance gates 1 (schema) and 2 (safety)
+again; the permission gate (3) is the responsibility of `POST /intent`, which
+produced the approved diff.
+
+Request body:
+
+```json
+{
+  "session_id": "2c8d1b5c-44c0-4a8e-9b7a-7d1c6a0d3f12",
+  "project_id": 10,
+  "diff": {"action": "set_column_visibility", "target": "assignedTo"}
+}
+```
+
+Response (`201 Created`):
+
+```json
+{
+  "version_id": "0d3c7a2e-6a51-4b7e-9a39-2f0b6f3f1c55",
+  "parent_id": "9b1e1d0a-1f4c-4a63-8a4e-5f7f3c2b8d11"
+}
+```
+
+In one transaction, the endpoint:
+
+1. locks the current active version of `(user_id, project_id)`, if any, and
+   deactivates it;
+2. inserts the new version, active, with `parent_id` set to that version
+   (`null` for the first write in a project);
+3. inserts the diff and an `audit_log` row with `action = "apply"`.
+
+The version, diff and audit row are committed together or not at all.
+
+Errors: `SESSION_NOT_FOUND` (`401`), `PROJECT_REQUIRED` (`422`),
+`DIFF_REJECTED` (`422`, message `"Proposed action rejected: <reason>"`, nothing
+stored), `VALIDATION_ERROR` (`422`), and `DIFF_WRITE_CONFLICT` (`409`) when
+another write for the same user and project committed first; the client may
+retry.
+
+### `GET /diffs/audit?session_id=&project_id=`
+
+Returns the user's audit entries for the project, oldest first (ordered by
+`timestamp`, then `audit_id`).
+
+```json
+{
+  "entries": [
+    {
+      "audit_id": 1,
+      "user_id": 42,
+      "project_id": 10,
+      "action": "apply",
+      "version_id": "0d3c7a2e-6a51-4b7e-9a39-2f0b6f3f1c55",
+      "timestamp": "2026-12-05T10:15:30.123456Z"
+    }
+  ]
+}
+```
+
+`version_id` is `null` for actions that create no version.
+
+### `GET /diffs/active?session_id=&project_id=`
+
+Returns the active version and every diff on its chain, from the first version
+up to and including the active one. The widget replays `diffs` in order on load
+to restore the user's UI. Versions newer than the active one (for example after
+a rollback) are not included.
+
+```json
+{
+  "version_id": "0d3c7a2e-6a51-4b7e-9a39-2f0b6f3f1c55",
+  "diffs": [
+    {
+      "diff_id": "5e0f6c1a-2b7d-4c3e-8f9a-1d2c3b4a5e6f",
+      "version_id": "9b1e1d0a-1f4c-4a63-8a4e-5f7f3c2b8d11",
+      "payload": {"action": "set_column_visibility", "target": "assignedTo"},
+      "created_at": "2026-12-05T10:14:02.654321Z"
+    }
+  ]
+}
+```
+
+With no history, the response is `{"version_id": null, "diffs": []}`.

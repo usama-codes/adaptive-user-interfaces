@@ -5,6 +5,8 @@ from datetime import datetime, timedelta, timezone
 from threading import Lock
 from uuid import uuid4
 
+from adaptive_ui_service.app.core.exceptions import SessionNotFoundError
+
 SESSION_TTL = timedelta(minutes=30)
 
 
@@ -76,6 +78,14 @@ class SessionStore:
                 return
 
             session.last_accessed = now
+
+
+def require_session(store: SessionStore, session_id: str) -> Session:
+    session = store.get_session(session_id)
+    if session is None:
+        raise SessionNotFoundError()
+    store.update_last_accessed(session_id)
+    return session
 
 
 _session_store = SessionStore()
