@@ -2,6 +2,9 @@ from adaptive_ui_service.app.models.capability import Capability
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
 from adaptive_ui_service.app.services import router
 from adaptive_ui_service.app.services.fast_path_service import FastPathService
+from adaptive_ui_service.app.services.governance_service import (
+    PERMISSION_REJECTED_MESSAGE,
+)
 from adaptive_ui_service.app.services.permissions_service import PermissionSet
 
 
@@ -98,7 +101,7 @@ def test_route_returns_rejected_on_permission_filtered(
 
     assert decision.status == "rejected"
     assert decision.capability is None
-    assert decision.message == router.PERMISSION_REJECTED_MESSAGE
+    assert decision.message == PERMISSION_REJECTED_MESSAGE
 
 
 def test_route_short_circuits_normalization_fallback(
