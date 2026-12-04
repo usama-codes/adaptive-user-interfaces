@@ -1,0 +1,22 @@
+name: adaptive-ui
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: adaptive_ui
+      POSTGRES_PASSWORD: adaptive_ui
+      POSTGRES_DB: adaptive_ui
+    ports:
+      - "${ADAPTIVE_UI_DB_PORT:-5433}:5432"
+    volumes:
+      - adaptive-ui-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adaptive_ui -d adaptive_ui"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  adaptive-ui-pgdata:

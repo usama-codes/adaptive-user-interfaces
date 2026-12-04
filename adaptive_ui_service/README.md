@@ -15,6 +15,39 @@ python -m scripts.build_index
 uvicorn main:app --reload
 ```
 
+## Database
+
+The diff store runs on PostgreSQL. Start it and apply the migrations from the
+repository root:
+
+```bash
+docker compose -f adaptive_ui_service/docker-compose.yml up -d
+alembic -c adaptive_ui_service/alembic.ini upgrade head
+```
+
+Postgres listens on host port `5433`, so it does not clash with OpenProject's
+database. Set `ADAPTIVE_UI_DB_PORT` to use a different port, and update
+`DATABASE_URL` in `adaptive_ui_service/.env` to match.
+
+To run the schema tests, point `TEST_DATABASE_URL` at a database they may wipe.
+They are skipped when it is unset:
+
+```bash
+TEST_DATABASE_URL=postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5433/adaptive_ui \
+  python -m pytest adaptive_ui_service/tests/test_db_schema.py
+```
+
+To add a migration after changing `app/db/models.py`:
+
+```bash
+alembic -c adaptive_ui_service/alembic.ini revision --autogenerate -m "describe change"
+```
+
+The schema and the rules for changing the active version are described in
+`docs/decisions/adr-0001-diff-store-postgres-schema.md`.
+
+## Retrieval index
+
 The first index build downloads the configured Sentence Transformers model if it
 is not cached locally. Set `EMBEDDING_MODEL_NAME` in
 `adaptive_ui_service/.env` to select a different model. The generated index is
