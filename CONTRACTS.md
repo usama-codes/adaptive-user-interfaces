@@ -51,7 +51,8 @@ model, base URL, timeout, confidence threshold, and retry cap are configurable w
   `{"session_id": "...", "user_id": 42}`.
 - `POST /intent` accepts `{"session_id": "...", "raw_text": "...", "project_id": 10}`
   (`project_id` optional), executes `session lookup -> normalize -> candidate
-  retrieval -> schema gate -> safety gate -> permissions -> fast-path decision`,
+  retrieval -> schema gate -> safety gate -> permissions -> fast-path decision ->
+  RBAC gate`,
   logs per-stage latencies via `loguru`, and returns HTTP `200` with:
 
 ```json
@@ -81,3 +82,10 @@ are never sent to permission checking or routing.
 
 See [`adaptive_ui_service/CONTRACTS.md`](adaptive_ui_service/CONTRACTS.md)
 for the complete schema, gate behavior, and response contract.
+
+## Governance decision (T3.2)
+
+`govern(proposal, permission_set) -> GovernanceDecision` runs the schema, safety
+and permission gates in that order and returns `approved` only if all pass. A
+rejected proposal is logged, stores nothing, and produces `status: "rejected"`
+with a plain-language message.

@@ -5,13 +5,19 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from jsonschema import Draft202012Validator
+from loguru import logger
 
+from adaptive_ui_service.app.models.capability import Capability
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
+from adaptive_ui_service.app.services.permissions_service import PermissionSet
 
 SCHEMA_PATH = Path(__file__).parents[2] / "schemas" / "diff.json"
+
+APPROVED_MESSAGE = "Proposed action approved."
+PERMISSION_REJECTED_MESSAGE = "You do not have permission to perform this action."
 
 SUPPORTED_ACTIONS = frozenset(
     {
@@ -54,6 +60,17 @@ class GateResult:
 @lru_cache(maxsize=1)
 def _diff_validator() -> Draft202012Validator:
     return Draft202012Validator(json.loads(SCHEMA_PATH.read_text(encoding="utf-8")))
+
+
+@dataclass(frozen=True)
+class GovernanceDecision:
+    status: Literal["approved", "rejected"]
+    reasons: tuple[str, ...]
+    message: str
+
+    @property
+    def approved(self) -> bool:
+        return self.status == "approved"
 
 
 def validate_diff(diff: Any) -> GateResult:
@@ -166,3 +183,77 @@ def screen_candidates(
             safe_candidates.append(candidate)
 
     return safe_candidates, first_rejection
+
+
+def check_permissions(
+    required_permissions: Collection[str],
+    permission_set: PermissionSet,
+) -> GateResult:
+    """Gate 3: require every permission the capability declares."""
+    missing = sorted(set(required_permissions) - set(permission_set.permissions))
+
+    if missing:
+        return GateResult(
+            passed=False,
+            reason=f"Missing required permissions: {', '.join(missing)}.",
+        )
+
+    return GateResult(passed=True, reason="User holds the required permissions.")
+
+
+def govern(proposal: Capability, permission_set: PermissionSet) -> GovernanceDecision:
+    """Run the schema, safety and permission gates, stopping at the first failure.
+
+    A rejection is logged and has no other side effect.
+    """
+    project_scope = (
+        {permission_set.project_id} if permission_set.project_id > 0 else None
+    )
+    schema_result, safety_result = run_governance_gates(
+        proposal.ui_change,
+        project_scope=project_scope,
+    )
+
+    for result in (schema_result, safety_result):
+        if not result.passed:
+            return _reject(
+                proposal,
+                permission_set,
+                reason=result.reason,
+                message=f"Proposed action rejected: {result.reason}",
+            )
+
+    permission_result = check_permissions(
+        proposal.required_permissions,
+        permission_set,
+    )
+    if not permission_result.passed:
+        return _reject(
+            proposal,
+            permission_set,
+            reason=permission_result.reason,
+            message=PERMISSION_REJECTED_MESSAGE,
+        )
+
+    return GovernanceDecision(
+        status="approved",
+        reasons=(schema_result.reason, safety_result.reason, permission_result.reason),
+        message=APPROVED_MESSAGE,
+    )
+
+
+def _reject(
+    proposal: Capability,
+    permission_set: PermissionSet,
+    *,
+    reason: str,
+    message: str,
+) -> GovernanceDecision:
+    logger.bind(
+        user_id=permission_set.user_id,
+        project_id=permission_set.project_id or None,
+        capability_id=proposal.capability_id,
+        reason=reason,
+    ).warning("governance_rejected")
+
+    return GovernanceDecision(status="rejected", reasons=(reason,), message=message)

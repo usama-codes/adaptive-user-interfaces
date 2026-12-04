@@ -99,7 +99,7 @@ Response (`201 Created`):
 
 ## Intent Pipeline (`POST /intent`) (T2.6)
 
-Runs: `session lookup -> normalize -> candidate retrieval -> schema gate -> safety gate -> permissions -> fast-path decision -> response`.
+Runs: `session lookup -> normalize -> candidate retrieval -> schema gate -> safety gate -> permissions -> fast-path decision -> RBAC gate -> response`.
 
 ### Governance gates (T3.1)
 
@@ -125,6 +125,29 @@ The governance contract is implemented by
 `app/services/governance_service.py`; its public orchestration function is
 `run_governance_gates(diff, project_scope=None)`, which returns the schema
 result followed by the safety result.
+
+### RBAC gate and governance decision (T3.2)
+
+3. **Gate 3 — Permissions:** `check_permissions(required_permissions,
+   permission_set)` requires the user to hold every permission the capability
+   declares. It repeats the fast-path filter so governance is the authority.
+
+`govern(proposal, permission_set) -> GovernanceDecision` takes a `Capability`
+proposal and runs gates 1, 2 and 3 in that order, stopping at the first failure.
+The bulk-update project scope is `permission_set.project_id` (no scope when it
+is `0`).
+
+| Field | Type | Description |
+|---|---|---|
+| `status` | `"approved"` or `"rejected"` | Approved only if all three gates pass |
+| `reasons` | `tuple[str, ...]` | The three pass reasons, or the single failing reason |
+| `message` | `string` | User-facing text |
+
+A permission rejection uses the message `"You do not have permission to perform
+this action."`; the missing permission names appear only in `reasons` and logs.
+Schema and safety rejections use `"Proposed action rejected: <reason>"`. Every
+rejection logs a `governance_rejected` warning with `user_id`, `project_id`,
+`capability_id` and `reason`, and has no other side effect.
 
 Request body:
 
@@ -174,8 +197,9 @@ Status values:
 - `fallback`: either normalization returned a low-confidence/unresolvable fallback
   (`"I couldn't understand that request. Try rephrasing."`) or fast-path returned
   `low_confidence` (`"slow path not available yet"`); `capability` is `null`.
-- `rejected`: fast-path returned `permission_filtered`; `capability` is `null` and the
-  forbidden capability is never exposed.
+- `rejected`: governance rejected the proposal (every candidate failed gate 1 or 2,
+  or the confident match failed gate 3); `capability` is `null`, the forbidden
+  capability is never exposed, and nothing is stored.
 
 Stage errors flow through the global error handler: `SESSION_NOT_FOUND` (`401`),
 `OPENPROJECT_AUTH_ERROR` (`401`), `VALIDATION_ERROR` / `INTENT_VALIDATION_ERROR` (`422`),

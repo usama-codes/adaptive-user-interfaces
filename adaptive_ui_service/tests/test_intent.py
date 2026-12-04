@@ -349,6 +349,12 @@ def test_intent_pipeline_returns_rejected_on_permission_filtered(
         "capability": None,
         "message": "You do not have permission to perform this action.",
     }
+    openproject_methods = {
+        call.request.method
+        for call in respx.calls
+        if str(call.request.url).startswith(OPENPROJECT_URL)
+    }
+    assert openproject_methods == {"GET"}
 
 
 def test_missing_session_id_returns_422(pipeline_client) -> None:
