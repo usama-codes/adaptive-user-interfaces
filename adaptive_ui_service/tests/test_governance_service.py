@@ -1,9 +1,21 @@
 import pytest
+from loguru import logger
 
+from adaptive_ui_service.app.models.capability import Capability
 from adaptive_ui_service.app.services.governance_service import (
+    PERMISSION_REJECTED_MESSAGE,
     classify_safety,
+    govern,
     run_governance_gates,
 )
+from adaptive_ui_service.app.services.permissions_service import PermissionSet
+
+ADMIN = PermissionSet(
+    user_id=1,
+    project_id=10,
+    permissions=["view_work_packages", "manage_dashboards"],
+)
+VIEWER = PermissionSet(user_id=2, project_id=10, permissions=["view_work_packages"])
 
 VALID_DIFF = {
     "action": "set_column_visibility",
@@ -113,3 +125,72 @@ def test_manifest_action_payloads_pass_schema_and_safety() -> None:
             capability["capability_id"],
             safety_result.reason,
         )
+
+
+def test_admin_is_approved_for_elevated_capability(
+    capabilities: list[Capability],
+) -> None:
+    decision = govern(capabilities[4], ADMIN)
+
+    assert decision.status == "approved"
+    assert decision.approved is True
+    assert len(decision.reasons) == 3
+
+
+def test_viewer_is_rejected_for_elevated_capability(
+    capabilities: list[Capability],
+) -> None:
+    decision = govern(capabilities[4], VIEWER)
+
+    assert decision.status == "rejected"
+    assert decision.reasons == ("Missing required permissions: manage_dashboards.",)
+    assert decision.message == PERMISSION_REJECTED_MESSAGE
+
+
+def test_admin_is_still_rejected_for_destructive_capability(
+    capabilities: list[Capability],
+) -> None:
+    destructive = capabilities[4].model_copy(
+        update={"ui_change": {"action": "delete", "target": "project_summary"}}
+    )
+
+    decision = govern(destructive, ADMIN)
+
+    assert decision.status == "rejected"
+    assert "Destructive action 'delete'" in decision.message
+
+
+def test_schema_gate_is_reported_before_permission_gate(
+    capabilities: list[Capability],
+) -> None:
+    malformed = capabilities[4].model_copy(update={"ui_change": {"action": "x"}})
+
+    decision = govern(malformed, VIEWER)
+
+    assert len(decision.reasons) == 1
+    assert decision.reasons[0].startswith("Schema validation failed")
+
+
+def test_rejection_logs_user_capability_and_reason_without_side_effects(
+    capabilities: list[Capability],
+) -> None:
+    proposal = capabilities[4]
+    proposal_before = proposal.model_dump()
+    permissions_before = list(VIEWER.permissions)
+    records: list[dict] = []
+    sink_id = logger.add(lambda message: records.append(message.record))
+
+    try:
+        govern(proposal, VIEWER)
+    finally:
+        logger.remove(sink_id)
+
+    assert [record["message"] for record in records] == ["governance_rejected"]
+    assert records[0]["extra"] == {
+        "user_id": 2,
+        "project_id": 10,
+        "capability_id": proposal.capability_id,
+        "reason": "Missing required permissions: manage_dashboards.",
+    }
+    assert proposal.model_dump() == proposal_before
+    assert VIEWER.permissions == permissions_before
