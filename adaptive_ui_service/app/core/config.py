@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     openproject_origin: str = "http://localhost:3000"
     openproject_api_token: str = ""
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
     gemini_timeout: float = 30.0
     intent_confidence_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
