@@ -12,17 +12,27 @@
 
     const bffBaseUrl = (root.dataset.bffBaseUrl || "").replace(/\/+$/, "");
 
+    function postJson(path, body) {
+      const options = {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      };
+
+      if (body !== undefined) {
+        options.body = JSON.stringify(body);
+      }
+
+      return fetch(`${bffBaseUrl}${path}`, options);
+    }
+
     async function createSession() {
       if (!bffBaseUrl) {
         throw new Error("BFF_NOT_CONFIGURED");
       }
 
-      const response = await fetch(`${bffBaseUrl}/session`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-      });
+      const response = await postJson("/session");
 
       if (!response.ok) {
         throw new Error("SESSION_INITIALIZATION_FAILED");
@@ -37,15 +47,19 @@
       return data.session_id;
     }
 
-    let sessionPromise = createSession();
+    let sessionPromise = null;
 
-    // Avoid an unhandled rejection if initialization fails before submission.
-    sessionPromise.catch(function () {});
+    function startSession() {
+      sessionPromise = createSession();
+      // Avoid an unhandled rejection if initialization fails before submission.
+      sessionPromise.catch(function () {});
+    }
+
+    startSession();
 
     async function getSession() {
       if (!sessionPromise) {
-        sessionPromise = createSession();
-        sessionPromise.catch(function () {});
+        startSession();
       }
 
       try {
@@ -137,19 +151,15 @@
       messages.scrollTop = messages.scrollHeight;
     }
 
-    async function submitIntent(rawText) {
-      let sessionId = await getSession();
-
-      let response = await fetch(`${bffBaseUrl}/intent`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          session_id: sessionId,
-          raw_text: rawText,
-        }),
+    async function postIntent(rawText) {
+      return postJson("/intent", {
+        session_id: await getSession(),
+        raw_text: rawText,
       });
+    }
+
+    async function submitIntent(rawText) {
+      let response = await postIntent(rawText);
 
       if (response.status === 401) {
         let errorBody = null;
@@ -165,18 +175,7 @@
         }
 
         sessionPromise = null;
-        sessionId = await getSession();
-
-        response = await fetch(`${bffBaseUrl}/intent`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            session_id: sessionId,
-            raw_text: rawText,
-          }),
-        });
+        response = await postIntent(rawText);
       }
 
       if (!response.ok) {

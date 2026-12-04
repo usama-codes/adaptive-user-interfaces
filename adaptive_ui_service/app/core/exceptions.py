@@ -1,4 +1,5 @@
-from fastapi import Request
+from fastapi import HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from loguru import logger
 
@@ -66,6 +67,34 @@ async def api_error_handler(_: Request, exc: APIError) -> JSONResponse:
             "error": {
                 "code": exc.error_code,
                 "message": str(exc),
+            }
+        },
+    )
+
+
+async def http_exception_handler(_: Request, exc: HTTPException) -> JSONResponse:
+    content = (
+        exc.detail
+        if isinstance(exc.detail, dict)
+        else {"error": {"code": "HTTP_ERROR", "message": str(exc.detail)}}
+    )
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=content,
+        headers=exc.headers,
+    )
+
+
+async def validation_exception_handler(
+    _: Request, exc: RequestValidationError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content={
+            "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "Request validation failed",
+                "details": exc.errors(),
             }
         },
     )

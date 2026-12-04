@@ -3,7 +3,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from adaptive_ui_service.app.core import exceptions
 from adaptive_ui_service.app.core.dependencies import get_openproject_client
-from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
+from adaptive_ui_service.app.core.openproject_client import (
+    OpenProjectClient,
+    client_for_token,
+)
 from adaptive_ui_service.app.core.session import SessionStore, get_session_store
 
 router = APIRouter()
@@ -41,16 +44,8 @@ async def create_session(
     openproject_client: OpenProjectClient = Depends(get_openproject_client),
 ) -> SessionResponse:
     bearer_token = _extract_bearer_token(authorization)
-    scoped_client = (
-        OpenProjectClient(api_token=bearer_token) if bearer_token is not None else None
-    )
-    client = scoped_client or openproject_client
-
-    try:
+    async with client_for_token(bearer_token, openproject_client) as client:
         user_payload = await client.get("/api/v3/users/me")
-    finally:
-        if scoped_client is not None:
-            await scoped_client.close()
 
     user_id = user_payload.get("id") if isinstance(user_payload, dict) else None
     if not isinstance(user_id, int) or isinstance(user_id, bool):

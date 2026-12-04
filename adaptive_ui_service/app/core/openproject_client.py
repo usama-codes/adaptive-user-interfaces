@@ -1,4 +1,6 @@
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import httpx
 
@@ -31,8 +33,6 @@ class OpenProjectClient:
         return await self._request("POST", path, json=body)
 
     async def _request(self, method: str, path: str, **kwargs: object) -> dict:
-        last_exception: exceptions.OpenProjectAPIError | None = None
-
         for attempt in range(self._max_retries + 1):
             try:
                 response = await self._client.request(method, path, **kwargs)
@@ -42,21 +42,21 @@ class OpenProjectClient:
                     response_body="",
                     message="OpenProject API request timed out",
                 ) from exc
+            except httpx.TransportError as exc:
+                raise exceptions.OpenProjectAPIError(
+                    status_code=0,
+                    response_body="",
+                    message="OpenProject API is unreachable",
+                ) from exc
 
             if response.status_code == 401:
                 raise exceptions.OpenProjectAuthError(
                     f"Authentication failed for {path}"
                 )
 
-            if response.status_code >= 500:
-                last_exception = exceptions.OpenProjectAPIError(
-                    status_code=response.status_code,
-                    response_body=response.text,
-                )
-                if attempt < self._max_retries:
-                    await asyncio.sleep(2**attempt)
-                    continue
-                raise last_exception
+            if response.status_code >= 500 and attempt < self._max_retries:
+                await asyncio.sleep(2**attempt)
+                continue
 
             if response.status_code >= 400:
                 raise exceptions.OpenProjectAPIError(
@@ -64,9 +64,33 @@ class OpenProjectClient:
                     response_body=response.text,
                 )
 
-            return response.json()
+            try:
+                return response.json()
+            except ValueError as exc:
+                raise exceptions.OpenProjectAPIError(
+                    status_code=response.status_code,
+                    response_body=response.text,
+                    message="OpenProject API returned invalid JSON",
+                ) from exc
 
-        raise last_exception
+        raise AssertionError("unreachable: the final attempt always returns or raises")
 
     async def close(self) -> None:
         await self._client.aclose()
+
+
+@asynccontextmanager
+async def client_for_token(
+    api_token: str | None,
+    default_client: OpenProjectClient,
+) -> AsyncIterator[OpenProjectClient]:
+    """Yield a client scoped to ``api_token``, or ``default_client`` if none."""
+    if api_token is None:
+        yield default_client
+        return
+
+    scoped_client = OpenProjectClient(api_token=api_token)
+    try:
+        yield scoped_client
+    finally:
+        await scoped_client.close()
