@@ -8,6 +8,7 @@ from loguru import logger
 
 from adaptive_ui_service.app.core import exceptions, logging_config
 from adaptive_ui_service.app.core.config import settings
+from adaptive_ui_service.app.core.database import create_engine, create_sessionmaker
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.models.capability import load_manifest
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
@@ -50,6 +51,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         retrieval_service = _EmptyRetriever()
 
     openproject_client = OpenProjectClient()
+    db_engine = create_engine(settings.database_url)
     app.state.capabilities = capabilities
     app.state.retrieval_service = retrieval_service
     app.state.fast_path_service = fast_path_service.FastPathService.from_settings(
@@ -57,10 +59,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings,
     )
     app.state.openproject_client = openproject_client
+    app.state.db_sessionmaker = create_sessionmaker(db_engine)
     try:
         yield
     finally:
         await openproject_client.close()
+        await db_engine.dispose()
 
 
 def create_app() -> FastAPI:
