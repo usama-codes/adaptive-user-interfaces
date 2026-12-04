@@ -1,4 +1,7 @@
+from collections.abc import AsyncIterator
+
 from fastapi import Request
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.models.capability import Capability
@@ -19,3 +22,8 @@ def get_capabilities(request: Request) -> list[Capability]:
 
 def get_openproject_client(request: Request) -> OpenProjectClient:
     return request.app.state.openproject_client
+
+
+async def get_db_session(request: Request) -> AsyncIterator[AsyncSession]:
+    async with request.app.state.db_sessionmaker() as session:
+        yield session

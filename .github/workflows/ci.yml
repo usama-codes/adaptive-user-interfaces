@@ -17,6 +17,23 @@ jobs:
   quality:
     name: Python quality and tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: adaptive_ui
+          POSTGRES_PASSWORD: adaptive_ui
+          POSTGRES_DB: adaptive_ui
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U adaptive_ui -d adaptive_ui"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5432/adaptive_ui
+      TEST_DATABASE_URL: postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5432/adaptive_ui
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,6 +54,9 @@ jobs:
 
       - name: Run pre-commit
         run: pre-commit run --all-files
+
+      - name: Apply migrations
+        run: alembic -c adaptive_ui_service/alembic.ini upgrade head
 
       - name: Run tests
         run: python -m pytest
