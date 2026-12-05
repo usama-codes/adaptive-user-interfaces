@@ -65,13 +65,15 @@ def test_route_returns_slow_path_placeholder_on_low_confidence(
         permissions=["view_work_packages"],
     )
 
-    decision = router.route(VALID_INTENT, permissions, fast_path)
+    # The model chose a different capability, so there is no agreement either.
+    intent = {**VALID_INTENT, "target_capability_id": capabilities[1].capability_id}
+    decision = router.route(intent, permissions, fast_path)
 
     assert decision.status == "fallback"
-    assert decision.intent == VALID_INTENT
+    assert decision.intent == intent
     assert decision.capability is None
     assert decision.message == router.SLOW_PATH_PLACEHOLDER_MESSAGE
-    assert retriever.calls == [("hide column hide assignee", 10)]
+    assert retriever.calls == [("hide column show status", 10)]
 
 
 def test_route_returns_rejected_on_permission_filtered(

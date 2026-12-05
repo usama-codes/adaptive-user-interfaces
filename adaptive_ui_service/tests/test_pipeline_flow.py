@@ -225,9 +225,10 @@ async def test_safety_rejection_stores_nothing(
 async def test_low_confidence_fallback_stores_nothing(
     harness: Harness, capabilities: list[Capability], db_engine: AsyncEngine
 ) -> None:
+    # Below the threshold, and the model chose a different capability.
     harness.results = [ScoredCapability(capability=capabilities[0], score=0.61)]
 
-    response = await harness.intent("Hide the assignee", _intent(capabilities[0]))
+    response = await harness.intent("Hide the assignee", _intent(capabilities[1]))
 
     body = response.json()
     assert body["status"] == "fallback"
