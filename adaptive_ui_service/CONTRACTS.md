@@ -398,7 +398,7 @@ renders later.
 | `set_column_visibility` | column id (`assignedTo` maps to `assignee`) | `true` / `false` | `false` hides the column's header and cells | work packages table |
 | `toggle_visibility` | `#id` or `.class` (`#time-chart-panel` maps to the Project timeline widget) | `true` / `false` | `false` hides the element | project overview |
 | `move_widget` | `project_summary`, `project_description`, `work_packages_graph`, or a widget key | — | moves the widget to the top of the overview; the latest move is first | project overview |
-| `select_view` | `work_packages` | `list`, `gantt`, `board`, `calendar` | navigates to that view with Turbo, once; not replayed on load | any project page |
+| `select_view` | `work_packages` | `list`, `gantt`, `board`, `calendar` | navigates to that view with Turbo, once; not replayed on load; undo returns to the previous view (or the list) | any project page |
 
 The last change to the same column, element or widget wins. Targets must be
 plain names (`[A-Za-z][\w-]*`) or a single `#id` / `.class`, so a stored payload
