@@ -140,6 +140,8 @@ def pipeline_client(
             gemini_model="gemini-test",
             gemini_base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
             gemini_timeout=12,
+            # Slow-path tests turn it on with _enable_slow_path().
+            slow_path_enabled=False,
         ),
     )
 
@@ -782,3 +784,206 @@ def test_intent_reads_permissions_with_service_token_not_session_token(
         assert (
             call.request.headers["Authorization"] == expected.headers["Authorization"]
         )
+
+
+def _enable_slow_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = Settings(
+        _env_file=None,
+        gemini_api_key="test-gemini-key",
+        gemini_model="gemini-test",
+        gemini_base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+        slow_path_enabled=True,
+    )
+    monkeypatch.setattr(normalization_service.config, "get_settings", lambda: settings)
+
+
+def _tool_calls_response(*calls: tuple[str, dict]) -> httpx.Response:
+    return httpx.Response(
+        200,
+        json={
+            "choices": [
+                {
+                    "message": {
+                        "content": None,
+                        "tool_calls": [
+                            {
+                                "id": f"call_{index}",
+                                "type": "function",
+                                "function": {
+                                    "name": name,
+                                    "arguments": json.dumps(arguments),
+                                },
+                            }
+                            for index, (name, arguments) in enumerate(calls)
+                        ],
+                    }
+                }
+            ]
+        },
+    )
+
+
+UNSUPPORTED_INTENT = {
+    "action": "unsupported",
+    "target_capability_id": None,
+    "destination": None,
+    "confidence": 0.9,
+    "clarification_question": None,
+}
+
+
+def _slow_path_replies(base_id: str, target: str) -> list[httpx.Response]:
+    return [
+        _gemini_tool_response(UNSUPPORTED_INTENT),
+        _tool_calls_response(("get_manifest_entry", {"capability_id": base_id})),
+        _tool_calls_response(
+            (
+                "synthesize_component",
+                {
+                    "base_capability_id": base_id,
+                    "name": f"Change {target}",
+                    "description": f"Adapted from {base_id} for {target}.",
+                    "target": target,
+                },
+            )
+        ),
+    ]
+
+
+@respx.mock
+def test_slow_path_handles_a_fast_path_miss_and_passes_governance(
+    pipeline_client,
+    capabilities: list[Capability],
+    monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
+) -> None:
+    client, store, retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    session = store.create_session(user_id=42, project_id=10)
+    retriever["results"] = [ScoredCapability(capability=capabilities[0], score=0.62)]
+    _mock_openproject_permissions(permissions=["view_work_packages"])
+    gemini = respx.post(GEMINI_URL).mock(
+        side_effect=_slow_path_replies("column_hide_assignee", "type")
+    )
+
+    response = client.post(
+        "/intent",
+        json={"session_id": session.session_id, "raw_text": "hide the type column"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    expected_change = {"action": "set_column_visibility", "target": "type"}
+    assert body["status"] == "ok"
+    assert body["ui_change"] == expected_change
+    assert body["version_id"] == str(STORED_VERSION_ID)
+    assert body["message"] == "Change type"
+    # Same structure as a fast-path response.
+    assert set(body["capability"]) == set(capabilities[0].model_dump(mode="json"))
+    assert body["capability"]["required_permissions"] == ["view_work_packages"]
+    assert body["intent"] == {
+        "action": "hide",
+        "target_capability_id": "synthesized_column_hide_assignee_type",
+        "destination": None,
+        "confidence": 0.9,
+        "clarification_question": None,
+    }
+    assert stored_diffs == [
+        {"user_id": 42, "project_id": 10, "payload": expected_change}
+    ]
+    assert gemini.call_count == 3
+
+
+@respx.mock
+def test_slow_path_proposal_cannot_bypass_permissions(
+    pipeline_client,
+    capabilities: list[Capability],
+    monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
+) -> None:
+    client, store, retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    session = store.create_session(user_id=42, project_id=10)
+    retriever["results"] = [ScoredCapability(capability=capabilities[0], score=0.30)]
+    _mock_openproject_permissions(permissions=["view_work_packages"])
+    # The base needs manage_dashboards, which this user lacks.
+    respx.post(GEMINI_URL).mock(
+        side_effect=_slow_path_replies("widget_move_project_summary", "news")
+    )
+
+    response = client.post(
+        "/intent",
+        json={"session_id": session.session_id, "raw_text": "move the news widget"},
+    )
+
+    body = response.json()
+    assert body["status"] == "rejected"
+    assert body["capability"] is None
+    assert body["message"] == "You do not have permission to perform this action."
+    assert stored_diffs == []
+
+
+@respx.mock
+def test_slow_path_failure_returns_the_standard_fallback(
+    pipeline_client,
+    capabilities: list[Capability],
+    monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
+) -> None:
+    client, store, retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    session = store.create_session(user_id=42, project_id=10)
+    retriever["results"] = [ScoredCapability(capability=capabilities[0], score=0.30)]
+    respx.post(GEMINI_URL).mock(
+        side_effect=[
+            _gemini_tool_response(UNSUPPORTED_INTENT),
+            httpx.Response(
+                200, json={"choices": [{"message": {"content": "Not possible."}}]}
+            ),
+        ]
+    )
+
+    response = client.post(
+        "/intent",
+        json={"session_id": session.session_id, "raw_text": "what's the weather"},
+    )
+
+    assert response.json() == {
+        "status": "fallback",
+        # Normalization puts its fallback message on unsupported intents.
+        "intent": {
+            **UNSUPPORTED_INTENT,
+            "clarification_question": normalization_service.FALLBACK_MESSAGE,
+        },
+        "capability": None,
+        "message": normalization_service.FALLBACK_MESSAGE,
+        "version_id": None,
+        "ui_change": None,
+    }
+    assert stored_diffs == []
+
+
+@respx.mock
+def test_slow_path_is_skipped_for_clarifying_questions(
+    pipeline_client,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, store, _retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    session = store.create_session(user_id=42, project_id=10)
+    clarify = {
+        "action": "clarify",
+        "target_capability_id": None,
+        "destination": None,
+        "confidence": 0.8,
+        "clarification_question": "Which column?",
+    }
+    gemini = respx.post(GEMINI_URL).mock(return_value=_gemini_tool_response(clarify))
+
+    response = client.post(
+        "/intent",
+        json={"session_id": session.session_id, "raw_text": "hide a column"},
+    )
+
+    assert response.json()["message"] == "Which column?"
+    assert gemini.call_count == 1

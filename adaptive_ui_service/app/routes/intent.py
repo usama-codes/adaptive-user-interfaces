@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
-from adaptive_ui_service.app.core import dependencies, exceptions
+from adaptive_ui_service.app.core import config, dependencies, exceptions
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.core.session import (
     SessionStore,
@@ -26,6 +26,9 @@ from adaptive_ui_service.app.services import (
 from adaptive_ui_service.app.services import router as router_service
 from adaptive_ui_service.app.services.fast_path_service import FastPathService
 from adaptive_ui_service.app.services.permissions_service import PermissionSet
+from adaptive_ui_service.app.services.slow_path_service import (
+    synthesize as synthesize_slow_path,
+)
 
 router = APIRouter()
 
@@ -150,17 +153,24 @@ async def receive_intent(
             message=verdict.message,
         )
 
+    permissions_resolved = False
+
+    async def resolve_permission_set() -> None:
+        nonlocal permission_set, permissions_ms, permissions_resolved
+        permissions_start = time.perf_counter()
+        # The session token only proves identity. Non-admin users cannot
+        # read their own memberships, so the service account looks them up.
+        permission_set = await permissions_service.resolve_permissions(
+            user_id=session.user_id,
+            project_id=resolved_project_id,
+            client=openproject_client,
+        )
+        permissions_ms = _elapsed_ms(permissions_start)
+        permissions_resolved = True
+
     if decision is None:
         if executable and safe_candidates:
-            permissions_start = time.perf_counter()
-            # The session token only proves identity. Non-admin users cannot
-            # read their own memberships, so the service account looks them up.
-            permission_set = await permissions_service.resolve_permissions(
-                user_id=session.user_id,
-                project_id=resolved_project_id,
-                client=openproject_client,
-            )
-            permissions_ms = _elapsed_ms(permissions_start)
+            await resolve_permission_set()
 
         route_start = time.perf_counter()
         decision = await run_in_threadpool(
@@ -172,6 +182,35 @@ async def receive_intent(
             candidates=safe_candidates,
         )
         route_ms = _elapsed_ms(route_start)
+
+    # Slow path: adapt an existing capability when the fast path missed. Its
+    # proposal goes through the same governance gates before anything is stored.
+    settings = config.get_settings()
+    slow_path_ms = 0.0
+    slow_path_used = False
+    if settings.slow_path_enabled and router_service.wants_slow_path(decision):
+        slow_path_used = True
+        slow_path_start = time.perf_counter()
+        proposal = await synthesize_slow_path(
+            body.raw_text, capabilities, candidates, settings
+        )
+        if proposal is None:
+            decision = router_service.RouteDecision(
+                status="fallback",
+                intent=intent,
+                capability=None,
+                message=normalization_service.FALLBACK_MESSAGE,
+            )
+        else:
+            if not permissions_resolved:
+                await resolve_permission_set()
+            decision = await run_in_threadpool(
+                router_service.route_proposal,
+                intent,
+                proposal,
+                permission_set,
+            )
+        slow_path_ms = _elapsed_ms(slow_path_start)
 
     # Only an approved change is stored; fallback and rejected stay side-effect free.
     store_ms = 0.0
@@ -195,11 +234,13 @@ async def receive_intent(
         project_id=resolved_project_id or permission_set.project_id,
         status=decision.status,
         llm_skipped=direct_match is not None,
+        slow_path_used=slow_path_used,
         session_ms=session_ms,
         normalize_ms=normalize_ms,
         governance_ms=governance_ms,
         permissions_ms=permissions_ms,
         route_ms=route_ms,
+        slow_path_ms=slow_path_ms,
         store_ms=store_ms,
         version_id=str(version_id) if version_id is not None else None,
         total_ms=_elapsed_ms(pipeline_start),

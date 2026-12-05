@@ -259,17 +259,7 @@ async def normalize_intent(raw_text: str, user_context: dict) -> dict:
             cooldown = llm_providers.cooldown_for(error, settings.llm_cooldown_seconds)
             if cooldown is not None:
                 llm_providers.provider_pool.rest(provider_key, cooldown)
-            logger.bind(
-                provider=provider.name,
-                model=provider.model,
-                error=type(error).__name__,
-                status_code=(
-                    error.response.status_code
-                    if isinstance(error, httpx.HTTPStatusError)
-                    else None
-                ),
-                cooldown_seconds=cooldown,
-            ).warning("llm_provider_failed")
+            llm_providers.log_provider_failure(provider, error, cooldown)
             continue
 
         return _resolve_intent(
