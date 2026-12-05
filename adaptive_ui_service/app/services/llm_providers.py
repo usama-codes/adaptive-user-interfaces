@@ -1,4 +1,4 @@
-"""Language-model providers for intent normalization, tried in order.
+"""Language-model providers for normalization and the slow path, tried in order.
 
 Every provider speaks the OpenAI-compatible chat completions API and must support
 forced tool calls (Gemini, Groq, OpenRouter and others do). When one is rate
@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import time
 from email.utils import parsedate_to_datetime
+from typing import Any
 
 import httpx
+from loguru import logger
 from pydantic import SecretStr
 
 from adaptive_ui_service.app.core.config import Settings
@@ -106,3 +108,65 @@ def cooldown_for(error: Exception, default_seconds: float) -> float | None:
     if isinstance(error, httpx.TransportError):
         return default_seconds
     return None
+
+
+class LlmUnavailableError(Exception):
+    """Every configured provider failed or none is configured."""
+
+
+def log_provider_failure(
+    provider: LlmProvider, error: Exception, cooldown: float | None
+) -> None:
+    logger.bind(
+        provider=provider.name,
+        model=provider.model,
+        error=type(error).__name__,
+        status_code=(
+            error.response.status_code
+            if isinstance(error, httpx.HTTPStatusError)
+            else None
+        ),
+        cooldown_seconds=cooldown,
+    ).warning("llm_provider_failed")
+
+
+async def complete_chat(settings: Settings, body: dict[str, Any]) -> dict[str, Any]:
+    """Send one chat completion request to the first provider that answers.
+
+    `body` is the request without `model`; each provider adds its own. Failing
+    providers rest like in normalization. Raises LlmUnavailableError when no
+    provider answers with a JSON object.
+    """
+    providers = configured_providers(settings)
+    last_error: Exception | None = None
+    for provider_key, provider in provider_pool.ordered(providers):
+        timeout = (
+            provider.timeout
+            if provider.timeout is not None
+            else settings.gemini_timeout
+        )
+        try:
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                response = await client.post(
+                    provider.endpoint,
+                    headers={
+                        "Authorization": (
+                            f"Bearer {provider.api_key.get_secret_value()}"
+                        )
+                    },
+                    json={**body, "model": provider.model},
+                )
+                response.raise_for_status()
+                payload = response.json()
+            if not isinstance(payload, dict):
+                raise ValueError("Chat completion response is not an object")
+        except (httpx.HTTPError, ValueError) as error:
+            last_error = error
+            cooldown = cooldown_for(error, settings.llm_cooldown_seconds)
+            if cooldown is not None:
+                provider_pool.rest(provider_key, cooldown)
+            log_provider_failure(provider, error, cooldown)
+            continue
+        return payload
+
+    raise LlmUnavailableError("No language-model provider answered") from last_error

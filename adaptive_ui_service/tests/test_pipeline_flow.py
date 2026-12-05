@@ -110,6 +110,7 @@ async def harness(
             gemini_api_key="test-gemini-key",
             gemini_model="gemini-test",
             gemini_base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+            slow_path_enabled=False,
         ),
     )
 
