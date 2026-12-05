@@ -383,3 +383,36 @@ hidden, because diffs are stored per project.
 After a successful undo the widget root dispatches an `aiw:state-changed`
 event with `detail.versionId` (the new active version, or `null`). The code that
 applies UI changes (T3.7) listens for it and re-applies `GET /diffs/active`.
+
+## Widget applies changes (T3.7)
+
+The widget turns the stored `ui_change` payloads into page changes without a
+reload. It keeps the active chain (the `payload` of each diff from
+`GET /diffs/active`, oldest first), folds it into one UI state, and writes that
+state as CSS into a `<style id="aiw-applied-changes">` element. Because the
+rules are CSS, they also apply to table rows and widgets that OpenProject
+renders later.
+
+| `action` | `target` | `value` | Effect | Page |
+|---|---|---|---|---|
+| `set_column_visibility` | column id (`assignedTo` maps to `assignee`) | `true` / `false` | `false` hides the column's header and cells | work packages table |
+| `toggle_visibility` | `#id` or `.class` (`#time-chart-panel` maps to the Project timeline widget) | `true` / `false` | `false` hides the element | project overview |
+| `move_widget` | `project_summary`, `project_description`, `work_packages_graph`, or a widget key | — | moves the widget to the top of the overview; the latest move is first | project overview |
+| `select_view` | `work_packages` | `list`, `gantt`, `board`, `calendar` | navigates to that view with Turbo, once; not replayed on load; undo returns to the previous view (or the list) | any project page |
+
+The last change to the same column, element or widget wins. Targets must be
+plain names (`[A-Za-z][\w-]*`) or a single `#id` / `.class`, so a stored payload
+can never inject arbitrary CSS.
+
+- **Page load:** on a project page the widget reads `GET /diffs/active` and
+  applies the chain.
+- **Approved request:** when `POST /intent` returns `ok` with a `ui_change`, the
+  change is applied at once and the chat shows
+  `Done: <capability name> (version <first 8 characters>).`, adding where it
+  shows if the target is not on the current page.
+- **Undo:** after a rollback the widget reads `GET /diffs/active` again and
+  re-applies the new chain, so the undone change disappears.
+- **Rejected or fallback requests:** the reason is shown and nothing changes.
+- **Unknown actions or unsafe targets:** ignored and reported with
+  `console.warn`; for a new request the chat says the change was saved but
+  can't be applied yet.
