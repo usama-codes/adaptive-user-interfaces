@@ -98,12 +98,33 @@ async def receive_intent(
         body.project_id if body.project_id is not None else session.project_id
     )
 
-    normalize_start = time.perf_counter()
-    user_context = _build_user_context(capabilities)
-    intent = await normalization_service.normalize_intent(body.raw_text, user_context)
-    normalize_ms = _elapsed_ms(normalize_start)
-
+    # Retrieval runs first: a confident match needs no language-model call.
     governance_start = time.perf_counter()
+    candidates = await run_in_threadpool(
+        fast_path_service.retrieve_candidates,
+        body.raw_text,
+    )
+    project_scope = {resolved_project_id} if resolved_project_id is not None else None
+    safe_candidates: list[ScoredCapability]
+    safe_candidates, _first_rejection = await run_in_threadpool(
+        governance_service.screen_candidates,
+        candidates,
+        project_scope,
+    )
+    direct_match = fast_path_service.direct_match(safe_candidates)
+    governance_ms = _elapsed_ms(governance_start)
+
+    normalize_ms = 0.0
+    if direct_match is not None:
+        intent = router_service.intent_for_match(direct_match)
+    else:
+        normalize_start = time.perf_counter()
+        user_context = _build_user_context(capabilities)
+        intent = await normalization_service.normalize_intent(
+            body.raw_text, user_context
+        )
+        normalize_ms = _elapsed_ms(normalize_start)
+
     permission_set = PermissionSet(
         user_id=session.user_id,
         project_id=resolved_project_id or 0,
@@ -112,42 +133,25 @@ async def receive_intent(
     permissions_ms = 0.0
     route_ms = 0.0
     decision: router_service.RouteDecision | None = None
-    safe_candidates: list[ScoredCapability] = []
+    executable = intent.get("action") not in router_service.NON_EXECUTABLE_ACTIONS
 
-    if intent.get("action") not in router_service.NON_EXECUTABLE_ACTIONS:
-        query = router_service.derive_query(intent, query_text=body.raw_text)
-        candidates = await run_in_threadpool(
-            fast_path_service.retrieve_candidates,
-            query,
+    if executable and candidates and not safe_candidates:
+        # The top candidate fails gate 1 or 2, so govern() never reaches the
+        # permission gate and the empty permission set is not evaluated.
+        verdict = await run_in_threadpool(
+            governance_service.govern,
+            candidates[0].capability,
+            permission_set,
         )
-        project_scope = (
-            {resolved_project_id} if resolved_project_id is not None else None
+        decision = router_service.RouteDecision(
+            status="rejected",
+            intent=intent,
+            capability=None,
+            message=verdict.message,
         )
-        safe_candidates, _first_rejection = await run_in_threadpool(
-            governance_service.screen_candidates,
-            candidates,
-            project_scope,
-        )
-
-        if candidates and not safe_candidates:
-            # The top candidate fails gate 1 or 2, so govern() never reaches the
-            # permission gate and the empty permission set is not evaluated.
-            verdict = await run_in_threadpool(
-                governance_service.govern,
-                candidates[0].capability,
-                permission_set,
-            )
-            decision = router_service.RouteDecision(
-                status="rejected",
-                intent=intent,
-                capability=None,
-                message=verdict.message,
-            )
-
-    governance_ms = _elapsed_ms(governance_start)
 
     if decision is None:
-        if safe_candidates:
+        if executable and safe_candidates:
             permissions_start = time.perf_counter()
             # The session token only proves identity. Non-admin users cannot
             # read their own memberships, so the service account looks them up.
@@ -190,6 +194,7 @@ async def receive_intent(
         user_id=session.user_id,
         project_id=resolved_project_id or permission_set.project_id,
         status=decision.status,
+        llm_skipped=direct_match is not None,
         session_ms=session_ms,
         normalize_ms=normalize_ms,
         governance_ms=governance_ms,

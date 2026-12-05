@@ -19,7 +19,8 @@ class Settings(BaseSettings):
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
     gemini_timeout: float = 30.0
     intent_confidence_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
-    intent_validation_max_retries: int = Field(default=2, ge=0)
+    # Each retry is another model call, which counts against free-tier limits.
+    intent_validation_max_retries: int = Field(default=1, ge=0)
     embedding_model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
     index_dir: Path = Path(__file__).resolve().parents[2] / "data" / "index"
     fast_path_threshold: float = Field(default=0.85, ge=0.0, le=1.0)
@@ -28,6 +29,10 @@ class Settings(BaseSettings):
     # the same capability and retrieval ranks it in its top k with this score.
     fast_path_agreement_top_k: int = Field(default=3, ge=0)
     fast_path_agreement_min_score: float = Field(default=0.5, ge=0.0, le=1.0)
+    # Skip the language model when retrieval alone is confident: the top match
+    # reaches the threshold and leads the runner-up by at least this margin.
+    fast_path_skip_llm: bool = True
+    fast_path_skip_llm_min_margin: float = Field(default=0.05, ge=0.0, le=1.0)
     database_url: str = (
         "postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5433/adaptive_ui"
     )
