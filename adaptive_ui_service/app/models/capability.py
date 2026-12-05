@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 MANIFEST_PATH = Path(__file__).parents[2] / "data" / "capability_manifest.json"
 
@@ -16,6 +16,18 @@ class Capability(BaseModel):
     category: str
     required_permissions: list[str]
     ui_change: dict[str, Any]
+    # Ways a user might ask for this change. Each is embedded next to the
+    # description, so short or casual requests still match.
+    examples: list[str] = Field(default_factory=list)
+
+    def index_texts(self) -> list[str]:
+        """The texts embedded for this capability: its description, then examples."""
+        texts = [self.description]
+        for example in self.examples:
+            text = example.strip()
+            if text and text not in texts:
+                texts.append(text)
+        return texts
 
     @field_validator("capability_id")
     @classmethod
