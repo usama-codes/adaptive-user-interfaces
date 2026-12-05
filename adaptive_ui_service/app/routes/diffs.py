@@ -33,6 +33,17 @@ class DiffWriteResponse(BaseModel):
     parent_id: uuid.UUID | None
 
 
+class RollbackRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str = Field(min_length=1)
+
+
+class RollbackResponse(BaseModel):
+    rolled_back_version_id: uuid.UUID
+    version_id: uuid.UUID | None
+
+
 class AuditEntry(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -103,6 +114,33 @@ async def write_diff(
     ).info("diff_written")
 
     return DiffWriteResponse(version_id=version.version_id, parent_id=version.parent_id)
+
+
+@router.post("/{version_id}/rollback", response_model=RollbackResponse)
+async def rollback(
+    version_id: uuid.UUID,
+    body: RollbackRequest,
+    request: Request,
+    session_store: SessionStore = Depends(get_session_store),
+    db: AsyncSession = Depends(get_db_session),
+) -> RollbackResponse:
+    session = require_session(session_store, body.session_id)
+    request.state.session_id = body.session_id
+
+    version = await diff_store_service.rollback_version(
+        db, user_id=session.user_id, version_id=version_id
+    )
+    logger.bind(
+        session_id=body.session_id,
+        user_id=session.user_id,
+        project_id=version.project_id,
+        version_id=str(version.version_id),
+        active_version_id=str(version.parent_id) if version.parent_id else None,
+    ).info("diff_rolled_back")
+
+    return RollbackResponse(
+        rolled_back_version_id=version.version_id, version_id=version.parent_id
+    )
 
 
 @router.get("/audit", response_model=AuditResponse)

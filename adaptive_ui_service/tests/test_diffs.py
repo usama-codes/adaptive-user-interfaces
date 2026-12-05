@@ -265,3 +265,175 @@ async def test_next_write_after_rollback_branches_from_active_version(
     response = await post_diff(client, session_id, GANTT_VIEW)
 
     assert response.json()["parent_id"] == first["version_id"]
+
+
+async def rollback(
+    client: httpx.AsyncClient, session_id: str, version_id: str
+) -> httpx.Response:
+    return await client.post(
+        f"/diffs/{version_id}/rollback", json={"session_id": session_id}
+    )
+
+
+async def active_chain(client: httpx.AsyncClient, session_id: str) -> dict:
+    response = await client.get("/diffs/active", params={"session_id": session_id})
+    return response.json()
+
+
+async def test_rollback_restores_the_previous_version(
+    client: httpx.AsyncClient, session_id: str, db_engine: AsyncEngine
+) -> None:
+    _first, second, third = [
+        (await post_diff(client, session_id, diff)).json()
+        for diff in (HIDE_ASSIGNEE, SHOW_STATUS, GANTT_VIEW)
+    ]
+
+    response = await rollback(client, session_id, third["version_id"])
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "rolled_back_version_id": third["version_id"],
+        "version_id": second["version_id"],
+    }
+    chain = await active_chain(client, session_id)
+    assert chain["version_id"] == second["version_id"]
+    assert [d["payload"] for d in chain["diffs"]] == [HIDE_ASSIGNEE, SHOW_STATUS]
+    # History is kept: the rolled-back version and its diff still exist.
+    assert len(await all_rows(db_engine, Version)) == 3
+    assert len(await all_rows(db_engine, Diff)) == 3
+
+
+async def test_rollback_is_written_to_the_audit_trail(
+    client: httpx.AsyncClient, session_id: str
+) -> None:
+    applied = (await post_diff(client, session_id, HIDE_ASSIGNEE)).json()
+    await rollback(client, session_id, applied["version_id"])
+
+    response = await client.get("/diffs/audit", params={"session_id": session_id})
+
+    entries = response.json()["entries"]
+    assert [(e["action"], e["version_id"]) for e in entries] == [
+        ("apply", applied["version_id"]),
+        ("rollback", applied["version_id"]),
+    ]
+
+
+async def test_rolling_back_the_root_returns_the_default_state(
+    client: httpx.AsyncClient, session_id: str, db_engine: AsyncEngine
+) -> None:
+    root = (await post_diff(client, session_id, HIDE_ASSIGNEE)).json()
+
+    response = await rollback(client, session_id, root["version_id"])
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "rolled_back_version_id": root["version_id"],
+        "version_id": None,
+    }
+    assert await active_chain(client, session_id) == {"version_id": None, "diffs": []}
+    [version] = await all_rows(db_engine, Version)
+    assert not version.is_active
+
+
+async def test_repeated_undo_walks_back_the_chain(
+    client: httpx.AsyncClient, session_id: str
+) -> None:
+    first, second, third = [
+        (await post_diff(client, session_id, diff)).json()
+        for diff in (HIDE_ASSIGNEE, SHOW_STATUS, GANTT_VIEW)
+    ]
+
+    await rollback(client, session_id, third["version_id"])
+    response = await rollback(client, session_id, second["version_id"])
+
+    assert response.json()["version_id"] == first["version_id"]
+    assert (await active_chain(client, session_id))["version_id"] == first["version_id"]
+
+
+async def test_write_after_rollback_branches_from_the_restored_version(
+    client: httpx.AsyncClient, session_id: str
+) -> None:
+    first = (await post_diff(client, session_id, HIDE_ASSIGNEE)).json()
+    second = (await post_diff(client, session_id, SHOW_STATUS)).json()
+    await rollback(client, session_id, second["version_id"])
+
+    response = await post_diff(client, session_id, GANTT_VIEW)
+
+    assert response.json()["parent_id"] == first["version_id"]
+
+
+async def test_rollback_of_unknown_version_returns_404(
+    client: httpx.AsyncClient, session_id: str
+) -> None:
+    response = await rollback(
+        client, session_id, "00000000-0000-0000-0000-000000000000"
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "VERSION_NOT_FOUND"
+
+
+async def test_rollback_of_another_users_version_returns_404(
+    client: httpx.AsyncClient, session_id: str, session_store: SessionStore
+) -> None:
+    other = session_store.create_session(user_id=8, project_id=PROJECT_ID)
+    theirs = (await post_diff(client, other.session_id, HIDE_ASSIGNEE)).json()
+
+    response = await rollback(client, session_id, theirs["version_id"])
+
+    assert response.status_code == 404
+    assert (await active_chain(client, other.session_id))["version_id"] == theirs[
+        "version_id"
+    ]
+
+
+async def test_rollback_of_inactive_version_is_refused(
+    client: httpx.AsyncClient, session_id: str
+) -> None:
+    first = (await post_diff(client, session_id, HIDE_ASSIGNEE)).json()
+    second = (await post_diff(client, session_id, SHOW_STATUS)).json()
+
+    response = await rollback(client, session_id, first["version_id"])
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "VERSION_NOT_ACTIVE"
+    assert (await active_chain(client, session_id))["version_id"] == second[
+        "version_id"
+    ]
+
+
+async def test_failed_rollback_changes_nothing(
+    client: httpx.AsyncClient,
+    session_id: str,
+    db_engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await post_diff(client, session_id, HIDE_ASSIGNEE)
+    second = (await post_diff(client, session_id, SHOW_STATUS)).json()
+    # An empty action violates ck_audit_log_action_not_empty, so the audit
+    # insert fails after the active pointer was moved.
+    monkeypatch.setattr(diff_store_service, "ROLLBACK_ACTION", "")
+
+    response = await rollback(client, session_id, second["version_id"])
+
+    assert response.status_code == 500
+    assert (await active_chain(client, session_id))["version_id"] == second[
+        "version_id"
+    ]
+    assert len(await all_rows(db_engine, AuditLog)) == 2
+
+
+async def test_rollback_requires_a_session(client: httpx.AsyncClient) -> None:
+    response = await rollback(client, "missing", "00000000-0000-0000-0000-000000000000")
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "SESSION_NOT_FOUND"
+
+
+async def test_rollback_of_malformed_version_id_is_a_validation_error(
+    client: httpx.AsyncClient, session_id: str
+) -> None:
+    response = await rollback(client, session_id, "not-a-uuid")
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"

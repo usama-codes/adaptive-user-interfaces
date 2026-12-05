@@ -277,7 +277,9 @@ Returns the user's audit entries for the project, oldest first (ordered by
 }
 ```
 
-`version_id` is `null` for actions that create no version.
+`action` is `"apply"` for a write and `"rollback"` for a rollback, where
+`version_id` is the version that was rolled back. `version_id` is `null` for
+actions that involve no version.
 
 ### `GET /diffs/active?session_id=&project_id=`
 
@@ -301,3 +303,59 @@ a rollback) are not included.
 ```
 
 With no history, the response is `{"version_id": null, "diffs": []}`.
+
+## Rollback (T3.5)
+
+### `POST /diffs/{version_id}/rollback`
+
+Undoes the user's active version by making its parent the active version.
+Rolling back the first version of a project leaves no active version, which is
+the default (no-diff) state. Nothing is deleted: the rolled-back version and its
+diff stay in the history, and the next write branches from the restored version.
+
+Request body:
+
+```json
+{
+  "session_id": "2c8d1b5c-44c0-4a8e-9b7a-7d1c6a0d3f12"
+}
+```
+
+The project comes from the version, so no `project_id` is needed.
+
+Response (`200 OK`):
+
+```json
+{
+  "rolled_back_version_id": "0d3c7a2e-6a51-4b7e-9a39-2f0b6f3f1c55",
+  "version_id": "9b1e1d0a-1f4c-4a63-8a4e-5f7f3c2b8d11"
+}
+```
+
+`version_id` is the version that is now active, or `null` after rolling back the
+first version. Call `GET /diffs/active` to get the diffs to re-apply.
+
+In one transaction, the endpoint locks the version, deactivates it, activates
+its parent (if any), and writes an `audit_log` row with `action = "rollback"` and
+the rolled-back `version_id`.
+
+Only the active version can be rolled back, so a stale undo (for example from a
+second browser tab) cannot jump further back than the user expects.
+
+Errors: `SESSION_NOT_FOUND` (`401`), `VERSION_NOT_FOUND` (`404`, also for
+another user's version), `VERSION_NOT_ACTIVE` (`409`, reload the active state),
+`DIFF_WRITE_CONFLICT` (`409`, another change for the same project committed
+first; retry), and `VALIDATION_ERROR` (`422`, for example a malformed
+`version_id`).
+
+### Widget undo button
+
+On a project page the widget creates its session with that page's `project_id`
+(from `data-project-id` on the widget root) and shows an **Undo** button in its
+header. Clicking it reads `GET /diffs/active` and, if there is an active
+version, calls the rollback endpoint for it. Outside a project the button is
+hidden, because diffs are stored per project.
+
+After a successful undo the widget root dispatches an `aiw:state-changed`
+event with `detail.versionId` (the new active version, or `null`). The code that
+applies UI changes (T3.7) listens for it and re-applies `GET /diffs/active`.
