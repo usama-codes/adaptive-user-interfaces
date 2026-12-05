@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     # reaches the threshold and leads the runner-up by at least this margin.
     fast_path_skip_llm: bool = True
     fast_path_skip_llm_min_margin: float = Field(default=0.05, ge=0.0, le=1.0)
+    # Slow path: when the fast path misses, a small agent adapts an existing
+    # capability. It ends after this many failed attempts or model calls.
+    slow_path_enabled: bool = True
+    slow_path_max_retries: int = Field(default=3, ge=0)
+    slow_path_max_turns: int = Field(default=6, ge=1)
     database_url: str = (
         "postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5433/adaptive_ui"
     )

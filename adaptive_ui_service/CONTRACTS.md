@@ -224,12 +224,38 @@ Status values:
      used when it is among the top `FAST_PATH_AGREEMENT_TOP_K` (3) candidates
      with a score of at least `FAST_PATH_AGREEMENT_MIN_SCORE` (0.5); if not, a
      top match at or above the threshold is used.
-- `fallback`: either normalization returned a low-confidence/unresolvable fallback
-  (`"I couldn't understand that request. Try rephrasing."`) or fast-path returned
-  `low_confidence` (`"slow path not available yet"`); `capability` is `null`.
+  4. If that finds nothing, the slow path runs (see below), unless the model asked a
+     clarifying question.
+- `fallback`: nothing matched and the slow path found nothing either, so `message`
+  is `"I couldn't understand that request. Try rephrasing."`, or the model asked a
+  clarifying question, which is the `message`. With `SLOW_PATH_ENABLED=false`, a
+  fast-path miss returns `"slow path not available yet"`. `capability` is `null`.
 - `rejected`: governance rejected the proposal (every candidate failed gate 1 or 2,
-  or the confident match failed gate 3); `capability` is `null`, the forbidden
+  or the confident match or a slow-path proposal failed a gate); `capability` is
+  `null`, the forbidden
   capability is never exposed, and nothing is stored.
+
+### Slow path (T3.8)
+
+When the fast path misses, a small agent loop tries to adapt an existing capability.
+The model gets the request, the capability ids and names, and the closest retrieval
+matches, and two tools:
+
+- `get_manifest_entry(capability_id)` returns a manifest entry.
+- `synthesize_component(base_capability_id, name, description, target, value?)`
+  proposes a capability. The base must have been read with `get_manifest_entry` first.
+  Only `target` (an identifier such as `type`, or `#some-id`) and `value` (of the
+  base's value type) can differ from the base: `action`, `category` and
+  `required_permissions` are copied from it. The id is
+  `synthesized_<base_id>_<target>`.
+
+An invalid tool call is sent back to the model with the reason. The loop ends after
+`SLOW_PATH_MAX_RETRIES` (default `3`) retries, `SLOW_PATH_MAX_TURNS` (default `6`)
+model calls, a reply without a tool call, or no provider answering; then the response
+is the standard `fallback`. A proposal goes through all three governance gates like a
+fast-path match, so it can be `rejected`, and the response has the same structure as a
+fast-path response. The model calls use the provider fallback described under
+normalization.
 
 Stage errors flow through the global error handler: `SESSION_NOT_FOUND` (`401`),
 `OPENPROJECT_AUTH_ERROR` (`401`), `VALIDATION_ERROR` / `INTENT_VALIDATION_ERROR` (`422`),
