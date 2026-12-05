@@ -11,6 +11,8 @@
     root.dataset.initialized = "true";
 
     const bffBaseUrl = (root.dataset.bffBaseUrl || "").replace(/\/+$/, "");
+    const projectId = Number.parseInt(root.dataset.projectId || "", 10);
+    const hasProject = Number.isInteger(projectId) && projectId > 0;
 
     function postJson(path, body) {
       const options = {
@@ -27,12 +29,19 @@
       return fetch(`${bffBaseUrl}${path}`, options);
     }
 
+    function getJson(path) {
+      return fetch(`${bffBaseUrl}${path}`, { method: "GET" });
+    }
+
     async function createSession() {
       if (!bffBaseUrl) {
         throw new Error("BFF_NOT_CONFIGURED");
       }
 
-      const response = await postJson("/session");
+      const response = await postJson(
+        "/session",
+        hasProject ? { project_id: projectId } : undefined
+      );
 
       if (!response.ok) {
         throw new Error("SESSION_INITIALIZATION_FAILED");
@@ -94,7 +103,19 @@
     closeButton.textContent = "×";
     closeButton.setAttribute("aria-label", "Close assistant");
 
-    header.append(heading, closeButton);
+    const undoButton = document.createElement("button");
+    undoButton.type = "button";
+    undoButton.className = "aiw-undo";
+    undoButton.textContent = "Undo";
+    undoButton.setAttribute("aria-label", "Undo the last change");
+    // Changes are stored per project, so undo is only offered on project pages.
+    undoButton.hidden = !hasProject;
+
+    const headerActions = document.createElement("div");
+    headerActions.className = "aiw-header-actions";
+    headerActions.append(undoButton, closeButton);
+
+    header.append(heading, headerActions);
 
     const messages = document.createElement("div");
     messages.className = "aiw-messages";
@@ -139,6 +160,18 @@
       }
     }
 
+    function setBusy(isBusy) {
+      input.disabled = isBusy;
+      sendButton.disabled = isBusy;
+      undoButton.disabled = isBusy;
+
+      if (isBusy) {
+        form.setAttribute("aria-busy", "true");
+      } else {
+        form.removeAttribute("aria-busy");
+      }
+    }
+
     function appendMessage(text, sender) {
       const message = document.createElement("p");
       message.className =
@@ -151,15 +184,10 @@
       messages.scrollTop = messages.scrollHeight;
     }
 
-    async function postIntent(rawText) {
-      return postJson("/intent", {
-        session_id: await getSession(),
-        raw_text: rawText,
-      });
-    }
-
-    async function submitIntent(rawText) {
-      let response = await postIntent(rawText);
+    // Sends a request with the current session. If the session expired, a new
+    // one is created and the request is sent once more.
+    async function sendWithSession(send) {
+      let response = await send(await getSession());
 
       if (response.status === 401) {
         let errorBody = null;
@@ -175,18 +203,101 @@
         }
 
         sessionPromise = null;
-        response = await postIntent(rawText);
+        response = await send(await getSession());
       }
 
-      if (!response.ok) {
-        if (response.status === 401) {
-          throw new Error("AUTHENTICATION_FAILED");
-        }
+      if (response.status === 401) {
+        throw new Error("AUTHENTICATION_FAILED");
+      }
 
+      return response;
+    }
+
+    async function submitIntent(rawText) {
+      const response = await sendWithSession(function (sessionId) {
+        return postJson("/intent", {
+          session_id: sessionId,
+          raw_text: rawText,
+        });
+      });
+
+      if (!response.ok) {
         throw new Error("INTENT_REQUEST_FAILED");
       }
 
       return response.json();
+    }
+
+    async function undoLastChange() {
+      const activeResponse = await sendWithSession(function (sessionId) {
+        return getJson(
+          `/diffs/active?session_id=${encodeURIComponent(sessionId)}`
+        );
+      });
+
+      if (!activeResponse.ok) {
+        throw new Error("UNDO_FAILED");
+      }
+
+      const active = await activeResponse.json();
+
+      if (!active || !active.version_id) {
+        return { status: "nothing" };
+      }
+
+      const rollbackResponse = await sendWithSession(function (sessionId) {
+        return postJson(
+          `/diffs/${encodeURIComponent(active.version_id)}/rollback`,
+          { session_id: sessionId }
+        );
+      });
+
+      if (rollbackResponse.status === 409) {
+        return { status: "conflict" };
+      }
+
+      if (!rollbackResponse.ok) {
+        throw new Error("UNDO_FAILED");
+      }
+
+      return { status: "undone", ...(await rollbackResponse.json()) };
+    }
+
+    // Lets the code that applies UI changes (T3.7) re-apply the active version.
+    function announceStateChange(versionId) {
+      if (
+        typeof root.dispatchEvent === "function" &&
+        typeof CustomEvent === "function"
+      ) {
+        root.dispatchEvent(
+          new CustomEvent("aiw:state-changed", {
+            detail: { versionId: versionId },
+          })
+        );
+      }
+    }
+
+    function displayUndoResult(result) {
+      if (result.status === "nothing") {
+        appendMessage("There's nothing to undo.", "assistant");
+        return;
+      }
+
+      if (result.status === "conflict") {
+        appendMessage(
+          "Another change was saved at the same time. Please try undo again.",
+          "assistant"
+        );
+        return;
+      }
+
+      announceStateChange(result.version_id);
+      appendMessage(
+        result.version_id
+          ? "Undid the last change."
+          : "Undid the last change. Your view is back to the default.",
+        "assistant"
+      );
     }
 
     function displayIntentResult(data) {
@@ -251,6 +362,10 @@
         return "I couldn't start an assistant session. Please try again.";
       }
 
+      if (error && error.message === "UNDO_FAILED") {
+        return "I couldn't undo the last change. Please try again.";
+      }
+
       if (error && error.message === "AUTHENTICATION_FAILED") {
         return "Your assistant session could not be authenticated. Please refresh the page and try again.";
       }
@@ -277,10 +392,8 @@
 
       appendMessage(message, "user");
       input.value = "";
-      input.disabled = true;
-      sendButton.disabled = true;
+      setBusy(true);
       sendButton.textContent = "Sending…";
-      form.setAttribute("aria-busy", "true");
 
       try {
         const result = await submitIntent(message);
@@ -289,11 +402,25 @@
         appendMessage(getUserFriendlyError(error), "assistant");
         input.value = message;
       } finally {
-        input.disabled = false;
-        sendButton.disabled = false;
+        setBusy(false);
         sendButton.textContent = "Send";
-        form.removeAttribute("aria-busy");
         input.focus();
+      }
+    });
+
+    undoButton.addEventListener("click", async function () {
+      if (undoButton.disabled) {
+        return;
+      }
+
+      setBusy(true);
+
+      try {
+        displayUndoResult(await undoLastChange());
+      } catch (error) {
+        appendMessage(getUserFriendlyError(error), "assistant");
+      } finally {
+        setBusy(false);
       }
     });
   }

@@ -87,9 +87,10 @@ function createResponse(body, status = 200) {
   });
 }
 
-function createWidget(fetchMock) {
+function createWidget(fetchMock, { projectId } = {}) {
   const root = new FakeElement("div");
   root.dataset.bffBaseUrl = "http://localhost:8000";
+  if (projectId !== undefined) root.dataset.projectId = projectId;
 
   const document = {
     readyState: "complete",
@@ -114,6 +115,7 @@ function createWidget(fetchMock) {
     input: root.findByClass("aiw-input"),
     sendButton: root.findByClass("aiw-send"),
     messages: root.findByClass("aiw-messages"),
+    undoButton: root.findByClass("aiw-undo"),
   };
 }
 
@@ -407,4 +409,151 @@ test("a later submission retries session initialization after it fails", async (
   assert.ok(
     messageTexts(widget).some((text) => text.includes("Work Over Time"))
   );
+});
+
+const VERSION_2 = "0d3c7a2e-6a51-4b7e-9a39-2f0b6f3f1c55";
+const VERSION_1 = "9b1e1d0a-1f4c-4a63-8a4e-5f7f3c2b8d11";
+
+function undoFetch({ active, rollback, rollbackStatus = 200, calls = [] }) {
+  return async (url, options = {}) => {
+    calls.push({ url, method: options.method, body: options.body });
+
+    if (url.endsWith("/session")) return sessionResponse();
+    if (url.includes("/diffs/active")) return createResponse(active);
+    if (url.endsWith("/rollback")) return createResponse(rollback, rollbackStatus);
+
+    throw new Error(`unexpected request ${url}`);
+  };
+}
+
+async function clickUndo(widget) {
+  await widget.undoButton.listeners.click();
+}
+
+test("undo is hidden outside a project and the session has no project", async () => {
+  const calls = [];
+  const widget = createWidget(async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith("/session")) return sessionResponse();
+    return intentResponse("fallback", { message: "Try rephrasing." });
+  });
+
+  await submit(widget);
+
+  assert.equal(widget.undoButton.hidden, true);
+  assert.equal(calls[0].options.body, undefined);
+});
+
+test("on a project page the session is created for that project", async () => {
+  const calls = [];
+  const widget = createWidget(
+    async (url, options) => {
+      calls.push({ url, options });
+      if (url.endsWith("/session")) return sessionResponse();
+      return intentResponse("fallback", { message: "Try rephrasing." });
+    },
+    { projectId: "1" }
+  );
+
+  await submit(widget);
+
+  assert.equal(widget.undoButton.hidden, false);
+  assert.deepEqual(JSON.parse(calls[0].options.body), { project_id: 1 });
+});
+
+test("undo rolls back the active version", async () => {
+  const calls = [];
+  const widget = createWidget(
+    undoFetch({
+      active: { version_id: VERSION_2, diffs: [] },
+      rollback: { rolled_back_version_id: VERSION_2, version_id: VERSION_1 },
+      calls,
+    }),
+    { projectId: "1" }
+  );
+
+  await clickUndo(widget);
+
+  assert.deepEqual(
+    calls.map((call) => call.url),
+    [
+      "http://localhost:8000/session",
+      "http://localhost:8000/diffs/active?session_id=session-123",
+      `http://localhost:8000/diffs/${VERSION_2}/rollback`,
+    ]
+  );
+  assert.equal(calls[1].method, "GET");
+  assert.deepEqual(JSON.parse(calls[2].body), { session_id: "session-123" });
+  assert.ok(messageTexts(widget).includes("Undid the last change."));
+  assert.equal(widget.undoButton.disabled, false);
+});
+
+test("undoing the first change returns to the default view", async () => {
+  const widget = createWidget(
+    undoFetch({
+      active: { version_id: VERSION_1, diffs: [] },
+      rollback: { rolled_back_version_id: VERSION_1, version_id: null },
+    }),
+    { projectId: "1" }
+  );
+
+  await clickUndo(widget);
+
+  assert.ok(
+    messageTexts(widget).includes(
+      "Undid the last change. Your view is back to the default."
+    )
+  );
+});
+
+test("undo with no history does not call rollback", async () => {
+  const calls = [];
+  const widget = createWidget(
+    undoFetch({ active: { version_id: null, diffs: [] }, calls }),
+    { projectId: "1" }
+  );
+
+  await clickUndo(widget);
+
+  assert.ok(!calls.some((call) => call.url.endsWith("/rollback")));
+  assert.ok(messageTexts(widget).includes("There's nothing to undo."));
+});
+
+test("undo reports a conflicting change", async () => {
+  const widget = createWidget(
+    undoFetch({
+      active: { version_id: VERSION_2, diffs: [] },
+      rollback: { error: { code: "VERSION_NOT_ACTIVE", message: "" } },
+      rollbackStatus: 409,
+    }),
+    { projectId: "1" }
+  );
+
+  await clickUndo(widget);
+
+  assert.ok(
+    messageTexts(widget).includes(
+      "Another change was saved at the same time. Please try undo again."
+    )
+  );
+});
+
+test("a failed undo shows a friendly message", async () => {
+  const widget = createWidget(
+    undoFetch({
+      active: { version_id: VERSION_2, diffs: [] },
+      rollback: { error: { code: "INTERNAL_ERROR", message: "" } },
+      rollbackStatus: 500,
+    }),
+    { projectId: "1" }
+  );
+
+  await clickUndo(widget);
+
+  assert.ok(
+    messageTexts(widget).includes(
+      "I couldn't undo the last change. Please try again."
+    )
+  );
+  assert.equal(widget.undoButton.disabled, false);
 });

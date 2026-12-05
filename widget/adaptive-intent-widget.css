@@ -63,6 +63,35 @@
   font-weight: 600;
 }
 
+#adaptive-intent-widget-root .aiw-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#adaptive-intent-widget-root .aiw-undo {
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 6px;
+  background: transparent;
+  color: #ffffff;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#adaptive-intent-widget-root .aiw-undo:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+#adaptive-intent-widget-root .aiw-undo:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+#adaptive-intent-widget-root .aiw-undo[hidden] {
+  display: none;
+}
+
 #adaptive-intent-widget-root .aiw-close {
   border: none;
   background: transparent;
