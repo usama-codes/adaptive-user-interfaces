@@ -831,3 +831,39 @@ test("a page outside any project drops changes left by a previous project", asyn
   assert.equal(removed, true);
   assert.equal(widget.undoButton.hidden, true);
 });
+
+const GANTT = { action: "select_view", target: "work_packages", value: "gantt" };
+const BOARD = { action: "select_view", target: "work_packages", value: "board" };
+
+test("undoing a view switch goes back to the previous view", async () => {
+  const widget = createWidget(pageFetch({ active: chain(BOARD, HIDE_ASSIGNEE, GANTT) }), {
+    projectId: "1",
+  });
+  await settle();
+
+  await clickUndo(widget);
+
+  assert.deepEqual(widget.visits, ["/projects/demo/boards"]);
+});
+
+test("undoing the only view switch goes back to the list", async () => {
+  const widget = createWidget(pageFetch({ active: chain(HIDE_ASSIGNEE, GANTT) }), {
+    projectId: "1",
+  });
+  await settle();
+
+  await clickUndo(widget);
+
+  assert.deepEqual(widget.visits, ["/projects/demo/work_packages"]);
+});
+
+test("undoing another change does not navigate", async () => {
+  const widget = createWidget(pageFetch({ active: chain(GANTT, HIDE_ASSIGNEE) }), {
+    projectId: "1",
+  });
+  await settle();
+
+  await clickUndo(widget);
+
+  assert.deepEqual(widget.visits, []);
+});

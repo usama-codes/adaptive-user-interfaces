@@ -82,6 +82,19 @@
     },
   };
 
+  function previousView(changes) {
+    const lastSwitch = changes
+      .filter(
+        (change) =>
+          change?.action === "select_view" &&
+          change.target === "work_packages" &&
+          VIEW_PATHS[change.value]
+      )
+      .pop();
+
+    return lastSwitch ? lastSwitch.value : "list";
+  }
+
   function buildUiState(changes) {
     const state = { columns: new Map(), panels: new Map(), widgetOrder: [] };
     const unsupported = [];
@@ -385,7 +398,16 @@
         throw new Error("UNDO_FAILED");
       }
 
-      return { status: "undone", ...(await rollbackResponse.json()) };
+      const changes = Array.isArray(active.diffs)
+        ? active.diffs.map((diff) => diff.payload)
+        : [];
+
+      return {
+        status: "undone",
+        undoneChange: changes[changes.length - 1] ?? null,
+        remainingChanges: changes.slice(0, -1),
+        ...(await rollbackResponse.json()),
+      };
     }
 
     let appliedChanges = [];
@@ -654,6 +676,10 @@
 
         if (refreshFailed) {
           appendMessage("Refresh the page to see the change.", "assistant");
+        }
+
+        if (result.undoneChange?.action === "select_view") {
+          navigateToView(VIEW_PATHS[previousView(result.remainingChanges)]);
         }
       } catch (error) {
         appendMessage(getUserFriendlyError(error), "assistant");
