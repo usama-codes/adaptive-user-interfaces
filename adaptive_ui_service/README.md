@@ -101,7 +101,7 @@ Fill these in `adaptive_ui_service/.env` (copied from `.env.example`):
   For example, a second Gemini key, then Groq, then OpenRouter:
 
   ```
-  LLM_PROVIDERS=[{"name":"gemini-2","base_url":"https://generativelanguage.googleapis.com/v1beta/openai","api_key":"...","model":"gemini-3.5-flash-lite"},{"name":"groq","base_url":"https://api.groq.com/openai/v1","api_key":"...","model":"llama-3.3-70b-versatile"},{"name":"openrouter","base_url":"https://openrouter.ai/api/v1","api_key":"...","model":"<a model with tool support>"}]
+  LLM_PROVIDERS=[{"name":"gemini-2","base_url":"https://generativelanguage.googleapis.com/v1beta/openai","api_key":"...","model":"gemini-3.5-flash-lite"},{"name":"groq","base_url":"https://api.groq.com/openai/v1","api_key":"...","model":"openai/gpt-oss-120b"},{"name":"openrouter","base_url":"https://openrouter.ai/api/v1","api_key":"...","model":"<a model with tool support>"}]
   ```
 
 Clear requests such as "hide assignee" are matched without a model call (see

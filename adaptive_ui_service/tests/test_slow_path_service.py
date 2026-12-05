@@ -1,0 +1,237 @@
+import json
+from typing import Any
+
+import pytest
+
+from adaptive_ui_service.app.core.config import Settings
+from adaptive_ui_service.app.models.capability import Capability
+from adaptive_ui_service.app.services import llm_providers, slow_path_service
+
+
+def _settings(**overrides) -> Settings:
+    values = {
+        "gemini_api_key": "test-key",
+        "slow_path_max_retries": 3,
+        "slow_path_max_turns": 6,
+        **overrides,
+    }
+    return Settings(_env_file=None, **values)
+
+
+def _turn(*calls: tuple[str, dict | str]) -> dict[str, Any]:
+    """A model reply that calls the given tools."""
+    return {
+        "choices": [
+            {
+                "message": {
+                    "content": None,
+                    "tool_calls": [
+                        {
+                            "id": f"call_{index}",
+                            "type": "function",
+                            "function": {
+                                "name": name,
+                                "arguments": (
+                                    arguments
+                                    if isinstance(arguments, str)
+                                    else json.dumps(arguments)
+                                ),
+                            },
+                        }
+                        for index, (name, arguments) in enumerate(calls)
+                    ],
+                }
+            }
+        ]
+    }
+
+
+def _text(content: str) -> dict[str, Any]:
+    return {"choices": [{"message": {"content": content}}]}
+
+
+GET_ASSIGNEE = ("get_manifest_entry", {"capability_id": "column_hide_assignee"})
+HIDE_TYPE = (
+    "synthesize_component",
+    {
+        "base_capability_id": "column_hide_assignee",
+        "name": "Hide the Type column",
+        "description": "Hide the Type column in the work-package list.",
+        "target": "type",
+    },
+)
+
+
+class ScriptedModel:
+    """Stands in for the language model: answers each call with the next reply."""
+
+    def __init__(self, replies: list[dict[str, Any] | Exception]) -> None:
+        self.replies = list(replies)
+        self.requests: list[dict[str, Any]] = []
+
+    async def __call__(self, settings: Settings, body: dict[str, Any]) -> dict:
+        self.requests.append(json.loads(json.dumps(body)))
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+
+@pytest.fixture
+def model(monkeypatch: pytest.MonkeyPatch):
+    def script(*replies: dict[str, Any] | Exception) -> ScriptedModel:
+        scripted = ScriptedModel(list(replies))
+        monkeypatch.setattr(llm_providers, "complete_chat", scripted)
+        return scripted
+
+    return script
+
+
+async def _synthesize(capabilities: list[Capability], **settings) -> Capability | None:
+    return await slow_path_service.synthesize(
+        "hide the type column", capabilities, [], _settings(**settings)
+    )
+
+
+@pytest.mark.asyncio
+async def test_success_reads_the_manifest_then_synthesizes(
+    model, capabilities: list[Capability]
+) -> None:
+    scripted = model(_turn(GET_ASSIGNEE), _turn(HIDE_TYPE))
+
+    proposal = await _synthesize(capabilities)
+
+    base = capabilities[0]
+    assert proposal == Capability(
+        capability_id="synthesized_column_hide_assignee_type",
+        name="Hide the Type column",
+        description="Hide the Type column in the work-package list.",
+        category=base.category,
+        required_permissions=base.required_permissions,
+        ui_change={"action": base.ui_change["action"], "target": "type"},
+    )
+    assert len(scripted.requests) == 2
+    tool_reply = scripted.requests[1]["messages"][-1]
+    assert tool_reply["role"] == "tool"
+    assert tool_reply["tool_call_id"] == "call_0"
+    assert json.loads(tool_reply["content"])["capability_id"] == base.capability_id
+    assert "hide the type column" in scripted.requests[0]["messages"][1]["content"]
+
+
+@pytest.mark.asyncio
+async def test_retry_then_success(model, capabilities: list[Capability]) -> None:
+    bad_target = (
+        "synthesize_component",
+        {**HIDE_TYPE[1], "target": "type; display:none"},
+    )
+    scripted = model(_turn(GET_ASSIGNEE, bad_target), _turn(HIDE_TYPE))
+
+    proposal = await _synthesize(capabilities)
+
+    assert proposal is not None
+    assert proposal.ui_change["target"] == "type"
+    error = json.loads(scripted.requests[1]["messages"][-1]["content"])
+    assert "target must be" in error["error"]
+
+
+@pytest.mark.asyncio
+async def test_cap_reached_returns_none(model, capabilities: list[Capability]) -> None:
+    # Synthesizing before reading the base fails every time.
+    scripted = model(*[_turn(HIDE_TYPE) for _ in range(10)])
+
+    assert await _synthesize(capabilities) is None
+    # The first failure plus three retries.
+    assert len(scripted.requests) == 4
+
+
+@pytest.mark.asyncio
+async def test_turn_limit_ends_a_loop_that_only_reads(
+    model, capabilities: list[Capability]
+) -> None:
+    scripted = model(*[_turn(GET_ASSIGNEE) for _ in range(10)])
+
+    assert await _synthesize(capabilities, slow_path_max_turns=2) is None
+    assert len(scripted.requests) == 2
+
+
+@pytest.mark.asyncio
+async def test_reply_without_a_tool_call_gives_up(
+    model, capabilities: list[Capability]
+) -> None:
+    scripted = model(_text("I can't do that."))
+
+    assert await _synthesize(capabilities) is None
+    assert len(scripted.requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_no_provider_answering_gives_up(
+    model, capabilities: list[Capability]
+) -> None:
+    model(llm_providers.LlmUnavailableError("down"))
+
+    assert await _synthesize(capabilities) is None
+
+
+def _manifest(capabilities: list[Capability]) -> dict[str, Capability]:
+    return {capability.capability_id: capability for capability in capabilities}
+
+
+def test_proposal_keeps_the_base_action_category_and_permissions(
+    capabilities: list[Capability],
+) -> None:
+    base = capabilities[4]
+    proposal = slow_path_service.build_proposal(
+        {
+            "base_capability_id": base.capability_id,
+            "name": "Move the news widget",
+            "description": "Move the news widget to the top of the overview.",
+            "target": "news",
+        },
+        _manifest(capabilities),
+        {base.capability_id},
+    )
+
+    assert proposal.ui_change == {"action": "move_widget", "target": "news"}
+    assert proposal.required_permissions == base.required_permissions
+    assert proposal.category == base.category
+
+
+@pytest.mark.parametrize(
+    ("arguments", "fetched", "message"),
+    [
+        ({**HIDE_TYPE[1], "base_capability_id": "nope"}, set(), "Unknown base"),
+        (HIDE_TYPE[1], set(), "before using it"),
+        ({**HIDE_TYPE[1], "target": "<script>"}, None, "target must be"),
+        ({**HIDE_TYPE[1], "name": ""}, None, "name must be"),
+        ({**HIDE_TYPE[1], "value": "x"}, None, "takes no value"),
+    ],
+)
+def test_invalid_proposals_explain_the_problem(
+    capabilities: list[Capability],
+    arguments: dict,
+    fetched: set[str] | None,
+    message: str,
+) -> None:
+    with pytest.raises(slow_path_service.ProposalError, match=message):
+        slow_path_service.build_proposal(
+            arguments,
+            _manifest(capabilities),
+            {"column_hide_assignee"} if fetched is None else fetched,
+        )
+
+
+def test_value_must_have_the_base_value_type(capabilities: list[Capability]) -> None:
+    base = capabilities[0].model_copy(
+        update={"ui_change": {**capabilities[0].ui_change, "value": False}}
+    )
+    manifest = {**_manifest(capabilities), base.capability_id: base}
+    arguments = {**HIDE_TYPE[1], "value": "hidden"}
+
+    with pytest.raises(slow_path_service.ProposalError, match="must be a bool"):
+        slow_path_service.build_proposal(arguments, manifest, {base.capability_id})
+
+    proposal = slow_path_service.build_proposal(
+        {**HIDE_TYPE[1]}, manifest, {base.capability_id}
+    )
+    assert proposal.ui_change["value"] is False

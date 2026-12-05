@@ -56,16 +56,47 @@ def _intent_action(capability: Capability) -> str:
     return "show"
 
 
-def intent_for_match(candidate: ScoredCapability) -> dict:
-    """Build the intent for a request matched by retrieval alone, without the
-    language model. It has the same shape as a normalized intent."""
+def intent_for_capability(capability: Capability, confidence: float) -> dict:
+    """Build an intent for a capability chosen without normalization. It has
+    the same shape as a normalized intent."""
     return {
-        "action": _intent_action(candidate.capability),
-        "target_capability_id": candidate.capability.capability_id,
+        "action": _intent_action(capability),
+        "target_capability_id": capability.capability_id,
         "destination": None,
-        "confidence": round(min(max(candidate.score, 0.0), 1.0), 4),
+        "confidence": round(min(max(float(confidence), 0.0), 1.0), 4),
         "clarification_question": None,
     }
+
+
+def intent_for_match(candidate: ScoredCapability) -> dict:
+    """Build the intent for a request matched by retrieval alone, without the
+    language model."""
+    return intent_for_capability(candidate.capability, candidate.score)
+
+
+def wants_slow_path(decision: RouteDecision) -> bool:
+    """A fallback the slow path may still handle: the fast path missed, or the
+    request names something no capability covers. Requests that need a
+    clarifying question are left alone."""
+    return decision.status == "fallback" and decision.intent.get("action") != "clarify"
+
+
+def route_proposal(
+    intent: dict,
+    proposal: Capability,
+    permission_set: PermissionSet,
+) -> RouteDecision:
+    """Route a slow-path proposal through the same governance as a fast-path
+    match. Nothing reaches `ok` without passing every gate."""
+    verdict = govern(proposal, permission_set)
+    if not verdict.approved:
+        return _rejected(intent, verdict.message)
+    return RouteDecision(
+        status="ok",
+        intent=intent_for_capability(proposal, intent.get("confidence", 0.0)),
+        capability=proposal,
+        message=proposal.name,
+    )
 
 
 def _rejected(intent: dict, message: str) -> RouteDecision:
