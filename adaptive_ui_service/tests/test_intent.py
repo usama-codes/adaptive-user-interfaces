@@ -278,7 +278,8 @@ def test_intent_pipeline_returns_fallback_on_low_confidence_fast_path(
 ) -> None:
     client, store, retriever = pipeline_client
     session = store.create_session(user_id=42, project_id=10)
-    retriever["results"] = [ScoredCapability(capability=capabilities[0], score=0.55)]
+    # Below the agreement minimum, so the model's choice alone is not enough.
+    retriever["results"] = [ScoredCapability(capability=capabilities[0], score=0.45)]
 
     _mock_openproject_permissions(
         project_id=10,
@@ -312,6 +313,48 @@ def test_intent_pipeline_returns_fallback_on_low_confidence_fast_path(
         "version_id": None,
         "ui_change": None,
     }
+
+
+@respx.mock
+def test_intent_pipeline_accepts_low_score_match_the_model_agrees_with(
+    pipeline_client,
+    capabilities: list[Capability],
+    stored_diffs: list[dict],
+) -> None:
+    client, store, retriever = pipeline_client
+    session = store.create_session(user_id=42, project_id=10)
+    retriever["results"] = [
+        ScoredCapability(capability=capabilities[1], score=0.66),
+        ScoredCapability(capability=capabilities[0], score=0.64),
+    ]
+
+    _mock_openproject_permissions(
+        project_id=10,
+        role_id=3,
+        permissions=["view_work_packages"],
+    )
+    normalized_intent = {
+        "action": "hide",
+        "target_capability_id": "column_hide_assignee",
+        "destination": None,
+        "confidence": 0.9,
+        "clarification_question": None,
+    }
+    respx.post(GEMINI_URL).mock(return_value=_gemini_tool_response(normalized_intent))
+
+    response = client.post(
+        "/intent",
+        json={"session_id": session.session_id, "raw_text": "hide assignee"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["capability"]["capability_id"] == "column_hide_assignee"
+    assert body["ui_change"] == capabilities[0].ui_change
+    assert stored_diffs == [
+        {"user_id": 42, "project_id": 10, "payload": capabilities[0].ui_change}
+    ]
 
 
 @respx.mock

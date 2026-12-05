@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     index_dir: Path = Path(__file__).resolve().parents[2] / "data" / "index"
     fast_path_threshold: float = Field(default=0.85, ge=0.0, le=1.0)
     fast_path_candidate_k: int = Field(default=10, ge=1)
+    # A match below the threshold is still accepted when the language model chose
+    # the same capability and retrieval ranks it in its top k with this score.
+    fast_path_agreement_top_k: int = Field(default=3, ge=0)
+    fast_path_agreement_min_score: float = Field(default=0.5, ge=0.0, le=1.0)
     database_url: str = (
         "postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5433/adaptive_ui"
     )

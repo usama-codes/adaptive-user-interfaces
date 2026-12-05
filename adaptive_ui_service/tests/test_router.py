@@ -136,3 +136,90 @@ def test_route_short_circuits_normalization_fallback(
     assert decision.capability is None
     assert decision.message == "I couldn't understand that request. Try rephrasing."
     assert retriever.calls == []
+
+
+def _viewer() -> PermissionSet:
+    return PermissionSet(
+        user_id=1,
+        project_id=10,
+        permissions=["view_work_packages"],
+    )
+
+
+def test_route_accepts_low_score_match_the_model_agrees_with(
+    capabilities: list[Capability],
+) -> None:
+    retriever = StubRetriever(
+        [
+            ScoredCapability(capability=capabilities[1], score=0.66),
+            ScoredCapability(capability=capabilities[0], score=0.64),
+        ]
+    )
+    fast_path = FastPathService(retriever=retriever, threshold=0.85, candidate_k=10)
+
+    decision = router.route(
+        VALID_INTENT, _viewer(), fast_path, query_text="hide assignee"
+    )
+
+    assert decision.status == "ok"
+    assert decision.capability == capabilities[0]
+
+
+def test_route_ignores_model_choice_outside_top_k(
+    capabilities: list[Capability],
+) -> None:
+    retriever = StubRetriever(
+        [
+            ScoredCapability(capability=capabilities[1], score=0.70),
+            ScoredCapability(capability=capabilities[2], score=0.69),
+            ScoredCapability(capability=capabilities[3], score=0.68),
+            ScoredCapability(capability=capabilities[0], score=0.67),
+        ]
+    )
+    fast_path = FastPathService(retriever=retriever, threshold=0.85, candidate_k=10)
+
+    decision = router.route(
+        VALID_INTENT, _viewer(), fast_path, query_text="hide assignee"
+    )
+
+    assert decision.status == "fallback"
+    assert decision.capability is None
+
+
+def test_route_ignores_model_choice_below_minimum_score(
+    capabilities: list[Capability],
+) -> None:
+    retriever = StubRetriever(
+        [ScoredCapability(capability=capabilities[0], score=0.42)]
+    )
+    fast_path = FastPathService(retriever=retriever, threshold=0.85, candidate_k=10)
+
+    decision = router.route(
+        VALID_INTENT, _viewer(), fast_path, query_text="hide assignee"
+    )
+
+    assert decision.status == "fallback"
+
+
+def test_route_rejects_agreed_match_without_permission(
+    capabilities: list[Capability],
+) -> None:
+    elevated = capabilities[4]
+    retriever = StubRetriever([ScoredCapability(capability=elevated, score=0.62)])
+    fast_path = FastPathService(retriever=retriever, threshold=0.85, candidate_k=10)
+
+    decision = router.route(
+        {
+            **VALID_INTENT,
+            "action": "move",
+            "target_capability_id": elevated.capability_id,
+            "destination": "sidebar",
+        },
+        _viewer(),
+        fast_path,
+        query_text="move the summary widget",
+    )
+
+    assert decision.status == "rejected"
+    assert decision.capability is None
+    assert decision.message == PERMISSION_REJECTED_MESSAGE

@@ -212,8 +212,12 @@ response always means the change was saved.
 
 Status values:
 
-- `ok`: fast-path `hit` approved by all three gates and stored; `capability`,
-  `version_id` and `ui_change` are populated.
+- `ok`: a match approved by all three gates and stored; `capability`,
+  `version_id` and `ui_change` are populated. A match is either a fast-path `hit`
+  (score at or above `FAST_PATH_THRESHOLD`) or agreement: the model's
+  `target_capability_id` is among the top `FAST_PATH_AGREEMENT_TOP_K` (3)
+  retrieval candidates with a score of at least `FAST_PATH_AGREEMENT_MIN_SCORE`
+  (0.5).
 - `fallback`: either normalization returned a low-confidence/unresolvable fallback
   (`"I couldn't understand that request. Try rephrasing."`) or fast-path returned
   `low_confidence` (`"slow path not available yet"`); `capability` is `null`.

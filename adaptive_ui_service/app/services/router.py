@@ -72,15 +72,25 @@ def route(
         candidates = fast_path_service.retrieve_candidates(query)
     result = fast_path_service.decide_candidates(candidates, permission_set)
 
+    matched: Capability | None = None
     if result.status == FastPathStatus.HIT and result.capability is not None:
-        verdict = govern(result.capability, permission_set)
+        matched = result.capability
+    elif result.status == FastPathStatus.LOW_CONFIDENCE:
+        agreed = fast_path_service.find_agreement(
+            candidates, intent.get("target_capability_id")
+        )
+        if agreed is not None:
+            matched = agreed.capability
+
+    if matched is not None:
+        verdict = govern(matched, permission_set)
         if not verdict.approved:
             return _rejected(intent, verdict.message)
         return RouteDecision(
             status="ok",
             intent=intent,
-            capability=result.capability,
-            message=result.capability.name,
+            capability=matched,
+            message=matched.name,
         )
 
     if result.status == FastPathStatus.PERMISSION_FILTERED:
