@@ -347,3 +347,15 @@ another user's version), `VERSION_NOT_ACTIVE` (`409`, reload the active state),
 `DIFF_WRITE_CONFLICT` (`409`, another change for the same project committed
 first; retry), and `VALIDATION_ERROR` (`422`, for example a malformed
 `version_id`).
+
+### Widget undo button
+
+On a project page the widget creates its session with that page's `project_id`
+(from `data-project-id` on the widget root) and shows an **Undo** button in its
+header. Clicking it reads `GET /diffs/active` and, if there is an active
+version, calls the rollback endpoint for it. Outside a project the button is
+hidden, because diffs are stored per project.
+
+After a successful undo the widget root dispatches an `aiw:state-changed`
+event with `detail.versionId` (the new active version, or `null`). The code that
+applies UI changes (T3.7) listens for it and re-applies `GET /diffs/active`.
