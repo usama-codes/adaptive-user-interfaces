@@ -45,6 +45,20 @@ class DiffWriteConflictError(APIError):
     )
 
 
+class VersionNotFoundError(APIError):
+    status_code = 404
+    error_code = "VERSION_NOT_FOUND"
+    default_message = "Version not found"
+
+
+class VersionNotActiveError(APIError):
+    status_code = 409
+    error_code = "VERSION_NOT_ACTIVE"
+    default_message = (
+        "Only the active version can be rolled back; reload the current state"
+    )
+
+
 class IntentValidationError(APIError):
     status_code = 422
     error_code = "INTENT_VALIDATION_ERROR"
