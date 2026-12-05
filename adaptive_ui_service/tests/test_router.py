@@ -225,3 +225,46 @@ def test_route_rejects_agreed_match_without_permission(
     assert decision.status == "rejected"
     assert decision.capability is None
     assert decision.message == PERMISSION_REJECTED_MESSAGE
+
+
+def test_intent_for_match_has_the_normalized_intent_shape(
+    capabilities: list[Capability],
+) -> None:
+    hide = router.intent_for_match(
+        ScoredCapability(capability=capabilities[0], score=1.0000002)
+    )
+    show = router.intent_for_match(
+        ScoredCapability(capability=capabilities[1], score=0.9)
+    )
+    move = router.intent_for_match(
+        ScoredCapability(capability=capabilities[4], score=0.9)
+    )
+
+    assert hide == {
+        "action": "hide",
+        "target_capability_id": "column_hide_assignee",
+        "destination": None,
+        "confidence": 1.0,
+        "clarification_question": None,
+    }
+    assert show["action"] == "show"
+    assert move["action"] == "move"
+
+
+def test_route_prefers_the_model_choice_over_a_close_retrieval_hit(
+    capabilities: list[Capability],
+) -> None:
+    retriever = StubRetriever(
+        [
+            ScoredCapability(capability=capabilities[1], score=0.90),
+            ScoredCapability(capability=capabilities[0], score=0.88),
+        ]
+    )
+    fast_path = FastPathService(retriever=retriever, threshold=0.85, candidate_k=10)
+
+    decision = router.route(
+        VALID_INTENT, _viewer(), fast_path, query_text="assignee column"
+    )
+
+    assert decision.status == "ok"
+    assert decision.capability == capabilities[0]

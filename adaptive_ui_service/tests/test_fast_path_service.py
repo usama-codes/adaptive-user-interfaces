@@ -374,3 +374,53 @@ def test_from_settings_reads_agreement_settings(
         )
         is not None
     )
+
+
+def _direct(candidates, margin: float | None = 0.05) -> FastPathService:
+    return FastPathService(
+        StubRetriever(candidates),
+        threshold=0.85,
+        candidate_k=10,
+        direct_match_margin=margin,
+    )
+
+
+def test_direct_match_needs_threshold_and_margin(
+    capabilities: list[Capability],
+) -> None:
+    clear = [_scored(capabilities[0], 0.95), _scored(capabilities[1], 0.80)]
+    close = [_scored(capabilities[0], 0.90), _scored(capabilities[1], 0.87)]
+    low = [_scored(capabilities[0], 0.84)]
+
+    match = _direct(clear).direct_match(clear)
+    assert match is not None
+    assert match.capability == capabilities[0]
+    assert _direct(close).direct_match(close) is None
+    assert _direct(low).direct_match(low) is None
+    assert _direct([]).direct_match([]) is None
+
+
+def test_direct_match_is_off_without_a_margin(
+    capabilities: list[Capability],
+) -> None:
+    clear = [_scored(capabilities[0], 0.99)]
+
+    assert _direct(clear, margin=None).direct_match(clear) is None
+
+
+def test_from_settings_can_turn_off_skipping_the_model(
+    capabilities: list[Capability],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clear = [_scored(capabilities[0], 0.99)]
+
+    enabled = FastPathService.from_settings(
+        StubRetriever(clear), _settings_without_env_file(monkeypatch)
+    )
+    monkeypatch.setenv("FAST_PATH_SKIP_LLM", "false")
+    disabled = FastPathService.from_settings(
+        StubRetriever(clear), _settings_without_env_file(monkeypatch)
+    )
+
+    assert enabled.direct_match(clear) is not None
+    assert disabled.direct_match(clear) is None
