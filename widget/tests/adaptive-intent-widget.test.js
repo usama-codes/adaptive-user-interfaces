@@ -89,13 +89,19 @@ function createResponse(body, status = 200) {
 
 function createWidget(
   fetchMock,
-  { projectId, pageSelectors = [], pathname = "/projects/demo/overview" } = {}
+  {
+    projectId,
+    pageSelectors = [],
+    pathname = "/projects/demo/overview",
+    headChildren = [],
+  } = {}
 ) {
   const root = new FakeElement("div");
   root.dataset.bffBaseUrl = "http://localhost:8000";
   if (projectId !== undefined) root.dataset.projectId = projectId;
 
   const head = new FakeElement("head");
+  head.children.push(...headChildren);
   const visits = [];
   const warnings = [];
 
@@ -807,4 +813,21 @@ test("a rejected request shows the reason and changes nothing", async () => {
       "You do not have permission to perform this action."
     )
   );
+});
+
+test("a page outside any project drops changes left by a previous project", async () => {
+  let removed = false;
+  const staleStyle = Object.assign(new FakeElement("style"), {
+    id: "aiw-applied-changes",
+    remove() {
+      removed = true;
+    },
+  });
+  const widget = createWidget(pageFetch(), {
+    headChildren: [staleStyle],
+  });
+  await settle();
+
+  assert.equal(removed, true);
+  assert.equal(widget.undoButton.hidden, true);
 });

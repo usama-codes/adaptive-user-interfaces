@@ -482,6 +482,9 @@
       restoreActiveChanges().catch(function (error) {
         console.warn("Adaptive assistant could not restore your changes", error);
       });
+    } else {
+      // Turbo keeps <head> between visits, so drop a previous project's changes.
+      document.getElementById(APPLIED_STYLE_ID)?.remove();
     }
 
     function announceStateChange(versionId) {
