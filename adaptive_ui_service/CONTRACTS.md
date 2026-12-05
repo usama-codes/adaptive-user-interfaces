@@ -232,8 +232,7 @@ Status values:
   fast-path miss returns `"slow path not available yet"`. `capability` is `null`.
 - `rejected`: governance rejected the proposal (every candidate failed gate 1 or 2,
   or the confident match or a slow-path proposal failed a gate); `capability` is
-  `null`, the forbidden
-  capability is never exposed, and nothing is stored.
+  `null`, the forbidden capability is never exposed, and nothing is stored.
 
 ### Slow path (T3.8)
 
