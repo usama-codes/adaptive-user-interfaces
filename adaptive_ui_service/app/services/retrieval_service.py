@@ -36,13 +36,26 @@ class SentenceTransformerEmbedder:
         )
 
 
+INDEX_SCHEMA_VERSION = 2
+
+
 class IndexMeta(BaseModel):
     schema_version: int
     model_name: str
     dimension: int
+    # Number of vectors. A capability has one vector per index text.
     count: int
+    # The capability each vector belongs to, in vector order.
     capability_ids: list[str]
     manifest_sha256: str
+
+
+def vector_capability_ids(capabilities: list[Capability]) -> list[str]:
+    return [
+        capability.capability_id
+        for capability in capabilities
+        for _text in capability.index_texts()
+    ]
 
 
 def l2_normalize(vectors: np.ndarray) -> np.ndarray:
@@ -69,12 +82,10 @@ def build_index(
     if not capabilities:
         raise ValueError("Cannot build a retrieval index from an empty manifest")
 
-    raw_vectors = np.asarray(
-        embedder.encode([capability.description for capability in capabilities]),
-        dtype=np.float32,
-    )
-    if raw_vectors.ndim != 2 or raw_vectors.shape[0] != len(capabilities):
-        raise ValueError("Embedder must return one vector for each description")
+    texts = [text for capability in capabilities for text in capability.index_texts()]
+    raw_vectors = np.asarray(embedder.encode(texts), dtype=np.float32)
+    if raw_vectors.ndim != 2 or raw_vectors.shape[0] != len(texts):
+        raise ValueError("Embedder must return one vector for each text")
     if raw_vectors.shape[1] == 0:
         raise ValueError("Embedding vectors must have at least one dimension")
 
@@ -83,11 +94,11 @@ def build_index(
     index.add(vectors)
 
     metadata = IndexMeta(
-        schema_version=1,
+        schema_version=INDEX_SCHEMA_VERSION,
         model_name=model_name,
         dimension=vectors.shape[1],
-        count=len(capabilities),
-        capability_ids=[capability.capability_id for capability in capabilities],
+        count=len(texts),
+        capability_ids=vector_capability_ids(capabilities),
         manifest_sha256=_manifest_hash(manifest_path),
     )
     return index, vectors, metadata
@@ -143,9 +154,10 @@ def load_index(index_dir: Path) -> tuple[faiss.Index, np.ndarray, IndexMeta]:
         metadata = IndexMeta.model_validate_json(meta_path.read_text(encoding="utf-8"))
     except ValidationError as error:
         raise IndexStaleError("Retrieval index metadata is invalid") from error
-    if metadata.schema_version != 1:
+    if metadata.schema_version != INDEX_SCHEMA_VERSION:
         raise IndexStaleError(
-            f"Unsupported retrieval index schema version: {metadata.schema_version}"
+            f"Unsupported retrieval index schema version: {metadata.schema_version}; "
+            "rebuild it with `python -m scripts.build_index`"
         )
 
     index = faiss.read_index(str(artifact_paths[0]))
@@ -168,10 +180,16 @@ class RetrievalService:
         ordered_capabilities: list[Capability],
         embedder: Embedder | None,
     ) -> None:
-        if index.ntotal != len(ordered_capabilities):
-            raise ValueError("Index entries and capabilities must have matching counts")
+        owners = vector_capability_ids(ordered_capabilities)
+        if index.ntotal != len(owners):
+            raise ValueError("Index entries and capability texts must match in count")
+        positions = {
+            capability.capability_id: position
+            for position, capability in enumerate(ordered_capabilities)
+        }
         self._index = index
         self._capabilities = ordered_capabilities
+        self._vector_owners = [positions[capability_id] for capability_id in owners]
         self._embedder = embedder
 
     @classmethod
@@ -189,7 +207,7 @@ class RetrievalService:
         embedder: Embedder | None = None,
     ) -> RetrievalService:
         index, _vectors, metadata = load_index(index_dir)
-        expected_ids = [capability.capability_id for capability in capabilities]
+        expected_ids = vector_capability_ids(capabilities)
 
         if metadata.model_name != model_name:
             raise IndexStaleError(
@@ -223,15 +241,19 @@ class RetrievalService:
         if query_vectors.shape[0] != 1 or query_vectors.shape[1] != self._index.d:
             raise ValueError("Query embedding dimensions do not match the index")
 
-        scores, indices = self._index.search(
-            query_vectors,
-            min(k, self._index.ntotal),
-        )
+        # The index is small, so every vector is scored and each capability
+        # keeps the score of its closest text.
+        scores, indices = self._index.search(query_vectors, self._index.ntotal)
+        best: dict[int, float] = {}
+        for score, index in zip(scores[0], indices[0], strict=True):
+            if index < 0:
+                continue
+            owner = self._vector_owners[int(index)]
+            if owner not in best:
+                best[owner] = float(score)
+
+        ranked = sorted(best.items(), key=lambda item: item[1], reverse=True)[:k]
         return [
-            ScoredCapability(
-                capability=self._capabilities[int(index)],
-                score=float(score),
-            )
-            for score, index in zip(scores[0], indices[0], strict=True)
-            if index >= 0
+            ScoredCapability(capability=self._capabilities[owner], score=score)
+            for owner, score in ranked
         ]

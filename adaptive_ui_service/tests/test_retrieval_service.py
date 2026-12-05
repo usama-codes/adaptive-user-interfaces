@@ -160,3 +160,74 @@ def test_stale_manifest_hash_is_rejected(
             manifest_path=manifest_path,
             embedder=HashEmbedder(),
         )
+
+
+def test_examples_are_indexed_and_each_capability_appears_once(
+    capabilities: list[Capability], tmp_path
+) -> None:
+    with_examples = [
+        (
+            capability.model_copy(
+                update={"examples": ["get rid of the people column", "no assignees"]}
+            )
+            if capability.capability_id == "column_hide_assignee"
+            else capability
+        )
+        for capability in capabilities
+    ]
+    manifest_path = tmp_path / "manifest.json"
+    index_dir = tmp_path / "index"
+    _write_manifest(manifest_path, with_examples)
+    embedder = HashEmbedder()
+    index, vectors, metadata = retrieval_service.build_index(
+        with_examples,
+        embedder,
+        "test-model",
+        manifest_path,
+    )
+    retrieval_service.save_index(index_dir, index, vectors, metadata)
+
+    assert metadata.count == len(capabilities) + 2
+    assert metadata.capability_ids.count("column_hide_assignee") == 3
+
+    service = retrieval_service.RetrievalService.from_artifacts(
+        index_dir,
+        with_examples,
+        model_name="test-model",
+        manifest_path=manifest_path,
+        embedder=embedder,
+    )
+    results = service.retrieve("get rid of the people column", k=100)
+
+    assert results[0].capability.capability_id == "column_hide_assignee"
+    assert results[0].score == pytest.approx(1.0, abs=1e-5)
+    ids = [result.capability.capability_id for result in results]
+    assert len(ids) == len(set(ids)) == len(capabilities)
+
+
+def test_index_texts_skip_blank_and_duplicate_examples(
+    capabilities: list[Capability],
+) -> None:
+    capability = capabilities[0].model_copy(
+        update={"examples": ["hide assignee", " ", capabilities[0].description]}
+    )
+
+    assert capability.index_texts() == [capability.description, "hide assignee"]
+
+
+def test_old_index_schema_is_rejected(capabilities: list[Capability], tmp_path) -> None:
+    manifest_path = tmp_path / "manifest.json"
+    index_dir = tmp_path / "index"
+    _write_manifest(manifest_path, capabilities)
+    index, vectors, metadata = retrieval_service.build_index(
+        capabilities,
+        HashEmbedder(),
+        "test-model",
+        manifest_path,
+    )
+    retrieval_service.save_index(
+        index_dir, index, vectors, metadata.model_copy(update={"schema_version": 1})
+    )
+
+    with pytest.raises(IndexStaleError, match="build_index"):
+        retrieval_service.load_index(index_dir)

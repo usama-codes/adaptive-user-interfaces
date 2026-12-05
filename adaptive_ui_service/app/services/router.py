@@ -41,6 +41,33 @@ def derive_query(intent: dict, query_text: str | None = None) -> str:
     return " ".join(parts)
 
 
+def _intent_action(capability: Capability) -> str:
+    action = str(capability.ui_change.get("action", ""))
+    value = capability.ui_change.get("value")
+    words = capability.capability_id.split("_")
+    if value is False or action.startswith("hide"):
+        return "hide"
+    if value is not True and "hide" in words and "show" not in words:
+        return "hide"
+    if "move" in action:
+        return "move"
+    if "reorder" in action:
+        return "reorder"
+    return "show"
+
+
+def intent_for_match(candidate: ScoredCapability) -> dict:
+    """Build the intent for a request matched by retrieval alone, without the
+    language model. It has the same shape as a normalized intent."""
+    return {
+        "action": _intent_action(candidate.capability),
+        "target_capability_id": candidate.capability.capability_id,
+        "destination": None,
+        "confidence": round(min(max(candidate.score, 0.0), 1.0), 4),
+        "clarification_question": None,
+    }
+
+
 def _rejected(intent: dict, message: str) -> RouteDecision:
     return RouteDecision(
         status="rejected",
@@ -72,15 +99,27 @@ def route(
         candidates = fast_path_service.retrieve_candidates(query)
     result = fast_path_service.decide_candidates(candidates, permission_set)
 
-    if result.status == FastPathStatus.HIT and result.capability is not None:
-        verdict = govern(result.capability, permission_set)
+    # The model's choice wins when retrieval supports it, so it breaks ties
+    # between close matches such as hide and show. Otherwise a confident
+    # retrieval hit is used.
+    matched: Capability | None = None
+    agreed = fast_path_service.find_agreement(
+        candidates, intent.get("target_capability_id")
+    )
+    if agreed is not None:
+        matched = agreed.capability
+    elif result.status == FastPathStatus.HIT and result.capability is not None:
+        matched = result.capability
+
+    if matched is not None:
+        verdict = govern(matched, permission_set)
         if not verdict.approved:
             return _rejected(intent, verdict.message)
         return RouteDecision(
             status="ok",
             intent=intent,
-            capability=result.capability,
-            message=result.capability.name,
+            capability=matched,
+            message=matched.name,
         )
 
     if result.status == FastPathStatus.PERMISSION_FILTERED:

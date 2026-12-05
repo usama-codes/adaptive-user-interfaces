@@ -278,7 +278,8 @@ def test_intent_pipeline_returns_fallback_on_low_confidence_fast_path(
 ) -> None:
     client, store, retriever = pipeline_client
     session = store.create_session(user_id=42, project_id=10)
-    retriever["results"] = [ScoredCapability(capability=capabilities[0], score=0.55)]
+    # Below the agreement minimum, so the model's choice alone is not enough.
+    retriever["results"] = [ScoredCapability(capability=capabilities[0], score=0.45)]
 
     _mock_openproject_permissions(
         project_id=10,
@@ -312,6 +313,144 @@ def test_intent_pipeline_returns_fallback_on_low_confidence_fast_path(
         "version_id": None,
         "ui_change": None,
     }
+
+
+@respx.mock
+def test_intent_pipeline_accepts_low_score_match_the_model_agrees_with(
+    pipeline_client,
+    capabilities: list[Capability],
+    stored_diffs: list[dict],
+) -> None:
+    client, store, retriever = pipeline_client
+    session = store.create_session(user_id=42, project_id=10)
+    retriever["results"] = [
+        ScoredCapability(capability=capabilities[1], score=0.66),
+        ScoredCapability(capability=capabilities[0], score=0.64),
+    ]
+
+    _mock_openproject_permissions(
+        project_id=10,
+        role_id=3,
+        permissions=["view_work_packages"],
+    )
+    normalized_intent = {
+        "action": "hide",
+        "target_capability_id": "column_hide_assignee",
+        "destination": None,
+        "confidence": 0.9,
+        "clarification_question": None,
+    }
+    respx.post(GEMINI_URL).mock(return_value=_gemini_tool_response(normalized_intent))
+
+    response = client.post(
+        "/intent",
+        json={"session_id": session.session_id, "raw_text": "hide assignee"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["capability"]["capability_id"] == "column_hide_assignee"
+    assert body["ui_change"] == capabilities[0].ui_change
+    assert stored_diffs == [
+        {"user_id": 42, "project_id": 10, "payload": capabilities[0].ui_change}
+    ]
+
+
+def _use_direct_matches(results: list[ScoredCapability]) -> None:
+    app.dependency_overrides[dependencies.get_fast_path_service] = (
+        lambda: FastPathService(
+            retriever=StubRetriever(results),
+            threshold=0.85,
+            candidate_k=10,
+            direct_match_margin=0.05,
+        )
+    )
+
+
+@respx.mock
+def test_intent_pipeline_skips_the_model_on_a_clear_match(
+    pipeline_client,
+    capabilities: list[Capability],
+    stored_diffs: list[dict],
+) -> None:
+    client, store, _retriever = pipeline_client
+    session = store.create_session(user_id=42, project_id=10)
+    _use_direct_matches(
+        [
+            ScoredCapability(capability=capabilities[0], score=0.97),
+            ScoredCapability(capability=capabilities[1], score=0.81),
+        ]
+    )
+    _mock_openproject_permissions(
+        project_id=10,
+        role_id=3,
+        permissions=["view_work_packages"],
+    )
+    gemini = respx.post(GEMINI_URL).mock(
+        return_value=httpx.Response(429, json={"error": "rate limited"})
+    )
+
+    response = client.post(
+        "/intent",
+        json={"session_id": session.session_id, "raw_text": "hide assignee"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["intent"] == {
+        "action": "hide",
+        "target_capability_id": "column_hide_assignee",
+        "destination": None,
+        "confidence": 0.97,
+        "clarification_question": None,
+    }
+    assert body["ui_change"] == capabilities[0].ui_change
+    assert not gemini.called
+    assert len(stored_diffs) == 1
+
+
+@respx.mock
+def test_intent_pipeline_asks_the_model_when_matches_are_close(
+    pipeline_client,
+    capabilities: list[Capability],
+) -> None:
+    client, store, _retriever = pipeline_client
+    session = store.create_session(user_id=42, project_id=10)
+    _use_direct_matches(
+        [
+            ScoredCapability(capability=capabilities[0], score=0.90),
+            ScoredCapability(capability=capabilities[1], score=0.88),
+        ]
+    )
+    _mock_openproject_permissions(
+        project_id=10,
+        role_id=3,
+        permissions=["view_work_packages"],
+    )
+    normalized_intent = {
+        "action": "show",
+        "target_capability_id": "column_show_status",
+        "destination": None,
+        "confidence": 0.9,
+        "clarification_question": None,
+    }
+    gemini = respx.post(GEMINI_URL).mock(
+        return_value=_gemini_tool_response(normalized_intent)
+    )
+
+    response = client.post(
+        "/intent",
+        json={"session_id": session.session_id, "raw_text": "status column"},
+    )
+
+    assert gemini.called
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["intent"] == normalized_intent
+    # Both are above the threshold; the model's choice breaks the tie.
+    assert body["capability"]["capability_id"] == "column_show_status"
 
 
 @respx.mock

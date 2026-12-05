@@ -9,7 +9,15 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from adaptive_ui_service.app.core.config import settings
 from adaptive_ui_service.app.models.capability import Capability
+from adaptive_ui_service.app.services import llm_providers
 from adaptive_ui_service.tests.postgres import TEST_DATABASE_URL, alembic_config
+
+
+@pytest.fixture(autouse=True)
+def reset_llm_provider_cooldowns() -> Iterator[None]:
+    llm_providers.provider_pool.reset()
+    yield
+    llm_providers.provider_pool.reset()
 
 
 @pytest.fixture(autouse=True)

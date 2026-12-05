@@ -212,8 +212,18 @@ response always means the change was saved.
 
 Status values:
 
-- `ok`: fast-path `hit` approved by all three gates and stored; `capability`,
-  `version_id` and `ui_change` are populated.
+- `ok`: a match approved by all three gates and stored; `capability`,
+  `version_id` and `ui_change` are populated. Matching works like this:
+  1. Retrieval runs on `raw_text` first. Each capability is scored by its closest
+     text: its description or one of its manifest `examples`.
+  2. If the top match reaches `FAST_PATH_THRESHOLD` (0.85) and leads the runner-up
+     by `FAST_PATH_SKIP_LLM_MIN_MARGIN` (0.05), the model is not called and
+     `intent` is built from the match (`confidence` is the retrieval score).
+     `FAST_PATH_SKIP_LLM=false` turns this off.
+  3. Otherwise the model normalizes the request. Its `target_capability_id` is
+     used when it is among the top `FAST_PATH_AGREEMENT_TOP_K` (3) candidates
+     with a score of at least `FAST_PATH_AGREEMENT_MIN_SCORE` (0.5); if not, a
+     top match at or above the threshold is used.
 - `fallback`: either normalization returned a low-confidence/unresolvable fallback
   (`"I couldn't understand that request. Try rephrasing."`) or fast-path returned
   `low_confidence` (`"slow path not available yet"`); `capability` is `null`.

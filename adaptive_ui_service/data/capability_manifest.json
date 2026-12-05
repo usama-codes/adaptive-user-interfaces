@@ -12,7 +12,12 @@
       "action": "toggle_visibility",
       "target": "#time-chart-panel",
       "value": true
-    }
+    },
+    "examples": [
+      "toggle the work over time chart",
+      "show or hide the timeline chart",
+      "turn the progress chart on or off"
+    ]
   },
   {
     "capability_id": "time_chart_hide",
@@ -27,7 +32,14 @@
       "action": "toggle_visibility",
       "target": "#time-chart-panel",
       "value": false
-    }
+    },
+    "examples": [
+      "hide the time chart",
+      "remove the work over time chart",
+      "get rid of the timeline chart on the overview",
+      "I don't need the progress chart",
+      "hide work over time"
+    ]
   },
   {
     "capability_id": "time_chart_group_by_week",
@@ -42,7 +54,12 @@
       "action": "set_grouping",
       "target": "#time-chart-panel",
       "value": "week"
-    }
+    },
+    "examples": [
+      "group the chart by week",
+      "show the time chart weekly",
+      "weekly view of work over time"
+    ]
   },
   {
     "capability_id": "time_chart_group_by_month",
@@ -57,7 +74,12 @@
       "action": "set_grouping",
       "target": "#time-chart-panel",
       "value": "month"
-    }
+    },
+    "examples": [
+      "group the chart by month",
+      "show the time chart monthly",
+      "monthly view of work over time"
+    ]
   },
   {
     "capability_id": "time_chart_set_date_range",
@@ -72,7 +94,12 @@
       "action": "set_date_range",
       "target": "#time-chart-panel",
       "value": "last_30_days"
-    }
+    },
+    "examples": [
+      "show only the last 30 days in the chart",
+      "limit the time chart to last month",
+      "chart date range last 30 days"
+    ]
   },
   {
     "capability_id": "view_switch_to_list",
@@ -86,7 +113,13 @@
       "action": "select_view",
       "target": "work_packages",
       "value": "list"
-    }
+    },
+    "examples": [
+      "switch to list view",
+      "show me the list",
+      "show work packages as a table",
+      "go back to the list view"
+    ]
   },
   {
     "capability_id": "view_switch_to_gantt",
@@ -100,7 +133,14 @@
       "action": "select_view",
       "target": "work_packages",
       "value": "gantt"
-    }
+    },
+    "examples": [
+      "switch to gantt view",
+      "show me the gantt chart",
+      "open the gantt",
+      "gantt",
+      "show the timeline of work packages"
+    ]
   },
   {
     "capability_id": "view_switch_to_board",
@@ -114,7 +154,13 @@
       "action": "select_view",
       "target": "work_packages",
       "value": "board"
-    }
+    },
+    "examples": [
+      "switch to board view",
+      "show the kanban board",
+      "open the board",
+      "show work packages as cards"
+    ]
   },
   {
     "capability_id": "view_switch_to_calendar",
@@ -128,7 +174,13 @@
       "action": "select_view",
       "target": "work_packages",
       "value": "calendar"
-    }
+    },
+    "examples": [
+      "switch to calendar view",
+      "show the calendar",
+      "open the calendar",
+      "show work packages by date"
+    ]
   },
   {
     "capability_id": "view_toggle_grouping_row",
@@ -142,7 +194,12 @@
       "action": "toggle_grouping_row",
       "target": "work_packages",
       "value": true
-    }
+    },
+    "examples": [
+      "toggle the grouping row",
+      "show or hide group headers",
+      "turn grouping rows on or off"
+    ]
   },
   {
     "capability_id": "view_expand_all_hierarchies",
@@ -155,7 +212,13 @@
     "ui_change": {
       "action": "expand_all",
       "target": "work_packages"
-    }
+    },
+    "examples": [
+      "expand all",
+      "expand all rows",
+      "open every parent work package",
+      "show all child work packages"
+    ]
   },
   {
     "capability_id": "view_collapse_all_hierarchies",
@@ -168,7 +231,13 @@
     "ui_change": {
       "action": "collapse_all",
       "target": "work_packages"
-    }
+    },
+    "examples": [
+      "collapse all",
+      "collapse all rows",
+      "close every parent work package",
+      "hide child work packages"
+    ]
   },
   {
     "capability_id": "column_toggle_status",
@@ -182,7 +251,13 @@
       "action": "set_column_visibility",
       "target": "status",
       "value": true
-    }
+    },
+    "examples": [
+      "show status",
+      "show the status column",
+      "add the status column",
+      "bring back the status column"
+    ]
   },
   {
     "capability_id": "column_toggle_assignee",
@@ -196,7 +271,14 @@
       "action": "set_column_visibility",
       "target": "assignedTo",
       "value": true
-    }
+    },
+    "examples": [
+      "show assignee",
+      "show the assignee column",
+      "add the assignee column",
+      "bring back the assignee column",
+      "show who is assigned"
+    ]
   },
   {
     "capability_id": "column_toggle_due_date",
@@ -210,7 +292,13 @@
       "action": "set_column_visibility",
       "target": "dueDate",
       "value": true
-    }
+    },
+    "examples": [
+      "show due date",
+      "show the due date column",
+      "add the due date column",
+      "bring back the deadline column"
+    ]
   },
   {
     "capability_id": "column_toggle_priority",
@@ -224,7 +312,13 @@
       "action": "set_column_visibility",
       "target": "priority",
       "value": true
-    }
+    },
+    "examples": [
+      "show priority",
+      "show the priority column",
+      "add the priority column",
+      "bring back the priority column"
+    ]
   },
   {
     "capability_id": "column_toggle_story_points",
@@ -238,7 +332,13 @@
       "action": "set_column_visibility",
       "target": "storyPoints",
       "value": true
-    }
+    },
+    "examples": [
+      "show story points",
+      "show the story points column",
+      "add the story points column",
+      "bring back the estimate points column"
+    ]
   },
   {
     "capability_id": "column_hide_status",
@@ -252,7 +352,13 @@
       "action": "set_column_visibility",
       "target": "status",
       "value": false
-    }
+    },
+    "examples": [
+      "hide status",
+      "hide the status column",
+      "remove the status column",
+      "get rid of the status column"
+    ]
   },
   {
     "capability_id": "column_hide_assignee",
@@ -266,7 +372,14 @@
       "action": "set_column_visibility",
       "target": "assignedTo",
       "value": false
-    }
+    },
+    "examples": [
+      "hide assignee",
+      "hide the assignee column",
+      "remove the assignee column",
+      "get rid of the assignee column",
+      "I don't want to see who is assigned"
+    ]
   },
   {
     "capability_id": "column_hide_due_date",
@@ -280,7 +393,13 @@
       "action": "set_column_visibility",
       "target": "dueDate",
       "value": false
-    }
+    },
+    "examples": [
+      "hide due date",
+      "hide the due date column",
+      "remove the due date column",
+      "get rid of the deadline column"
+    ]
   },
   {
     "capability_id": "column_hide_priority",
@@ -294,7 +413,13 @@
       "action": "set_column_visibility",
       "target": "priority",
       "value": false
-    }
+    },
+    "examples": [
+      "hide priority",
+      "hide the priority column",
+      "remove the priority column",
+      "get rid of the priority column"
+    ]
   },
   {
     "capability_id": "column_hide_story_points",
@@ -308,7 +433,13 @@
       "action": "set_column_visibility",
       "target": "storyPoints",
       "value": false
-    }
+    },
+    "examples": [
+      "hide story points",
+      "hide the story points column",
+      "remove the story points column",
+      "get rid of the points column"
+    ]
   },
   {
     "capability_id": "column_manage_custom_fields",
@@ -322,7 +453,12 @@
     "ui_change": {
       "action": "manage_custom_field_columns",
       "target": "work_packages"
-    }
+    },
+    "examples": [
+      "manage custom field columns",
+      "choose which custom fields appear as columns",
+      "configure custom columns"
+    ]
   },
   {
     "capability_id": "widget_move_project_summary",
@@ -336,7 +472,13 @@
     "ui_change": {
       "action": "move_widget",
       "target": "project_summary"
-    }
+    },
+    "examples": [
+      "move the project status widget",
+      "put the project summary first",
+      "move the summary to the top",
+      "move project status up"
+    ]
   },
   {
     "capability_id": "widget_reorder_overview_sections",
@@ -350,7 +492,12 @@
     "ui_change": {
       "action": "reorder_sections",
       "target": "project_overview"
-    }
+    },
+    "examples": [
+      "reorder the overview",
+      "change the order of the overview widgets",
+      "rearrange the project overview"
+    ]
   },
   {
     "capability_id": "widget_hide_inactive_modules",
@@ -365,7 +512,12 @@
     "ui_change": {
       "action": "hide_inactive_modules",
       "target": "project_overview"
-    }
+    },
+    "examples": [
+      "hide inactive modules",
+      "hide modules that are not used",
+      "remove disabled modules from the overview"
+    ]
   },
   {
     "capability_id": "versions_panel_manage",
@@ -379,7 +531,12 @@
     "ui_change": {
       "action": "manage_widget",
       "target": "versions_panel"
-    }
+    },
+    "examples": [
+      "manage the versions panel",
+      "configure versions",
+      "choose which versions are shown"
+    ]
   },
   {
     "capability_id": "member_widget_manage",
@@ -393,7 +550,12 @@
     "ui_change": {
       "action": "manage_widget",
       "target": "members"
-    }
+    },
+    "examples": [
+      "manage the members widget",
+      "change who appears in the members widget",
+      "configure the project members box"
+    ]
   },
   {
     "capability_id": "module_visibility_toggle",
@@ -408,7 +570,12 @@
       "action": "toggle_module_visibility",
       "target": "project_module",
       "value": true
-    }
+    },
+    "examples": [
+      "toggle a project module",
+      "show or hide a module",
+      "turn a project module on or off"
+    ]
   },
   {
     "capability_id": "widget_move_work_package_chart",
@@ -422,7 +589,12 @@
     "ui_change": {
       "action": "move_widget",
       "target": "work_packages_graph"
-    }
+    },
+    "examples": [
+      "move the work package chart",
+      "put the work package graph first",
+      "move the chart widget to the top"
+    ]
   },
   {
     "capability_id": "widget_move_project_description",
@@ -436,6 +608,11 @@
     "ui_change": {
       "action": "move_widget",
       "target": "project_description"
-    }
+    },
+    "examples": [
+      "move the project description",
+      "put the description first",
+      "move the description widget to the top"
+    ]
   }
 ]

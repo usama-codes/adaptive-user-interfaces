@@ -61,6 +61,8 @@ def gemini_settings(monkeypatch: pytest.MonkeyPatch) -> None:
             gemini_model="gemini-test",
             gemini_base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
             gemini_timeout=12,
+            intent_validation_max_retries=2,
+            llm_providers=[],
         ),
     )
 
