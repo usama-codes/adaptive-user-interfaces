@@ -1,6 +1,131 @@
 (function () {
   "use strict";
 
+  const APPLIED_STYLE_ID = "aiw-applied-changes";
+  const SAFE_NAME = /^[A-Za-z][\w-]*$/;
+  const SAFE_SELECTOR = /^[#.][A-Za-z][\w-]*$/;
+
+  // Capability targets that differ from OpenProject's own names.
+  const COLUMN_IDS = { assignedTo: "assignee" };
+  const PANEL_SELECTORS = {
+    "#time-chart-panel": "#grids-widgets-project-timeline-box",
+  };
+  const WIDGET_BOX_IDS = {
+    project_summary: "grids-widgets-project-status-box",
+    project_description: "grids-widgets-description-box",
+    work_packages_graph: "grids-widgets-project-timeline-box",
+  };
+  const VIEW_PATHS = {
+    list: "work_packages",
+    gantt: "gantt",
+    board: "boards",
+    calendar: "calendars",
+  };
+
+  function widgetBoxId(target) {
+    if (WIDGET_BOX_IDS[target]) {
+      return WIDGET_BOX_IDS[target];
+    }
+
+    return SAFE_NAME.test(target)
+      ? `grids-widgets-${target.replace(/_/g, "-")}-box`
+      : null;
+  }
+
+  // Each handler records a change in the UI state and returns where it shows,
+  // or null when the change cannot be applied.
+  const CHANGE_HANDLERS = {
+    set_column_visibility(state, change) {
+      const column = COLUMN_IDS[change.target] || change.target;
+
+      if (!SAFE_NAME.test(column) || typeof change.value !== "boolean") {
+        return null;
+      }
+
+      state.columns.set(column, change.value);
+      return {
+        selector: `.wp-table--cell-td.${column}`,
+        page: "work packages table",
+      };
+    },
+
+    toggle_visibility(state, change) {
+      const selector = PANEL_SELECTORS[change.target] || change.target;
+
+      if (!SAFE_SELECTOR.test(selector) || typeof change.value !== "boolean") {
+        return null;
+      }
+
+      state.panels.set(selector, change.value);
+      return { selector: selector, page: "project overview" };
+    },
+
+    move_widget(state, change) {
+      const boxId = widgetBoxId(change.target);
+
+      if (!boxId) {
+        return null;
+      }
+
+      state.widgetOrder = state.widgetOrder.filter((id) => id !== boxId);
+      state.widgetOrder.push(boxId);
+      return { selector: `#${boxId}`, page: "project overview" };
+    },
+
+    // Switching view is a navigation, so it happens once and is not replayed.
+    select_view(state, change) {
+      if (change.target !== "work_packages" || !VIEW_PATHS[change.value]) {
+        return null;
+      }
+
+      return { navigateTo: VIEW_PATHS[change.value] };
+    },
+  };
+
+  function buildUiState(changes) {
+    const state = { columns: new Map(), panels: new Map(), widgetOrder: [] };
+    const unsupported = [];
+    let latest = null;
+
+    for (const change of changes) {
+      const handler =
+        change && typeof change.action === "string"
+          ? CHANGE_HANDLERS[change.action]
+          : undefined;
+      latest = handler ? handler(state, change) : null;
+
+      if (!latest) {
+        unsupported.push(change);
+      }
+    }
+
+    return { state: state, unsupported: unsupported, latest: latest };
+  }
+
+  function uiStateCss(state) {
+    const rules = [];
+
+    state.columns.forEach(function (visible, column) {
+      if (!visible) {
+        rules.push(
+          `.wp-table--cell-td.${column}, th.wp-table--table-header:has(a#${column}) { display: none !important; }`
+        );
+      }
+    });
+
+    state.panels.forEach(function (visible, selector) {
+      if (!visible) {
+        rules.push(`${selector} { display: none !important; }`);
+      }
+    });
+
+    state.widgetOrder.forEach(function (boxId, index) {
+      rules.push(`#${boxId} { order: ${-(index + 1)}; }`);
+    });
+
+    return rules.join("\n");
+  }
+
   function initializeWidget() {
     const root = document.getElementById("adaptive-intent-widget-root");
 
@@ -263,7 +388,102 @@
       return { status: "undone", ...(await rollbackResponse.json()) };
     }
 
-    // Lets the code that applies UI changes (T3.7) re-apply the active version.
+    let appliedChanges = [];
+
+    function renderUiState(changes) {
+      const result = buildUiState(changes);
+
+      if (document.head) {
+        let style = document.getElementById(APPLIED_STYLE_ID);
+
+        if (!style) {
+          style = document.createElement("style");
+          style.id = APPLIED_STYLE_ID;
+          document.head.appendChild(style);
+        }
+
+        style.textContent = uiStateCss(result.state);
+      }
+
+      if (result.unsupported.length > 0) {
+        console.warn("Adaptive assistant ignored unsupported changes", result.unsupported);
+      }
+
+      return result;
+    }
+
+    async function restoreActiveChanges() {
+      const response = await sendWithSession(function (sessionId) {
+        return getJson(
+          `/diffs/active?session_id=${encodeURIComponent(sessionId)}`
+        );
+      });
+
+      if (!response.ok) {
+        throw new Error("RESTORE_FAILED");
+      }
+
+      const active = await response.json();
+      appliedChanges = Array.isArray(active?.diffs)
+        ? active.diffs.map((diff) => diff.payload)
+        : [];
+      renderUiState(appliedChanges);
+    }
+
+    function isOnPage(selector) {
+      return (
+        typeof document.querySelector !== "function" ||
+        document.querySelector(selector) !== null
+      );
+    }
+
+    function navigateToView(path) {
+      const match =
+        typeof location !== "undefined" &&
+        location.pathname.match(/^\/projects\/([^/]+)/);
+
+      if (!match) {
+        return false;
+      }
+
+      const url = `/projects/${match[1]}/${path}`;
+
+      if (typeof Turbo !== "undefined" && typeof Turbo.visit === "function") {
+        Turbo.visit(url);
+      } else {
+        location.assign(url);
+      }
+
+      return true;
+    }
+
+    function applyApprovedChange(change, versionId, description) {
+      appliedChanges = appliedChanges.concat([change]);
+      const { latest } = renderUiState(appliedChanges);
+      const version = versionId ? ` (version ${versionId.slice(0, 8)})` : "";
+
+      if (!latest) {
+        return `Saved "${description}"${version}, but I can't apply that kind of change yet.`;
+      }
+
+      if (latest.navigateTo) {
+        return navigateToView(latest.navigateTo)
+          ? `Done: ${description}${version}.`
+          : `Saved "${description}"${version}. Open a project to switch its view.`;
+      }
+
+      const where = isOnPage(latest.selector)
+        ? ""
+        : ` You'll see it on the ${latest.page}.`;
+      return `Done: ${description}${version}.${where}`;
+    }
+
+    if (hasProject) {
+      restoreActiveChanges().catch(function (error) {
+        console.warn("Adaptive assistant could not restore your changes", error);
+      });
+    }
+
     function announceStateChange(versionId) {
       if (
         typeof root.dispatchEvent === "function" &&
@@ -325,7 +545,9 @@
         }
 
         appendMessage(
-          `${capability.name}\n${capability.description}`,
+          data.ui_change && typeof data.ui_change === "object"
+            ? applyApprovedChange(data.ui_change, data.version_id, capability.name)
+            : `${capability.name}: ${capability.description}`,
           "assistant"
         );
         return;
@@ -416,7 +638,20 @@
       setBusy(true);
 
       try {
-        displayUndoResult(await undoLastChange());
+        const result = await undoLastChange();
+        let refreshFailed = false;
+
+        if (result.status === "undone") {
+          await restoreActiveChanges().catch(function () {
+            refreshFailed = true;
+          });
+        }
+
+        displayUndoResult(result);
+
+        if (refreshFailed) {
+          appendMessage("Refresh the page to see the change.", "assistant");
+        }
       } catch (error) {
         appendMessage(getUserFriendlyError(error), "assistant");
       } finally {
