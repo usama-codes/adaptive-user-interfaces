@@ -304,3 +304,123 @@ def test_result_model_enforces_status_invariants(
             status=retrieval_models.FastPathStatus.LOW_CONFIDENCE,
             capability=capabilities[0],
         )
+
+
+def test_find_agreement_returns_model_choice_in_top_k(
+    capabilities: list[Capability],
+) -> None:
+    candidates = [_scored(capabilities[1], 0.70), _scored(capabilities[0], 0.60)]
+    service, _ = _service(candidates)
+
+    agreed = service.find_agreement(candidates, capabilities[0].capability_id)
+
+    assert agreed is not None
+    assert agreed.capability == capabilities[0]
+
+
+@pytest.mark.parametrize("capability_id", [None, "", "not_a_capability"])
+def test_find_agreement_needs_a_known_model_choice(
+    capabilities: list[Capability],
+    capability_id: str | None,
+) -> None:
+    candidates = [_scored(capabilities[0], 0.70)]
+    service, _ = _service(candidates)
+
+    assert service.find_agreement(candidates, capability_id) is None
+
+
+def test_find_agreement_respects_top_k_and_minimum_score(
+    capabilities: list[Capability],
+) -> None:
+    candidates = [_scored(capabilities[1], 0.70), _scored(capabilities[0], 0.60)]
+    narrow = FastPathService(
+        StubRetriever(candidates),
+        threshold=0.85,
+        candidate_k=10,
+        agreement_top_k=1,
+    )
+    strict = FastPathService(
+        StubRetriever(candidates),
+        threshold=0.85,
+        candidate_k=10,
+        agreement_min_score=0.65,
+    )
+    disabled = FastPathService(
+        StubRetriever(candidates),
+        threshold=0.85,
+        candidate_k=10,
+        agreement_top_k=0,
+    )
+
+    for service in (narrow, strict, disabled):
+        assert service.find_agreement(candidates, capabilities[0].capability_id) is None
+
+
+def test_from_settings_reads_agreement_settings(
+    capabilities: list[Capability],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("FAST_PATH_AGREEMENT_TOP_K", "1")
+    monkeypatch.setenv("FAST_PATH_AGREEMENT_MIN_SCORE", "0.65")
+    candidates = [_scored(capabilities[0], 0.60)]
+    service = FastPathService.from_settings(
+        StubRetriever(candidates), _settings_without_env_file(monkeypatch)
+    )
+
+    assert service.find_agreement(candidates, capabilities[0].capability_id) is None
+    assert (
+        service.find_agreement(
+            [_scored(capabilities[0], 0.66)], capabilities[0].capability_id
+        )
+        is not None
+    )
+
+
+def _direct(candidates, margin: float | None = 0.05) -> FastPathService:
+    return FastPathService(
+        StubRetriever(candidates),
+        threshold=0.85,
+        candidate_k=10,
+        direct_match_margin=margin,
+    )
+
+
+def test_direct_match_needs_threshold_and_margin(
+    capabilities: list[Capability],
+) -> None:
+    clear = [_scored(capabilities[0], 0.95), _scored(capabilities[1], 0.80)]
+    close = [_scored(capabilities[0], 0.90), _scored(capabilities[1], 0.87)]
+    low = [_scored(capabilities[0], 0.84)]
+
+    match = _direct(clear).direct_match(clear)
+    assert match is not None
+    assert match.capability == capabilities[0]
+    assert _direct(close).direct_match(close) is None
+    assert _direct(low).direct_match(low) is None
+    assert _direct([]).direct_match([]) is None
+
+
+def test_direct_match_is_off_without_a_margin(
+    capabilities: list[Capability],
+) -> None:
+    clear = [_scored(capabilities[0], 0.99)]
+
+    assert _direct(clear, margin=None).direct_match(clear) is None
+
+
+def test_from_settings_can_turn_off_skipping_the_model(
+    capabilities: list[Capability],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clear = [_scored(capabilities[0], 0.99)]
+
+    enabled = FastPathService.from_settings(
+        StubRetriever(clear), _settings_without_env_file(monkeypatch)
+    )
+    monkeypatch.setenv("FAST_PATH_SKIP_LLM", "false")
+    disabled = FastPathService.from_settings(
+        StubRetriever(clear), _settings_without_env_file(monkeypatch)
+    )
+
+    assert enabled.direct_match(clear) is not None
+    assert disabled.direct_match(clear) is None

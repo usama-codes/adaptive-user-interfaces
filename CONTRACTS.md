@@ -29,7 +29,7 @@ must be present in `user_context`.
 Invalid input raises `IntentValidationError`. Every model output is validated against
 `adaptive_ui_service/schemas/intent.json` using `jsonschema`. On malformed JSON
 arguments or schema violations, normalization retries up to
-`INTENT_VALIDATION_MAX_RETRIES` times (default `2`, 3 total attempts), feeding the
+`INTENT_VALIDATION_MAX_RETRIES` times (default `1`, 2 total attempts), feeding the
 validation error back into the prompt and logging `retry_count` via `loguru`. After
 retries are exhausted, it raises `IntentValidationError` (HTTP 422 via the global error
 handler).
@@ -43,6 +43,17 @@ supplied context raise `NormalizationError`. The API key is read from `GEMINI_AP
 model, base URL, timeout, confidence threshold, and retry cap are configurable with
 `GEMINI_MODEL`, `GEMINI_BASE_URL`, `GEMINI_TIMEOUT`, `INTENT_CONFIDENCE_THRESHOLD`, and
 `INTENT_VALIDATION_MAX_RETRIES`.
+
+Fallback providers: `LLM_PROVIDERS` is a JSON list of OpenAI-compatible providers
+(`name`, `base_url`, `api_key`, `model`, optional `timeout`) tried in order after
+`GEMINI_*`. Each model must support forced tool calls. A provider that answers `429`
+rests for its `Retry-After` (or `LLM_COOLDOWN_SECONDS`, default `60`); `401`, `402`
+and `403` rest for at least 10 minutes; `5xx`, timeouts and connection errors rest for
+`LLM_COOLDOWN_SECONDS`. Other `4xx` answers and responses without the tool call move on
+to the next provider without resting. When every provider is resting, the one that
+recovers first is tried. Output that fails schema validation does not move on: it
+raises `IntentValidationError` as above. Only when every provider fails is
+`NormalizationError` raised. Keys are never logged.
 
 ## Session & Intent Pipeline (T2.6)
 
