@@ -1,5 +1,7 @@
 import json
+import uuid
 from io import StringIO
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -14,11 +16,16 @@ from adaptive_ui_service.app.core.session import SessionStore, get_session_store
 from adaptive_ui_service.app.main import app
 from adaptive_ui_service.app.models.capability import Capability
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
-from adaptive_ui_service.app.services import normalization_service, permissions_service
+from adaptive_ui_service.app.services import (
+    diff_store_service,
+    normalization_service,
+    permissions_service,
+)
 from adaptive_ui_service.app.services.fast_path_service import FastPathService
 
 OPENPROJECT_URL = "http://openproject.test"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+STORED_VERSION_ID = uuid.UUID("0d3c7a2e-6a51-4b7e-9a39-2f0b6f3f1c55")
 
 
 class StubRetriever:
@@ -86,7 +93,26 @@ def _mock_openproject_permissions(
 
 
 @pytest.fixture
-def pipeline_client(capabilities: list[Capability], monkeypatch: pytest.MonkeyPatch):
+def stored_diffs(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
+    """Replace the diff store; the real one is covered by test_pipeline_flow.py."""
+    stored: list[dict] = []
+
+    async def fake_write_diff(db, *, user_id: int, project_id: int, payload: dict):
+        stored.append(
+            {"user_id": user_id, "project_id": project_id, "payload": payload}
+        )
+        return SimpleNamespace(version_id=STORED_VERSION_ID, parent_id=None)
+
+    monkeypatch.setattr(diff_store_service, "write_diff", fake_write_diff)
+    return stored
+
+
+@pytest.fixture
+def pipeline_client(
+    capabilities: list[Capability],
+    monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
+):
     store = SessionStore()
     retriever_holder = {"results": []}
     op_client = OpenProjectClient(
@@ -121,6 +147,11 @@ def pipeline_client(capabilities: list[Capability], monkeypatch: pytest.MonkeyPa
     app.dependency_overrides[dependencies.get_openproject_client] = lambda: op_client
     app.dependency_overrides[dependencies.get_fast_path_service] = lambda: fast_path
     app.dependency_overrides[dependencies.get_capabilities] = lambda: capabilities
+
+    async def no_database():
+        yield None
+
+    app.dependency_overrides[dependencies.get_db_session] = no_database
 
     try:
         with TestClient(app) as client:
@@ -167,6 +198,7 @@ def test_intent_pipeline_returns_ok_and_logs_stage_latencies(
     pipeline_client,
     capabilities: list[Capability],
     monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
 ) -> None:
     client, store, retriever = pipeline_client
     session = store.create_session(user_id=42, project_id=10)
@@ -214,7 +246,12 @@ def test_intent_pipeline_returns_ok_and_logs_stage_latencies(
         "intent": normalized_intent,
         "capability": capabilities[0].model_dump(mode="json"),
         "message": capabilities[0].name,
+        "version_id": str(STORED_VERSION_ID),
+        "ui_change": capabilities[0].ui_change,
     }
+    assert stored_diffs == [
+        {"user_id": 42, "project_id": 10, "payload": capabilities[0].ui_change}
+    ]
     assert updated == [session.session_id]
 
     records = [json.loads(line)["record"] for line in stream.getvalue().splitlines()]
@@ -226,10 +263,12 @@ def test_intent_pipeline_returns_ok_and_logs_stage_latencies(
         "permissions_ms",
         "normalize_ms",
         "route_ms",
+        "store_ms",
         "total_ms",
     ):
         assert isinstance(pipeline_log["extra"][field], (int, float))
     assert pipeline_log["extra"]["status"] == "ok"
+    assert pipeline_log["extra"]["version_id"] == str(STORED_VERSION_ID)
 
 
 @respx.mock
@@ -270,6 +309,8 @@ def test_intent_pipeline_returns_fallback_on_low_confidence_fast_path(
         "intent": normalized_intent,
         "capability": None,
         "message": "slow path not available yet",
+        "version_id": None,
+        "ui_change": None,
     }
 
 
@@ -348,6 +389,8 @@ def test_intent_pipeline_returns_rejected_on_permission_filtered(
         "intent": normalized_intent,
         "capability": None,
         "message": "You do not have permission to perform this action.",
+        "version_id": None,
+        "ui_change": None,
     }
     openproject_methods = {
         call.request.method

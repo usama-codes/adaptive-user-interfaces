@@ -1,12 +1,14 @@
 import time
+import uuid
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Request, status
 from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
-from adaptive_ui_service.app.core import dependencies
+from adaptive_ui_service.app.core import dependencies, exceptions
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.core.session import (
     SessionStore,
@@ -16,6 +18,7 @@ from adaptive_ui_service.app.core.session import (
 from adaptive_ui_service.app.models.capability import Capability
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
 from adaptive_ui_service.app.services import (
+    diff_store_service,
     governance_service,
     normalization_service,
     permissions_service,
@@ -44,6 +47,8 @@ class IntentResponse(BaseModel):
     intent: dict[str, Any]
     capability: dict[str, Any] | None
     message: str
+    version_id: uuid.UUID | None = None
+    ui_change: dict[str, Any] | None = None
 
 
 def _elapsed_ms(start_time: float) -> float:
@@ -80,6 +85,7 @@ async def receive_intent(
     ),
     fast_path_service: FastPathService = Depends(dependencies.get_fast_path_service),
     capabilities: list[Capability] = Depends(dependencies.get_capabilities),
+    db: AsyncSession = Depends(dependencies.get_db_session),
 ) -> IntentResponse:
     pipeline_start = time.perf_counter()
 
@@ -163,6 +169,22 @@ async def receive_intent(
         )
         route_ms = _elapsed_ms(route_start)
 
+    # Only an approved change is stored; fallback and rejected stay side-effect free.
+    store_ms = 0.0
+    version_id: uuid.UUID | None = None
+    if decision.status == "ok" and decision.capability is not None:
+        if permission_set.project_id <= 0:
+            raise exceptions.ProjectRequiredError()
+        store_start = time.perf_counter()
+        version = await diff_store_service.write_diff(
+            db,
+            user_id=session.user_id,
+            project_id=permission_set.project_id,
+            payload=decision.capability.ui_change,
+        )
+        version_id = version.version_id
+        store_ms = _elapsed_ms(store_start)
+
     logger.bind(
         session_id=body.session_id,
         user_id=session.user_id,
@@ -173,6 +195,8 @@ async def receive_intent(
         governance_ms=governance_ms,
         permissions_ms=permissions_ms,
         route_ms=route_ms,
+        store_ms=store_ms,
+        version_id=str(version_id) if version_id is not None else None,
         total_ms=_elapsed_ms(pipeline_start),
     ).info("intent_pipeline_completed")
 
@@ -185,4 +209,8 @@ async def receive_intent(
             else None
         ),
         message=decision.message,
+        version_id=version_id,
+        ui_change=(
+            decision.capability.ui_change if decision.capability is not None else None
+        ),
     )
