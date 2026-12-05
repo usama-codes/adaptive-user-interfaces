@@ -12,6 +12,7 @@ from adaptive_ui_service.app.core import exceptions
 from adaptive_ui_service.app.db.models import AuditLog, Diff, Version
 
 APPLY_ACTION = "apply"
+ROLLBACK_ACTION = "rollback"
 ONE_ACTIVE_INDEX = "uq_versions_one_active_per_scope"
 
 
@@ -58,6 +59,54 @@ async def write_diff(
                     user_id=user_id,
                     project_id=project_id,
                     action=APPLY_ACTION,
+                    version_id=version.version_id,
+                )
+            )
+    except IntegrityError as exc:
+        if ONE_ACTIVE_INDEX in str(exc.orig):
+            raise exceptions.DiffWriteConflictError() from exc
+        raise
+
+    return version
+
+
+async def rollback_version(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    version_id: uuid.UUID,
+) -> Version:
+    """Make the parent of the user's active version the active one.
+
+    Rolling back a root version leaves no active version, which is the default
+    (no-diff) state. No version or diff is deleted. The pointer change and the
+    audit row commit together or not at all. Returns the rolled-back version.
+    """
+    try:
+        async with db.begin():
+            version = await db.scalar(
+                select(Version)
+                .where(Version.version_id == version_id, Version.user_id == user_id)
+                .with_for_update()
+            )
+            if version is None:
+                raise exceptions.VersionNotFoundError()
+            if not version.is_active:
+                raise exceptions.VersionNotActiveError()
+
+            version.is_active = False
+            # Deactivate first: the unique active index is not deferrable.
+            await db.flush()
+
+            if version.parent_id is not None:
+                parent = await db.get(Version, version.parent_id)
+                parent.is_active = True
+
+            db.add(
+                AuditLog(
+                    user_id=user_id,
+                    project_id=version.project_id,
+                    action=ROLLBACK_ACTION,
                     version_id=version.version_id,
                 )
             )
