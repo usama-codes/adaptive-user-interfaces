@@ -166,11 +166,13 @@ def test_examples_are_indexed_and_each_capability_appears_once(
     capabilities: list[Capability], tmp_path
 ) -> None:
     with_examples = [
-        capability.model_copy(
-            update={"examples": ["get rid of the people column", "no assignees"]}
+        (
+            capability.model_copy(
+                update={"examples": ["get rid of the people column", "no assignees"]}
+            )
+            if capability.capability_id == "column_hide_assignee"
+            else capability
         )
-        if capability.capability_id == "column_hide_assignee"
-        else capability
         for capability in capabilities
     ]
     manifest_path = tmp_path / "manifest.json"
