@@ -4,6 +4,8 @@ from pathlib import Path
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from adaptive_ui_service.app.models.llm_provider import LlmProvider
+
 
 class Settings(BaseSettings):
     app_name: str = "Adaptive UI Service"
@@ -18,6 +20,12 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
     gemini_timeout: float = 30.0
+    # Fallback providers after GEMINI_*, as a JSON list of objects with name,
+    # base_url, api_key, model and optional timeout. Tried in order.
+    llm_providers: list[LlmProvider] = Field(default_factory=list)
+    # How long a rate-limited or failing provider rests when it gives no
+    # Retry-After. A rejected key rests for at least 10 minutes.
+    llm_cooldown_seconds: float = Field(default=60.0, ge=0.0)
     intent_confidence_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
     # Each retry is another model call, which counts against free-tier limits.
     intent_validation_max_retries: int = Field(default=1, ge=0)

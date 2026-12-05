@@ -96,6 +96,18 @@ Fill these in `adaptive_ui_service/.env` (copied from `.env.example`):
 - `OPENPROJECT_API_TOKEN` (service account token, from an OpenProject admin. The service uses it to read every user's memberships and roles, so it must be able to see all of them. A user's own token, sent to `POST /session` as `Authorization: Bearer <token>`, only identifies who they are. OpenProject must include this repo's `lib/api/v3/roles/role_representer.rb`)
 - `GEMINI_API_KEY`
 - `GEMINI_MODEL` (default `gemini-3.5-flash-lite`)
+- `LLM_PROVIDERS` (optional): more providers to try, in order, when Gemini is rate
+  limited or down. It is one line of JSON. Each model must support forced tool calls.
+  For example, a second Gemini key, then Groq, then OpenRouter:
+
+  ```
+  LLM_PROVIDERS=[{"name":"gemini-2","base_url":"https://generativelanguage.googleapis.com/v1beta/openai","api_key":"...","model":"gemini-3.5-flash-lite"},{"name":"groq","base_url":"https://api.groq.com/openai/v1","api_key":"...","model":"llama-3.3-70b-versatile"},{"name":"openrouter","base_url":"https://openrouter.ai/api/v1","api_key":"...","model":"<a model with tool support>"}]
+  ```
+
+Clear requests such as "hide assignee" are matched without a model call (see
+`FAST_PATH_SKIP_LLM` in `CONTRACTS.md`), so most requests do not use the quota.
+After changing `data/capability_manifest.json`, rebuild the index with
+`python -m scripts.build_index`.
 
 ## Quick pipeline test (`POST /session` → `POST /intent`)
 

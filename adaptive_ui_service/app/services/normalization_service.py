@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from adaptive_ui_service.app.core import config, exceptions
 from adaptive_ui_service.app.prompts.intent_extraction import SYSTEM_PROMPT
+from adaptive_ui_service.app.services import llm_providers
 
 SCHEMA_PATH = Path(__file__).resolve().parents[2] / "schemas" / "intent.json"
 TOOL_NAME = "normalize_intent"
@@ -215,7 +216,8 @@ async def normalize_intent(raw_text: str, user_context: dict) -> dict:
     destinations = _context_values(user_context, "destinations")
 
     settings = config.get_settings()
-    if not settings.gemini_api_key:
+    providers = llm_providers.configured_providers(settings)
+    if not providers:
         raise exceptions.NormalizationError()
 
     try:
@@ -230,12 +232,6 @@ async def normalize_intent(raw_text: str, user_context: dict) -> dict:
 
     intent_schema = load_intent_schema()
     validator = _intent_validator()
-    max_retries = settings.intent_validation_max_retries
-
-    messages: list[dict[str, str]] = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": user_content},
-    ]
     tools = [
         {
             "type": "function",
@@ -246,31 +242,87 @@ async def normalize_intent(raw_text: str, user_context: dict) -> dict:
             },
         }
     ]
+
+    last_error: Exception | None = None
+    for provider_key, provider in llm_providers.provider_pool.ordered(providers):
+        try:
+            intent = await _normalize_with_provider(
+                provider,
+                user_content=user_content,
+                tools=tools,
+                validator=validator,
+                max_retries=settings.intent_validation_max_retries,
+                default_timeout=settings.gemini_timeout,
+            )
+        except (httpx.HTTPError, ValueError, exceptions.NormalizationError) as error:
+            last_error = error
+            cooldown = llm_providers.cooldown_for(error, settings.llm_cooldown_seconds)
+            if cooldown is not None:
+                llm_providers.provider_pool.rest(provider_key, cooldown)
+            logger.bind(
+                provider=provider.name,
+                model=provider.model,
+                error=type(error).__name__,
+                status_code=(
+                    error.response.status_code
+                    if isinstance(error, httpx.HTTPStatusError)
+                    else None
+                ),
+                cooldown_seconds=cooldown,
+            ).warning("llm_provider_failed")
+            continue
+
+        return _resolve_intent(
+            intent=intent,
+            capability_ids=capability_ids,
+            destinations=destinations,
+            confidence_threshold=settings.intent_confidence_threshold,
+        )
+
+    raise exceptions.NormalizationError() from last_error
+
+
+async def _normalize_with_provider(
+    provider: llm_providers.LlmProvider,
+    *,
+    user_content: str,
+    tools: list[dict],
+    validator: Draft202012Validator,
+    max_retries: int,
+    default_timeout: float,
+) -> dict:
+    """Ask one provider for a schema-valid intent.
+
+    Transport, HTTP and payload errors are raised for the caller to try the next
+    provider. Output that still fails validation after the retries raises
+    IntentValidationError, which ends normalization.
+    """
+    messages: list[dict[str, str]] = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": user_content},
+    ]
     tool_choice = {
         "type": "function",
         "function": {"name": TOOL_NAME},
     }
-    endpoint = f"{settings.gemini_base_url.rstrip('/')}/chat/completions"
-    headers = {"Authorization": f"Bearer {settings.gemini_api_key}"}
+    headers = {"Authorization": f"Bearer {provider.api_key.get_secret_value()}"}
+    timeout = provider.timeout if provider.timeout is not None else default_timeout
 
-    async with httpx.AsyncClient(timeout=settings.gemini_timeout) as client:
+    async with httpx.AsyncClient(timeout=timeout) as client:
         for retry_count in range(max_retries + 1):
             request_body = {
-                "model": settings.gemini_model,
+                "model": provider.model,
                 "messages": messages,
                 "tools": tools,
                 "tool_choice": tool_choice,
             }
-            try:
-                response = await client.post(
-                    endpoint,
-                    headers=headers,
-                    json=request_body,
-                )
-                response.raise_for_status()
-                payload = response.json()
-            except (httpx.HTTPError, ValueError) as error:
-                raise exceptions.NormalizationError() from error
+            response = await client.post(
+                provider.endpoint,
+                headers=headers,
+                json=request_body,
+            )
+            response.raise_for_status()
+            payload = response.json()
 
             arguments = _extract_tool_arguments(payload)
             try:
@@ -283,6 +335,7 @@ async def normalize_intent(raw_text: str, user_context: dict) -> dict:
                 error_detail = _format_validation_error(error)
                 if retry_count < max_retries:
                     logger.bind(
+                        provider=provider.name,
                         retry_count=retry_count + 1,
                         max_retries=max_retries,
                         error=error_detail,
@@ -291,6 +344,7 @@ async def normalize_intent(raw_text: str, user_context: dict) -> dict:
                     continue
 
                 logger.bind(
+                    provider=provider.name,
                     retry_count=retry_count,
                     max_retries=max_retries,
                     error=error_detail,
@@ -299,12 +353,9 @@ async def normalize_intent(raw_text: str, user_context: dict) -> dict:
                     "Intent output failed schema validation"
                 ) from error
 
-            logger.bind(retry_count=retry_count).info("intent_validation_succeeded")
-            return _resolve_intent(
-                intent=intent,
-                capability_ids=capability_ids,
-                destinations=destinations,
-                confidence_threshold=settings.intent_confidence_threshold,
+            logger.bind(provider=provider.name, retry_count=retry_count).info(
+                "intent_validation_succeeded"
             )
+            return intent
 
     raise exceptions.IntentValidationError("Intent output failed schema validation")
