@@ -99,7 +99,7 @@ Response (`201 Created`):
 
 ## Intent Pipeline (`POST /intent`) (T2.6)
 
-Runs: `session lookup -> normalize -> candidate retrieval -> schema gate -> safety gate -> permissions -> fast-path decision -> RBAC gate -> response`.
+Runs: `session lookup -> normalize -> candidate retrieval -> schema gate -> safety gate -> permissions -> fast-path decision -> RBAC gate -> store diff (approved only) -> response`.
 
 ### Governance gates (T3.1)
 
@@ -187,13 +187,33 @@ Response (`200 OK`):
     "required_permissions": ["view_work_packages"],
     "ui_change": {"action": "set_column_visibility", "target": "assignedTo", "value": false}
   },
-  "message": "Hide the Assignee column"
+  "message": "Hide the Assignee column",
+  "version_id": "0d3c7a2e-6a51-4b7e-9a39-2f0b6f3f1c55",
+  "ui_change": {"action": "set_column_visibility", "target": "assignedTo", "value": false}
 }
 ```
 
+### Storing approved changes (T3.6)
+
+When the decision is `ok`, the capability's `ui_change` is stored with
+`diff_store_service.write_diff` (the same transaction as `POST /diffs`: a new
+active version, its diff and an `apply` audit row), scoped to the session's
+`user_id` and the project whose permissions were checked. The response then
+carries:
+
+| Field | Type | Description |
+|---|---|---|
+| `version_id` | UUID or `null` | The new active version; `null` unless `status` is `ok` |
+| `ui_change` | object or `null` | The diff the widget applies; `null` unless `status` is `ok` |
+
+`fallback` and `rejected` responses store nothing. If storing fails, the request
+fails with a standard error body (see below) and nothing is stored, so an `ok`
+response always means the change was saved.
+
 Status values:
 
-- `ok`: fast-path `hit`; `capability` is populated with the matched manifest entry.
+- `ok`: fast-path `hit` approved by all three gates and stored; `capability`,
+  `version_id` and `ui_change` are populated.
 - `fallback`: either normalization returned a low-confidence/unresolvable fallback
   (`"I couldn't understand that request. Try rephrasing."`) or fast-path returned
   `low_confidence` (`"slow path not available yet"`); `capability` is `null`.
@@ -203,9 +223,13 @@ Status values:
 
 Stage errors flow through the global error handler: `SESSION_NOT_FOUND` (`401`),
 `OPENPROJECT_AUTH_ERROR` (`401`), `VALIDATION_ERROR` / `INTENT_VALIDATION_ERROR` (`422`),
-`OPENPROJECT_API_ERROR` / `NORMALIZATION_ERROR` (`502`), and `INTERNAL_ERROR` (`500`).
+`PROJECT_REQUIRED` (`422`, an approved change but no project to store it in),
+`OPENPROJECT_API_ERROR` / `NORMALIZATION_ERROR` (`502`), `DIFF_WRITE_CONFLICT`
+(`409`, another change for the same project was stored at the same time; retry),
+and `INTERNAL_ERROR` (`500`).
 Per-stage latencies (`session_ms`, `normalize_ms`, `governance_ms`,
-`permissions_ms`, `route_ms`, `total_ms`) are logged via `loguru`.
+`permissions_ms`, `route_ms`, `store_ms`, `total_ms`) and the stored
+`version_id` are logged via `loguru`.
 
 ## Diff store (T3.4)
 
