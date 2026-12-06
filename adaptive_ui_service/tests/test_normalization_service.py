@@ -324,6 +324,22 @@ async def test_normalize_intent_missing_tool_call_raises_typed_error() -> None:
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("gemini_settings")
 @respx.mock
+@pytest.mark.parametrize("written_null", ["null", "NULL", ""])
+async def test_normalize_intent_reads_a_null_string_as_null(written_null: str) -> None:
+    respx.post(GEMINI_URL).mock(
+        return_value=_tool_call_response({**INTENT, "destination": written_null})
+    )
+
+    intent = await normalization_service.normalize_intent(
+        "Move the charts", USER_CONTEXT
+    )
+
+    assert intent["destination"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("gemini_settings")
+@respx.mock
 async def test_normalize_intent_rejects_unknown_capability() -> None:
     unknown_intent = {**INTENT, "target_capability_id": "unknown"}
     respx.post(GEMINI_URL).mock(return_value=_tool_call_response(unknown_intent))
