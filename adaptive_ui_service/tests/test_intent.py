@@ -1,4 +1,5 @@
 import json
+import time
 import uuid
 from io import StringIO
 from types import SimpleNamespace
@@ -9,7 +10,7 @@ import respx
 from fastapi.testclient import TestClient
 from loguru import logger
 
-from adaptive_ui_service.app.core import dependencies
+from adaptive_ui_service.app.core import dependencies, user_assertion
 from adaptive_ui_service.app.core.config import Settings
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.core.session import SessionStore, get_session_store
@@ -193,6 +194,69 @@ def test_create_session_maps_openproject_auth_error(pipeline_client) -> None:
 
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "OPENPROJECT_AUTH_ERROR"
+
+
+WIDGET_SECRET = "widget-secret"
+
+
+def _use_widget_secret(monkeypatch: pytest.MonkeyPatch, secret: str) -> None:
+    patched = normalization_service.config.get_settings().model_copy(
+        update={"adaptive_ui_shared_secret": secret}
+    )
+    monkeypatch.setattr(normalization_service.config, "get_settings", lambda: patched)
+
+
+def test_create_session_trusts_a_signed_user_assertion(
+    pipeline_client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, store, _retriever = pipeline_client
+    _use_widget_secret(monkeypatch, WIDGET_SECRET)
+    assertion = user_assertion.sign(31, int(time.time()) + 600, WIDGET_SECRET)
+
+    response = client.post(
+        "/session", json={"project_id": 10, "user_assertion": assertion}
+    )
+
+    assert response.status_code == 201
+    assert response.json()["user_id"] == 31
+    assert store.get_session(response.json()["session_id"]).user_id == 31
+
+
+@pytest.mark.parametrize(
+    "assertion",
+    [
+        user_assertion.sign(31, 4_000_000_000, "another-secret"),
+        user_assertion.sign(31, 4_000_000_000, WIDGET_SECRET).replace("31.", "4.", 1),
+        user_assertion.sign(31, 1_000, WIDGET_SECRET),
+        "31",
+        "not.an.assertion",
+    ],
+    ids=["wrong-secret", "changed-user", "expired", "no-signature", "garbage"],
+)
+def test_create_session_rejects_an_invalid_user_assertion(
+    pipeline_client, monkeypatch: pytest.MonkeyPatch, assertion: str
+) -> None:
+    client, store, _retriever = pipeline_client
+    _use_widget_secret(monkeypatch, WIDGET_SECRET)
+
+    response = client.post("/session", json={"user_assertion": assertion})
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "INVALID_USER_ASSERTION"
+    assert store._sessions == {}
+
+
+def test_create_session_rejects_assertions_without_a_shared_secret(
+    pipeline_client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _store, _retriever = pipeline_client
+    _use_widget_secret(monkeypatch, "")
+    assertion = user_assertion.sign(31, int(time.time()) + 600, "")
+
+    response = client.post("/session", json={"user_assertion": assertion})
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "INVALID_USER_ASSERTION"
 
 
 @respx.mock

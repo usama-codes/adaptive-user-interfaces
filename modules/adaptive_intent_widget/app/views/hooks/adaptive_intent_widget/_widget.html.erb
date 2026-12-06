@@ -2,7 +2,8 @@
 <div
   id="adaptive-intent-widget-root"
   data-bff-base-url="<%= ENV.fetch("ADAPTIVE_UI_BFF_URL", "http://localhost:8000") %>"
-  data-project-id="<%= project&.id if project&.persisted? %>">
+  data-project-id="<%= project&.id if project&.persisted? %>"
+  data-user-assertion="<%= OpenProject::AdaptiveIntentWidget::UserAssertion.for(User.current) %>">
 </div>
 
 <%= stylesheet_link_tag "adaptive-intent-widget", media: "all" %>

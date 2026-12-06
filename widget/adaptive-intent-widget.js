@@ -151,6 +151,9 @@
     const bffBaseUrl = (root.dataset.bffBaseUrl || "").replace(/\/+$/, "");
     const projectId = Number.parseInt(root.dataset.projectId || "", 10);
     const hasProject = Number.isInteger(projectId) && projectId > 0;
+    // OpenProject's signature of the logged-in user's id; without it the
+    // service cannot tell users apart.
+    const userAssertion = root.dataset.userAssertion || "";
 
     function postJson(path, body) {
       const options = {
@@ -176,9 +179,13 @@
         throw new Error("BFF_NOT_CONFIGURED");
       }
 
+      const body = {};
+      if (hasProject) body.project_id = projectId;
+      if (userAssertion) body.user_assertion = userAssertion;
+
       const response = await postJson(
         "/session",
-        hasProject ? { project_id: projectId } : undefined
+        Object.keys(body).length > 0 ? body : undefined
       );
 
       if (!response.ok) {

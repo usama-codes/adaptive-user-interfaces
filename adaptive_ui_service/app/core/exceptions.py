@@ -19,6 +19,12 @@ class OpenProjectAuthError(APIError):
     default_message = "OpenProject authentication failed"
 
 
+class UserAssertionError(APIError):
+    status_code = 401
+    error_code = "INVALID_USER_ASSERTION"
+    default_message = "The widget's sign-in could not be verified"
+
+
 class SessionNotFoundError(APIError):
     status_code = 401
     error_code = "SESSION_NOT_FOUND"

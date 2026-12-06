@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Header, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from adaptive_ui_service.app.core import exceptions
+from adaptive_ui_service.app.core import config, exceptions, user_assertion
 from adaptive_ui_service.app.core.dependencies import get_openproject_client
 from adaptive_ui_service.app.core.openproject_client import (
     OpenProjectClient,
@@ -16,6 +16,8 @@ class SessionCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     project_id: int | None = Field(default=None, ge=1)
+    # Signed user id from the OpenProject page; see core/user_assertion.py.
+    user_assertion: str | None = Field(default=None, min_length=1, max_length=512)
 
 
 class SessionResponse(BaseModel):
@@ -44,6 +46,28 @@ async def create_session(
     openproject_client: OpenProjectClient = Depends(get_openproject_client),
 ) -> SessionResponse:
     bearer_token = _extract_bearer_token(authorization)
+    assertion = body.user_assertion if body is not None else None
+    if bearer_token is None and assertion is not None:
+        user_id = user_assertion.verify(
+            assertion, config.get_settings().adaptive_ui_shared_secret
+        )
+    else:
+        # Without a token or an assertion this is the service account's user,
+        # which is only meant for local tools such as curl and the E2E tests.
+        user_id = await _current_user_id(bearer_token, openproject_client)
+
+    project_id = body.project_id if body is not None else None
+    session = session_store.create_session(
+        user_id=user_id,
+        project_id=project_id,
+        api_token=bearer_token,
+    )
+    return SessionResponse(session_id=session.session_id, user_id=session.user_id)
+
+
+async def _current_user_id(
+    bearer_token: str | None, openproject_client: OpenProjectClient
+) -> int:
     async with client_for_token(bearer_token, openproject_client) as client:
         user_payload = await client.get("/api/v3/users/me")
 
@@ -54,11 +78,4 @@ async def create_session(
             response_body="",
             message="OpenProject user response missing valid id",
         )
-
-    project_id = body.project_id if body is not None else None
-    session = session_store.create_session(
-        user_id=user_id,
-        project_id=project_id,
-        api_token=bearer_token,
-    )
-    return SessionResponse(session_id=session.session_id, user_id=session.user_id)
+    return user_id

@@ -94,6 +94,10 @@ Fill these in `adaptive_ui_service/.env` (copied from `.env.example`):
 
 - `OPENPROJECT_URL` (e.g. `http://localhost:3000`)
 - `OPENPROJECT_API_TOKEN` (service account token, from an OpenProject admin. The service uses it to read every user's memberships and roles, so it must be able to see all of them. A user's own token, sent to `POST /session` as `Authorization: Bearer <token>`, only identifies who they are. OpenProject must include this repo's `lib/api/v3/roles/role_representer.rb`)
+- `ADAPTIVE_UI_SHARED_SECRET`: a long random string, for example from
+  `openssl rand -hex 32`. Put the same value in OpenProject's `.env` at the repo
+  root. OpenProject uses it to sign the logged-in user's id into the page, so the
+  widget's session belongs to that user. Without it, the widget cannot sign in.
 - `GEMINI_API_KEY`
 - `GEMINI_MODEL` (default `gemini-3.5-flash-lite`)
 - `LLM_PROVIDERS` (optional): more providers to try, in order, when Gemini is rate
