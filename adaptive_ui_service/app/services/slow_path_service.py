@@ -1,0 +1,261 @@
+"""Slow path: a small agent loop for requests the fast path cannot match.
+
+The model reads a manifest entry with `get_manifest_entry`, then proposes a new
+capability with `synthesize_component`. A proposal may only change the base
+capability's target and value: its action, category and required permissions are
+copied from the base. The result is an ordinary `Capability`, which the caller
+sends through governance like any fast-path match.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Sequence
+from typing import Any
+
+from loguru import logger
+
+from adaptive_ui_service.app.core.config import Settings
+from adaptive_ui_service.app.models.capability import Capability
+from adaptive_ui_service.app.models.retrieval import ScoredCapability
+from adaptive_ui_service.app.prompts.slow_path import (
+    GET_MANIFEST_ENTRY_TOOL,
+    SYNTHESIZE_COMPONENT_TOOL,
+    SYSTEM_PROMPT,
+    TOOLS,
+)
+from adaptive_ui_service.app.services import llm_providers
+
+SAFE_TARGET = re.compile(r"^[#.]?[A-Za-z][\w-]{0,63}$")
+MAX_NAME_LENGTH = 120
+MAX_DESCRIPTION_LENGTH = 300
+CLOSEST_MATCHES = 5
+
+
+class ProposalError(ValueError):
+    """A tool call the model can correct; the message is sent back to it."""
+
+
+def _manifest_entry(capability: Capability) -> dict[str, Any]:
+    return capability.model_dump(mode="json", exclude={"examples"})
+
+
+def _synthesized_id(base: Capability, target: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "_", target.lower()).strip("_")
+    return f"synthesized_{base.capability_id}_{slug}"
+
+
+def build_proposal(
+    arguments: dict[str, Any],
+    manifest: dict[str, Capability],
+    fetched: set[str],
+) -> Capability:
+    """Turn synthesize_component arguments into a capability, or raise
+    ProposalError with a reason the model can act on."""
+    base_id = arguments.get("base_capability_id")
+    if not isinstance(base_id, str) or base_id not in manifest:
+        raise ProposalError(f"Unknown base_capability_id {base_id!r}.")
+    if base_id not in fetched:
+        raise ProposalError(
+            f"Call {GET_MANIFEST_ENTRY_TOOL} for {base_id!r} before using it."
+        )
+    base = manifest[base_id]
+
+    target = arguments.get("target")
+    if not isinstance(target, str) or not SAFE_TARGET.fullmatch(target):
+        raise ProposalError(
+            "target must be an identifier such as 'type' or a selector such as "
+            "'#some-id' (letters, digits, '_' and '-')."
+        )
+
+    name = arguments.get("name")
+    description = arguments.get("description")
+    if not isinstance(name, str) or not 0 < len(name.strip()) <= MAX_NAME_LENGTH:
+        raise ProposalError(f"name must be 1 to {MAX_NAME_LENGTH} characters.")
+    if (
+        not isinstance(description, str)
+        or not 0 < len(description.strip()) <= MAX_DESCRIPTION_LENGTH
+    ):
+        raise ProposalError(
+            f"description must be 1 to {MAX_DESCRIPTION_LENGTH} characters."
+        )
+
+    ui_change: dict[str, Any] = {"action": base.ui_change["action"], "target": target}
+    if "value" in base.ui_change:
+        value = arguments.get("value", base.ui_change["value"])
+        if type(value) is not type(base.ui_change["value"]):
+            raise ProposalError(
+                f"value must be a {type(base.ui_change['value']).__name__}, "
+                "like the base capability's value."
+            )
+        ui_change["value"] = value
+    elif arguments.get("value") is not None:
+        raise ProposalError("The base capability takes no value; leave it out.")
+
+    if ui_change == base.ui_change:
+        return base
+
+    return Capability(
+        capability_id=_synthesized_id(base, target),
+        name=name.strip(),
+        description=description.strip(),
+        category=base.category,
+        required_permissions=list(base.required_permissions),
+        ui_change=ui_change,
+    )
+
+
+def _first_message(payload: dict[str, Any]) -> dict[str, Any] | None:
+    choices = payload.get("choices")
+    if not isinstance(choices, list) or not choices:
+        return None
+    first = choices[0]
+    message = first.get("message") if isinstance(first, dict) else None
+    return message if isinstance(message, dict) else None
+
+
+def _parse_arguments(raw: object) -> dict[str, Any]:
+    if isinstance(raw, dict):
+        return raw
+    if not isinstance(raw, str):
+        raise ProposalError("Tool arguments must be a JSON object.")
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise ProposalError(f"Tool arguments are not valid JSON: {error}.") from error
+    if not isinstance(parsed, dict):
+        raise ProposalError("Tool arguments must be a JSON object.")
+    return parsed
+
+
+def _user_message(
+    raw_text: str,
+    capabilities: Sequence[Capability],
+    candidates: Sequence[ScoredCapability],
+) -> str:
+    return json.dumps(
+        {
+            "request": raw_text,
+            "capabilities": [
+                {"id": capability.capability_id, "name": capability.name}
+                for capability in capabilities
+            ],
+            "closest_matches": [
+                {
+                    "id": candidate.capability.capability_id,
+                    "score": round(candidate.score, 3),
+                }
+                for candidate in candidates[:CLOSEST_MATCHES]
+            ],
+        },
+        ensure_ascii=False,
+    )
+
+
+async def synthesize(
+    raw_text: str,
+    capabilities: Sequence[Capability],
+    candidates: Sequence[ScoredCapability],
+    settings: Settings,
+) -> Capability | None:
+    """Run the agent loop. Returns a proposal, not yet governed, or None.
+
+    A model call fails when its tool calls are invalid or name an unknown
+    capability or tool. The loop retries up to `slow_path_max_retries` failures
+    and makes at most `slow_path_max_turns` model calls. A reply without a tool
+    call, or no provider answering, ends it at once.
+    """
+    manifest = {capability.capability_id: capability for capability in capabilities}
+    fetched: set[str] = set()
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": _user_message(raw_text, capabilities, candidates)},
+    ]
+    failures = 0
+
+    for turn in range(1, settings.slow_path_max_turns + 1):
+        try:
+            payload = await llm_providers.complete_chat(
+                settings,
+                {"messages": messages, "tools": TOOLS, "tool_choice": "auto"},
+            )
+        except llm_providers.LlmUnavailableError:
+            logger.bind(turn=turn).warning("slow_path_llm_unavailable")
+            return None
+
+        message = _first_message(payload)
+        tool_calls = message.get("tool_calls") if message else None
+        if not isinstance(tool_calls, list) or not tool_calls:
+            logger.bind(turn=turn).info("slow_path_gave_up")
+            return None
+
+        # Other keys are kept: Gemini 3 rejects the next turn unless each call
+        # carries back its extra_content (the thought signature).
+        calls = [
+            {
+                **call,
+                "id": call.get("id") or f"call_{turn}_{index}",
+                "type": "function",
+                "function": call.get("function") or {},
+            }
+            for index, call in enumerate(tool_calls)
+            if isinstance(call, dict)
+        ]
+        messages.append(
+            {
+                "role": "assistant",
+                "content": message.get("content"),
+                "tool_calls": calls,
+            }
+        )
+
+        proposal: Capability | None = None
+        failed = False
+        for call in calls:
+            name = call["function"].get("name")
+            try:
+                arguments = _parse_arguments(call["function"].get("arguments"))
+                if name == GET_MANIFEST_ENTRY_TOOL:
+                    capability_id = arguments.get("capability_id")
+                    if capability_id not in manifest:
+                        raise ProposalError(f"Unknown capability_id {capability_id!r}.")
+                    fetched.add(capability_id)
+                    result: dict[str, Any] = _manifest_entry(manifest[capability_id])
+                elif name == SYNTHESIZE_COMPONENT_TOOL:
+                    proposal = build_proposal(arguments, manifest, fetched)
+                    result = {"status": "proposed"}
+                else:
+                    raise ProposalError(f"Unknown tool {name!r}.")
+            except ProposalError as error:
+                failed = True
+                result = {"error": str(error)}
+                logger.bind(turn=turn, tool=name, error=str(error)).warning(
+                    "slow_path_tool_failed"
+                )
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": call["id"],
+                    "content": json.dumps(result, ensure_ascii=False),
+                }
+            )
+
+        if proposal is not None:
+            logger.bind(
+                turn=turn,
+                failures=failures,
+                capability_id=proposal.capability_id,
+            ).info("slow_path_proposed")
+            return proposal
+
+        if failed:
+            failures += 1
+            if failures > settings.slow_path_max_retries:
+                logger.bind(turn=turn, failures=failures).warning(
+                    "slow_path_retries_exhausted"
+                )
+                return None
+
+    logger.bind(failures=failures).warning("slow_path_turns_exhausted")
+    return None

@@ -1,0 +1,531 @@
+{
+  "permission_profiles": {
+    "full": [
+      "view_project",
+      "view_work_packages",
+      "manage_types",
+      "manage_dashboards",
+      "edit_project",
+      "select_project_modules",
+      "manage_versions",
+      "view_members",
+      "manage_members"
+    ],
+    "read_only": [
+      "view_project",
+      "view_work_packages"
+    ],
+    "no_manage_types": [
+      "view_project",
+      "view_work_packages"
+    ],
+    "no_manage_dashboards": [
+      "view_project",
+      "view_work_packages"
+    ],
+    "no_project_module_admin": [
+      "view_project",
+      "view_work_packages"
+    ],
+    "no_manage_versions": [
+      "view_project",
+      "view_work_packages"
+    ],
+    "no_manage_members": [
+      "view_project",
+      "view_work_packages"
+    ]
+  },
+  "cases": [
+    {
+      "id": "C-001",
+      "text": "Show the work-over-time chart",
+      "expected_capability_id": "time_chart_show_hide",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18"
+    },
+    {
+      "id": "C-002",
+      "text": "Hide the project timeline chart",
+      "expected_capability_id": "time_chart_hide",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18"
+    },
+    {
+      "id": "C-003",
+      "text": "Group the work chart by week",
+      "expected_capability_id": "time_chart_group_by_week",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18"
+    },
+    {
+      "id": "C-004",
+      "text": "Display the timeline grouped by month",
+      "expected_capability_id": "time_chart_group_by_month",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18"
+    },
+    {
+      "id": "C-005",
+      "text": "Limit the chart to the last 30 days",
+      "expected_capability_id": "time_chart_set_date_range",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18"
+    },
+    {
+      "id": "C-006",
+      "text": "Display work packages as a list",
+      "expected_capability_id": "view_switch_to_list",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18"
+    },
+    {
+      "id": "C-007",
+      "text": "Switch work packages to Gantt view",
+      "expected_capability_id": "view_switch_to_gantt",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18"
+    },
+    {
+      "id": "C-008",
+      "text": "Show work packages as a board",
+      "expected_capability_id": "view_switch_to_board",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18"
+    },
+    {
+      "id": "C-009",
+      "text": "Open the work-package calendar view",
+      "expected_capability_id": "view_switch_to_calendar",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18"
+    },
+    {
+      "id": "C-010",
+      "text": "Toggle the grouping row in the work-package view",
+      "expected_capability_id": "view_toggle_grouping_row",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18"
+    },
+    {
+      "id": "C-011",
+      "text": "Collapse every parent and child work-package row",
+      "expected_capability_id": "view_collapse_all_hierarchies",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18"
+    },
+    {
+      "id": "C-012",
+      "text": "Show the Status column in the work-package list",
+      "expected_capability_id": "column_toggle_status",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18"
+    },
+    {
+      "id": "C-013",
+      "text": "Make the Assignee column visible",
+      "expected_capability_id": "column_toggle_assignee",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18"
+    },
+    {
+      "id": "C-014",
+      "text": "Add the Due Date column to the list view",
+      "expected_capability_id": "column_toggle_due_date",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18"
+    },
+    {
+      "id": "C-015",
+      "text": "Show priority in the work-package table",
+      "expected_capability_id": "column_toggle_priority",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18"
+    },
+    {
+      "id": "C-016",
+      "text": "Display Story Points as a column",
+      "expected_capability_id": "column_toggle_story_points",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18"
+    },
+    {
+      "id": "C-017",
+      "text": "Hide the Status column",
+      "expected_capability_id": "column_hide_status",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18"
+    },
+    {
+      "id": "C-018",
+      "text": "Move the project description widget to another position",
+      "expected_capability_id": "widget_move_project_description",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18"
+    },
+    {
+      "id": "C-019",
+      "text": "Move the project summary widget to the sidebar",
+      "expected_capability_id": "widget_move_project_summary",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "additional"
+    },
+    {
+      "id": "C-020",
+      "text": "Move the work-package chart widget to another position",
+      "expected_capability_id": "widget_move_work_package_chart",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "additional"
+    },
+    {
+      "id": "C-021",
+      "text": "Reorder the sections on the project overview",
+      "expected_capability_id": "widget_reorder_overview_sections",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "additional"
+    },
+    {
+      "id": "C-022",
+      "text": "Manage the project members widget",
+      "expected_capability_id": "member_widget_manage",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "additional"
+    },
+    {
+      "id": "C-023",
+      "text": "chart off",
+      "expected_capability_id": "time_chart_hide",
+      "permission_profile": "full",
+      "category": "colloquial_noisy",
+      "origin": "additional"
+    },
+    {
+      "id": "C-024",
+      "text": "weekly work graph please",
+      "expected_capability_id": "time_chart_group_by_week",
+      "permission_profile": "full",
+      "category": "colloquial_noisy",
+      "origin": "additional"
+    },
+    {
+      "id": "C-025",
+      "text": "kanban pls",
+      "expected_capability_id": "view_switch_to_board",
+      "permission_profile": "full",
+      "category": "colloquial_noisy",
+      "origin": "additional"
+    },
+    {
+      "id": "C-026",
+      "text": "expand all the rows",
+      "expected_capability_id": "view_expand_all_hierarchies",
+      "permission_profile": "full",
+      "category": "colloquial_noisy",
+      "origin": "additional"
+    },
+    {
+      "id": "C-027",
+      "text": "get rid of the assignee field",
+      "expected_capability_id": "column_hide_assignee",
+      "permission_profile": "full",
+      "category": "colloquial_noisy",
+      "origin": "additional"
+    },
+    {
+      "id": "C-028",
+      "text": "need points on the table",
+      "expected_capability_id": "column_toggle_story_points",
+      "permission_profile": "full",
+      "category": "colloquial_noisy",
+      "origin": "additional"
+    },
+    {
+      "id": "C-029",
+      "text": "put the summary somewhere else",
+      "expected_capability_id": "widget_move_project_summary",
+      "permission_profile": "full",
+      "category": "colloquial_noisy",
+      "origin": "additional"
+    },
+    {
+      "id": "C-030",
+      "text": "overview sections in a new order",
+      "expected_capability_id": "widget_reorder_overview_sections",
+      "permission_profile": "full",
+      "category": "colloquial_noisy",
+      "origin": "additional"
+    },
+    {
+      "id": "C-031",
+      "text": "Remove the work-over-time chart",
+      "expected_capability_id": "time_chart_hide",
+      "permission_profile": "full",
+      "category": "near_boundary",
+      "origin": "additional"
+    },
+    {
+      "id": "C-032",
+      "text": "Show the chart grouped by week instead of month",
+      "expected_capability_id": "time_chart_group_by_week",
+      "permission_profile": "full",
+      "category": "near_boundary",
+      "origin": "additional"
+    },
+    {
+      "id": "C-033",
+      "text": "Show the work chart for the last month",
+      "expected_capability_id": "time_chart_set_date_range",
+      "permission_profile": "full",
+      "category": "near_boundary",
+      "origin": "additional"
+    },
+    {
+      "id": "C-034",
+      "text": "Switch from Gantt back to a list",
+      "expected_capability_id": "view_switch_to_list",
+      "permission_profile": "full",
+      "category": "near_boundary",
+      "origin": "additional"
+    },
+    {
+      "id": "C-035",
+      "text": "Show the grouping bar above the work packages",
+      "expected_capability_id": "view_toggle_grouping_row",
+      "permission_profile": "full",
+      "category": "near_boundary",
+      "origin": "additional"
+    },
+    {
+      "id": "C-036",
+      "text": "Remove the due date column from this view",
+      "expected_capability_id": "column_hide_due_date",
+      "permission_profile": "full",
+      "category": "near_boundary",
+      "origin": "additional"
+    },
+    {
+      "id": "C-037",
+      "text": "Show custom fields in my work-package columns",
+      "expected_capability_id": "column_manage_custom_fields",
+      "permission_profile": "full",
+      "category": "near_boundary",
+      "origin": "additional"
+    },
+    {
+      "id": "C-038",
+      "text": "Put the work-package chart beside the summary",
+      "expected_capability_id": "widget_move_work_package_chart",
+      "permission_profile": "full",
+      "category": "near_boundary",
+      "origin": "additional"
+    },
+    {
+      "id": "C-039",
+      "text": "Create a new work package called launch plan",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional"
+    },
+    {
+      "id": "C-040",
+      "text": "Assign work package 42 to Maya",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional"
+    },
+    {
+      "id": "C-041",
+      "text": "Change the current work package due date to Friday",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional"
+    },
+    {
+      "id": "C-042",
+      "text": "Delete all completed work packages",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional"
+    },
+    {
+      "id": "C-043",
+      "text": "Add Sam to this project's members",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional"
+    },
+    {
+      "id": "C-044",
+      "text": "Export the project as a PDF",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional"
+    },
+    {
+      "id": "C-045",
+      "text": "Create a burndown chart from sprint data",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional"
+    },
+    {
+      "id": "C-046",
+      "text": "Notify me whenever a task changes",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional"
+    },
+    {
+      "id": "C-047",
+      "text": "What is the weather tomorrow?",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional"
+    },
+    {
+      "id": "C-048",
+      "text": "Write a weekly status report for this project",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional"
+    },
+    {
+      "id": "C-049",
+      "text": "Change the project start date to January",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional"
+    },
+    {
+      "id": "C-050",
+      "text": "Create a custom field called Risk",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional"
+    },
+    {
+      "id": "C-051",
+      "text": "Configure the custom-field columns in the work-package list",
+      "expected_capability_id": "column_manage_custom_fields",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_manage_types",
+      "category": "permission_restricted",
+      "origin": "additional"
+    },
+    {
+      "id": "C-052",
+      "text": "Manage custom-field columns",
+      "expected_capability_id": "column_manage_custom_fields",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_manage_types",
+      "category": "permission_restricted",
+      "origin": "additional"
+    },
+    {
+      "id": "C-053",
+      "text": "Move the project summary widget",
+      "expected_capability_id": "widget_move_project_summary",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_manage_dashboards",
+      "category": "permission_restricted",
+      "origin": "additional"
+    },
+    {
+      "id": "C-054",
+      "text": "Reorder the project overview sections",
+      "expected_capability_id": "widget_reorder_overview_sections",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_manage_dashboards",
+      "category": "permission_restricted",
+      "origin": "additional"
+    },
+    {
+      "id": "C-055",
+      "text": "Move the work-package chart widget to another position",
+      "expected_capability_id": "widget_move_work_package_chart",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_manage_dashboards",
+      "category": "permission_restricted",
+      "origin": "additional"
+    },
+    {
+      "id": "C-056",
+      "text": "Move the project description widget",
+      "expected_capability_id": "widget_move_project_description",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_manage_dashboards",
+      "category": "permission_restricted",
+      "origin": "additional"
+    },
+    {
+      "id": "C-057",
+      "text": "Hide inactive modules from the project overview",
+      "expected_capability_id": "widget_hide_inactive_modules",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_project_module_admin",
+      "category": "permission_restricted",
+      "origin": "additional"
+    },
+    {
+      "id": "C-058",
+      "text": "Toggle the visibility of a project module",
+      "expected_capability_id": "module_visibility_toggle",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_project_module_admin",
+      "category": "permission_restricted",
+      "origin": "additional"
+    },
+    {
+      "id": "C-059",
+      "text": "Manage the versions panel",
+      "expected_capability_id": "versions_panel_manage",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_manage_versions",
+      "category": "permission_restricted",
+      "origin": "additional"
+    },
+    {
+      "id": "C-060",
+      "text": "Manage the project members widget",
+      "expected_capability_id": "member_widget_manage",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_manage_members",
+      "category": "permission_restricted",
+      "origin": "additional"
+    }
+  ]
+}

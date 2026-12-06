@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Adaptive UI Capability Diff",
+  "description": "A proposed UI change associated with a capability.",
+  "type": "object",
+  "required": ["action", "target"],
+  "properties": {
+    "action": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target": {
+      "type": "string",
+      "minLength": 1
+    },
+    "value": {
+      "type": ["string", "boolean", "number", "null"]
+    },
+    "project_id": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "additionalProperties": false
+}
