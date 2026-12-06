@@ -119,6 +119,22 @@ async def test_success_reads_the_manifest_then_synthesizes(
 
 
 @pytest.mark.asyncio
+async def test_tool_calls_are_sent_back_with_their_thought_signature(
+    model, capabilities: list[Capability]
+) -> None:
+    signed = _turn(GET_ASSIGNEE)
+    signature = {"google": {"thought_signature": "c2lnbmF0dXJl"}}
+    signed["choices"][0]["message"]["tool_calls"][0]["extra_content"] = signature
+    scripted = model(signed, _turn(HIDE_TYPE))
+
+    await _synthesize(capabilities)
+
+    echoed = scripted.requests[1]["messages"][-2]
+    assert echoed["role"] == "assistant"
+    assert echoed["tool_calls"][0]["extra_content"] == signature
+
+
+@pytest.mark.asyncio
 async def test_retry_then_success(model, capabilities: list[Capability]) -> None:
     bad_target = (
         "synthesize_component",
