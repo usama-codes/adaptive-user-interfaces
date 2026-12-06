@@ -733,6 +733,33 @@ test("later changes win when the same thing changes twice", async () => {
   assert.match(css, /#grids-widgets-description-box \{ order: -2; \}/);
 });
 
+test("widgets from other modules can be hidden and moved", async () => {
+  const widget = createWidget(
+    pageFetch({
+      active: chain(
+        { action: "move_widget", target: "meetings" },
+        { action: "move_widget", target: "members" },
+        {
+          action: "toggle_visibility",
+          target: "#budgets-widgets-budget-totals-box",
+          value: false,
+        }
+      ),
+    }),
+    { projectId: "1" }
+  );
+
+  await settle();
+
+  const css = widget.appliedCss();
+  assert.match(css, /#meetings-widgets-meetings-box \{ order: -1; \}/);
+  assert.match(css, /#grids-widgets-members-box \{ order: -2; \}/);
+  assert.match(
+    css,
+    /#budgets-widgets-budget-totals-box \{ display: none !important; \}/
+  );
+});
+
 test("undo re-reads the active version and removes the change", async () => {
   const calls = [];
   const rolledBack = () => calls.some((call) => call.url.endsWith("/rollback"));

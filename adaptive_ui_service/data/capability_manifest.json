@@ -477,7 +477,9 @@
       "move the project status widget",
       "put the project summary first",
       "move the summary to the top",
-      "move project status up"
+      "move project status up",
+      "move the project summary widget",
+      "reorder the project status widget"
     ]
   },
   {
@@ -593,7 +595,9 @@
     "examples": [
       "move the work package chart",
       "put the work package graph first",
-      "move the chart widget to the top"
+      "move the chart widget to the top",
+      "move the project timeline widget",
+      "reorder the work package chart widget"
     ]
   },
   {
@@ -612,7 +616,1370 @@
     "examples": [
       "move the project description",
       "put the description first",
-      "move the description widget to the top"
+      "move the description widget to the top",
+      "move the project description widget",
+      "reorder the description widget"
+    ]
+  },
+  {
+    "capability_id": "column_hide_id",
+    "name": "Hide the ID column",
+    "description": "Hide the ID column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "id",
+      "value": false
+    },
+    "examples": [
+      "hide the ID column",
+      "remove work package numbers from the table",
+      "I don't need the ID column",
+      "take away the id column",
+      "turn off the id column"
+    ]
+  },
+  {
+    "capability_id": "column_show_id",
+    "name": "Show the ID column again",
+    "description": "Show the ID column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "id",
+      "value": true
+    },
+    "examples": [
+      "show the ID column again",
+      "bring back the work package number column",
+      "unhide the id column",
+      "put the id column back",
+      "restore the id column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_subject",
+    "name": "Hide the Subject column",
+    "description": "Hide the Subject column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "subject",
+      "value": false
+    },
+    "examples": [
+      "hide the Subject column",
+      "remove the title column from the work package list",
+      "take away the subject column",
+      "turn off the subject column"
+    ]
+  },
+  {
+    "capability_id": "column_show_subject",
+    "name": "Show the Subject column again",
+    "description": "Show the Subject column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "subject",
+      "value": true
+    },
+    "examples": [
+      "show the Subject column again",
+      "bring back the work package titles",
+      "unhide the subject column",
+      "put the subject column back",
+      "restore the subject column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_type",
+    "name": "Hide the Type column",
+    "description": "Hide the Type column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "type",
+      "value": false
+    },
+    "examples": [
+      "hide the Type column",
+      "remove the type column from the list",
+      "I don't need to see the work package type",
+      "take away the type column",
+      "turn off the type column"
+    ]
+  },
+  {
+    "capability_id": "column_show_type",
+    "name": "Show the Type column again",
+    "description": "Show the Type column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "type",
+      "value": true
+    },
+    "examples": [
+      "show the Type column again",
+      "bring back the type column",
+      "unhide the type column",
+      "put the type column back",
+      "restore the type column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_parent",
+    "name": "Hide the Parent column",
+    "description": "Hide the Parent column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "parent",
+      "value": false
+    },
+    "examples": [
+      "hide the Parent column",
+      "remove the parent work package column",
+      "take away the parent column",
+      "turn off the parent column"
+    ]
+  },
+  {
+    "capability_id": "column_show_parent",
+    "name": "Show the Parent column again",
+    "description": "Show the Parent column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "parent",
+      "value": true
+    },
+    "examples": [
+      "show the Parent column again",
+      "bring back the parent column",
+      "unhide the parent column",
+      "put the parent column back",
+      "restore the parent column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_author",
+    "name": "Hide the Author column",
+    "description": "Hide the Author column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "author",
+      "value": false
+    },
+    "examples": [
+      "hide the Author column",
+      "remove who created each work package",
+      "get rid of the author field",
+      "take away the author column",
+      "turn off the author column"
+    ]
+  },
+  {
+    "capability_id": "column_show_author",
+    "name": "Show the Author column again",
+    "description": "Show the Author column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "author",
+      "value": true
+    },
+    "examples": [
+      "show the Author column again",
+      "bring back the author column",
+      "unhide the author column",
+      "put the author column back",
+      "restore the author column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_accountable",
+    "name": "Hide the Accountable column",
+    "description": "Hide the Accountable column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "responsible",
+      "value": false
+    },
+    "examples": [
+      "hide the Accountable column",
+      "remove the responsible person column",
+      "get rid of the accountable field",
+      "take away the accountable column",
+      "turn off the accountable column"
+    ]
+  },
+  {
+    "capability_id": "column_show_accountable",
+    "name": "Show the Accountable column again",
+    "description": "Show the Accountable column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "responsible",
+      "value": true
+    },
+    "examples": [
+      "show the Accountable column again",
+      "bring back the responsible column",
+      "unhide the accountable column",
+      "put the accountable column back",
+      "restore the accountable column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_project",
+    "name": "Hide the Project column",
+    "description": "Hide the Project column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "project",
+      "value": false
+    },
+    "examples": [
+      "hide the Project column",
+      "remove the project name from the work package table",
+      "take away the project column",
+      "turn off the project column"
+    ]
+  },
+  {
+    "capability_id": "column_show_project",
+    "name": "Show the Project column again",
+    "description": "Show the Project column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "project",
+      "value": true
+    },
+    "examples": [
+      "show the Project column again",
+      "bring back the project column",
+      "unhide the project column",
+      "put the project column back",
+      "restore the project column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_category",
+    "name": "Hide the Category column",
+    "description": "Hide the Category column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "category",
+      "value": false
+    },
+    "examples": [
+      "hide the Category column",
+      "remove the category column from the list",
+      "take away the category column",
+      "turn off the category column"
+    ]
+  },
+  {
+    "capability_id": "column_show_category",
+    "name": "Show the Category column again",
+    "description": "Show the Category column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "category",
+      "value": true
+    },
+    "examples": [
+      "show the Category column again",
+      "bring back the category column",
+      "unhide the category column",
+      "put the category column back",
+      "restore the category column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_version",
+    "name": "Hide the Version column",
+    "description": "Hide the Version column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "version",
+      "value": false
+    },
+    "examples": [
+      "hide the Version column",
+      "remove the target version column",
+      "get rid of the release column",
+      "take away the version column",
+      "turn off the version column"
+    ]
+  },
+  {
+    "capability_id": "column_show_version",
+    "name": "Show the Version column again",
+    "description": "Show the Version column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "version",
+      "value": true
+    },
+    "examples": [
+      "show the Version column again",
+      "bring back the version column",
+      "unhide the version column",
+      "put the version column back",
+      "restore the version column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_start_date",
+    "name": "Hide the Start date column",
+    "description": "Hide the Start date column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "startDate",
+      "value": false
+    },
+    "examples": [
+      "hide the Start date column",
+      "remove the start date from the table",
+      "I don't need start dates in the list",
+      "take away the start date column",
+      "turn off the start date column"
+    ]
+  },
+  {
+    "capability_id": "column_show_start_date",
+    "name": "Show the Start date column again",
+    "description": "Show the Start date column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "startDate",
+      "value": true
+    },
+    "examples": [
+      "show the Start date column again",
+      "bring back the start date column",
+      "unhide the start date column",
+      "put the start date column back",
+      "restore the start date column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_estimated_time",
+    "name": "Hide the Work column",
+    "description": "Hide the Work column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "estimatedTime",
+      "value": false
+    },
+    "examples": [
+      "hide the Work column",
+      "remove the estimated time column",
+      "hide the estimated hours",
+      "take away the work column",
+      "turn off the work column"
+    ]
+  },
+  {
+    "capability_id": "column_show_estimated_time",
+    "name": "Show the Work column again",
+    "description": "Show the Work column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "estimatedTime",
+      "value": true
+    },
+    "examples": [
+      "show the Work column again",
+      "bring back the estimated time column",
+      "unhide the work column",
+      "put the work column back",
+      "restore the work column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_remaining_time",
+    "name": "Hide the Remaining work column",
+    "description": "Hide the Remaining work column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "remainingTime",
+      "value": false
+    },
+    "examples": [
+      "hide the Remaining work column",
+      "remove the remaining time column",
+      "hide remaining hours",
+      "take away the remaining work column",
+      "turn off the remaining work column"
+    ]
+  },
+  {
+    "capability_id": "column_show_remaining_time",
+    "name": "Show the Remaining work column again",
+    "description": "Show the Remaining work column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "remainingTime",
+      "value": true
+    },
+    "examples": [
+      "show the Remaining work column again",
+      "bring back the remaining time column",
+      "unhide the remaining work column",
+      "put the remaining work column back",
+      "restore the remaining work column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_spent_time",
+    "name": "Hide the Spent time column",
+    "description": "Hide the Spent time column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "spentTime",
+      "value": false
+    },
+    "examples": [
+      "hide the Spent time column",
+      "remove logged time from the table",
+      "hide the hours spent",
+      "take away the spent time column",
+      "turn off the spent time column"
+    ]
+  },
+  {
+    "capability_id": "column_show_spent_time",
+    "name": "Show the Spent time column again",
+    "description": "Show the Spent time column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "spentTime",
+      "value": true
+    },
+    "examples": [
+      "show the Spent time column again",
+      "bring back the spent time column",
+      "unhide the spent time column",
+      "put the spent time column back",
+      "restore the spent time column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_percentage_done",
+    "name": "Hide the % Complete column",
+    "description": "Hide the % Complete column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "percentageDone",
+      "value": false
+    },
+    "examples": [
+      "hide the % Complete column",
+      "remove the progress percentage column",
+      "hide percent done",
+      "take away the % complete column",
+      "turn off the % complete column"
+    ]
+  },
+  {
+    "capability_id": "column_show_percentage_done",
+    "name": "Show the % Complete column again",
+    "description": "Show the % Complete column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "percentageDone",
+      "value": true
+    },
+    "examples": [
+      "show the % Complete column again",
+      "bring back the progress column",
+      "unhide the % complete column",
+      "put the % complete column back",
+      "restore the % complete column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_duration",
+    "name": "Hide the Duration column",
+    "description": "Hide the Duration column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "duration",
+      "value": false
+    },
+    "examples": [
+      "hide the Duration column",
+      "remove the duration in days column",
+      "take away the duration column",
+      "turn off the duration column"
+    ]
+  },
+  {
+    "capability_id": "column_show_duration",
+    "name": "Show the Duration column again",
+    "description": "Show the Duration column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "duration",
+      "value": true
+    },
+    "examples": [
+      "show the Duration column again",
+      "bring back the duration column",
+      "unhide the duration column",
+      "put the duration column back",
+      "restore the duration column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_created_on",
+    "name": "Hide the Created on column",
+    "description": "Hide the Created on column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "createdAt",
+      "value": false
+    },
+    "examples": [
+      "hide the Created on column",
+      "remove the creation date column",
+      "take away the created on column",
+      "turn off the created on column"
+    ]
+  },
+  {
+    "capability_id": "column_show_created_on",
+    "name": "Show the Created on column again",
+    "description": "Show the Created on column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "createdAt",
+      "value": true
+    },
+    "examples": [
+      "show the Created on column again",
+      "bring back the creation date column",
+      "unhide the created on column",
+      "put the created on column back",
+      "restore the created on column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_updated_on",
+    "name": "Hide the Updated on column",
+    "description": "Hide the Updated on column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "updatedAt",
+      "value": false
+    },
+    "examples": [
+      "hide the Updated on column",
+      "remove the last updated column",
+      "hide when work packages were last changed",
+      "take away the updated on column",
+      "turn off the updated on column"
+    ]
+  },
+  {
+    "capability_id": "column_show_updated_on",
+    "name": "Show the Updated on column again",
+    "description": "Show the Updated on column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "updatedAt",
+      "value": true
+    },
+    "examples": [
+      "show the Updated on column again",
+      "bring back the last updated column",
+      "unhide the updated on column",
+      "put the updated on column back",
+      "restore the updated on column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_budget",
+    "name": "Hide the Budget column",
+    "description": "Hide the Budget column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "budget",
+      "value": false
+    },
+    "examples": [
+      "hide the Budget column",
+      "remove the budget column from the list",
+      "take away the budget column",
+      "turn off the budget column"
+    ]
+  },
+  {
+    "capability_id": "column_show_budget",
+    "name": "Show the Budget column again",
+    "description": "Show the Budget column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "budget",
+      "value": true
+    },
+    "examples": [
+      "show the Budget column again",
+      "bring back the budget column",
+      "unhide the budget column",
+      "put the budget column back",
+      "restore the budget column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_labor_costs",
+    "name": "Hide the Labor costs column",
+    "description": "Hide the Labor costs column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "laborCosts",
+      "value": false
+    },
+    "examples": [
+      "hide the Labor costs column",
+      "remove labour costs from the table",
+      "take away the labor costs column",
+      "turn off the labor costs column"
+    ]
+  },
+  {
+    "capability_id": "column_show_labor_costs",
+    "name": "Show the Labor costs column again",
+    "description": "Show the Labor costs column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "laborCosts",
+      "value": true
+    },
+    "examples": [
+      "show the Labor costs column again",
+      "bring back the labor costs column",
+      "unhide the labor costs column",
+      "put the labor costs column back",
+      "restore the labor costs column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_material_costs",
+    "name": "Hide the Unit costs column",
+    "description": "Hide the Unit costs column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "materialCosts",
+      "value": false
+    },
+    "examples": [
+      "hide the Unit costs column",
+      "remove the material costs column",
+      "take away the unit costs column",
+      "turn off the unit costs column"
+    ]
+  },
+  {
+    "capability_id": "column_show_material_costs",
+    "name": "Show the Unit costs column again",
+    "description": "Show the Unit costs column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "materialCosts",
+      "value": true
+    },
+    "examples": [
+      "show the Unit costs column again",
+      "bring back the material costs column",
+      "unhide the unit costs column",
+      "put the unit costs column back",
+      "restore the unit costs column"
+    ]
+  },
+  {
+    "capability_id": "column_hide_overall_costs",
+    "name": "Hide the Overall costs column",
+    "description": "Hide the Overall costs column in the work-package list.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "overallCosts",
+      "value": false
+    },
+    "examples": [
+      "hide the Overall costs column",
+      "remove the total costs column",
+      "take away the overall costs column",
+      "turn off the overall costs column"
+    ]
+  },
+  {
+    "capability_id": "column_show_overall_costs",
+    "name": "Show the Overall costs column again",
+    "description": "Show the Overall costs column in the work-package list again after it was hidden.",
+    "category": "column_visibility",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_column_visibility",
+      "target": "overallCosts",
+      "value": true
+    },
+    "examples": [
+      "show the Overall costs column again",
+      "bring back the overall costs column",
+      "unhide the overall costs column",
+      "put the overall costs column back",
+      "restore the overall costs column"
+    ]
+  },
+  {
+    "capability_id": "widget_hide_description",
+    "name": "Hide the Project description widget",
+    "description": "Hide the Project description widget on the project overview.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project"
+    ],
+    "ui_change": {
+      "action": "toggle_visibility",
+      "target": "#grids-widgets-description-box",
+      "value": false
+    },
+    "examples": [
+      "hide the project description widget",
+      "remove the description box from the overview",
+      "take away the project description widget",
+      "turn off the project description widget"
+    ]
+  },
+  {
+    "capability_id": "widget_show_description",
+    "name": "Show the Project description widget again",
+    "description": "Show the Project description widget on the project overview again after it was hidden.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project"
+    ],
+    "ui_change": {
+      "action": "toggle_visibility",
+      "target": "#grids-widgets-description-box",
+      "value": true
+    },
+    "examples": [
+      "show the project description widget again",
+      "unhide the project description widget",
+      "put the project description widget back",
+      "restore the project description widget"
+    ]
+  },
+  {
+    "capability_id": "widget_hide_project_status",
+    "name": "Hide the Project status widget",
+    "description": "Hide the Project status widget on the project overview.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project"
+    ],
+    "ui_change": {
+      "action": "toggle_visibility",
+      "target": "#grids-widgets-project-status-box",
+      "value": false
+    },
+    "examples": [
+      "hide the project status widget",
+      "remove the project summary box from the overview",
+      "hide the status widget on the overview",
+      "take away the project status widget",
+      "turn off the project status widget"
+    ]
+  },
+  {
+    "capability_id": "widget_show_project_status",
+    "name": "Show the Project status widget again",
+    "description": "Show the Project status widget on the project overview again after it was hidden.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project"
+    ],
+    "ui_change": {
+      "action": "toggle_visibility",
+      "target": "#grids-widgets-project-status-box",
+      "value": true
+    },
+    "examples": [
+      "show the project status widget again",
+      "unhide the project status widget",
+      "put the project status widget back",
+      "restore the project status widget"
+    ]
+  },
+  {
+    "capability_id": "widget_hide_subitems",
+    "name": "Hide the Subitems widget",
+    "description": "Hide the Subitems widget on the project overview.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project"
+    ],
+    "ui_change": {
+      "action": "toggle_visibility",
+      "target": "#grids-widgets-subitems-box",
+      "value": false
+    },
+    "examples": [
+      "hide the subitems widget",
+      "remove the subprojects box from the overview",
+      "take away the subitems widget",
+      "turn off the subitems widget"
+    ]
+  },
+  {
+    "capability_id": "widget_show_subitems",
+    "name": "Show the Subitems widget again",
+    "description": "Show the Subitems widget on the project overview again after it was hidden.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project"
+    ],
+    "ui_change": {
+      "action": "toggle_visibility",
+      "target": "#grids-widgets-subitems-box",
+      "value": true
+    },
+    "examples": [
+      "show the subitems widget again",
+      "unhide the subitems widget",
+      "put the subitems widget back",
+      "restore the subitems widget"
+    ]
+  },
+  {
+    "capability_id": "widget_move_subitems",
+    "name": "Move the Subitems widget",
+    "description": "Move the Subitems widget to the top of the project overview.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project",
+      "manage_dashboards"
+    ],
+    "ui_change": {
+      "action": "move_widget",
+      "target": "subitems"
+    },
+    "examples": [
+      "move the subitems widget",
+      "put the subprojects widget at the top of the overview"
+    ]
+  },
+  {
+    "capability_id": "widget_hide_meetings",
+    "name": "Hide the Meetings widget",
+    "description": "Hide the Meetings widget on the project overview.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project"
+    ],
+    "ui_change": {
+      "action": "toggle_visibility",
+      "target": "#meetings-widgets-meetings-box",
+      "value": false
+    },
+    "examples": [
+      "hide the meetings widget",
+      "remove the meetings box from the overview",
+      "I don't want to see meetings on the overview",
+      "take away the meetings widget",
+      "turn off the meetings widget"
+    ]
+  },
+  {
+    "capability_id": "widget_show_meetings",
+    "name": "Show the Meetings widget again",
+    "description": "Show the Meetings widget on the project overview again after it was hidden.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project"
+    ],
+    "ui_change": {
+      "action": "toggle_visibility",
+      "target": "#meetings-widgets-meetings-box",
+      "value": true
+    },
+    "examples": [
+      "show the meetings widget again",
+      "unhide the meetings widget",
+      "put the meetings widget back",
+      "restore the meetings widget"
+    ]
+  },
+  {
+    "capability_id": "widget_move_meetings",
+    "name": "Move the Meetings widget",
+    "description": "Move the Meetings widget to the top of the project overview.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project",
+      "manage_dashboards"
+    ],
+    "ui_change": {
+      "action": "move_widget",
+      "target": "meetings"
+    },
+    "examples": [
+      "move the meetings widget",
+      "put the meetings widget at the top of the overview"
+    ]
+  },
+  {
+    "capability_id": "widget_hide_members",
+    "name": "Hide the Members widget",
+    "description": "Hide the Members widget on the project overview.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project"
+    ],
+    "ui_change": {
+      "action": "toggle_visibility",
+      "target": "#grids-widgets-members-box",
+      "value": false
+    },
+    "examples": [
+      "hide the members widget",
+      "remove the team members box from the overview",
+      "take away the members widget",
+      "turn off the members widget"
+    ]
+  },
+  {
+    "capability_id": "widget_show_members",
+    "name": "Show the Members widget again",
+    "description": "Show the Members widget on the project overview again after it was hidden.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project"
+    ],
+    "ui_change": {
+      "action": "toggle_visibility",
+      "target": "#grids-widgets-members-box",
+      "value": true
+    },
+    "examples": [
+      "show the members widget again",
+      "unhide the members widget",
+      "put the members widget back",
+      "restore the members widget"
+    ]
+  },
+  {
+    "capability_id": "widget_move_members",
+    "name": "Move the Members widget",
+    "description": "Move the Members widget to the top of the project overview.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project",
+      "manage_dashboards"
+    ],
+    "ui_change": {
+      "action": "move_widget",
+      "target": "members"
+    },
+    "examples": [
+      "move the members widget",
+      "put the members widget at the top of the overview"
+    ]
+  },
+  {
+    "capability_id": "widget_hide_news",
+    "name": "Hide the News widget",
+    "description": "Hide the News widget on the project overview.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project"
+    ],
+    "ui_change": {
+      "action": "toggle_visibility",
+      "target": "#grids-widgets-news-box",
+      "value": false
+    },
+    "examples": [
+      "hide the news widget",
+      "remove the news box from the overview",
+      "I don't need project news on the overview",
+      "take away the news widget",
+      "turn off the news widget"
+    ]
+  },
+  {
+    "capability_id": "widget_show_news",
+    "name": "Show the News widget again",
+    "description": "Show the News widget on the project overview again after it was hidden.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project"
+    ],
+    "ui_change": {
+      "action": "toggle_visibility",
+      "target": "#grids-widgets-news-box",
+      "value": true
+    },
+    "examples": [
+      "show the news widget again",
+      "unhide the news widget",
+      "put the news widget back",
+      "restore the news widget"
+    ]
+  },
+  {
+    "capability_id": "widget_move_news",
+    "name": "Move the News widget",
+    "description": "Move the News widget to the top of the project overview.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project",
+      "manage_dashboards"
+    ],
+    "ui_change": {
+      "action": "move_widget",
+      "target": "news"
+    },
+    "examples": [
+      "move the news widget",
+      "put the news widget at the top of the overview"
+    ]
+  },
+  {
+    "capability_id": "widget_hide_budget_totals",
+    "name": "Hide the Budget totals widget",
+    "description": "Hide the Budget totals widget on the project overview.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project"
+    ],
+    "ui_change": {
+      "action": "toggle_visibility",
+      "target": "#budgets-widgets-budget-totals-box",
+      "value": false
+    },
+    "examples": [
+      "hide the budget totals widget",
+      "remove the budget totals box from the overview",
+      "take away the budget totals widget",
+      "turn off the budget totals widget"
+    ]
+  },
+  {
+    "capability_id": "widget_show_budget_totals",
+    "name": "Show the Budget totals widget again",
+    "description": "Show the Budget totals widget on the project overview again after it was hidden.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project"
+    ],
+    "ui_change": {
+      "action": "toggle_visibility",
+      "target": "#budgets-widgets-budget-totals-box",
+      "value": true
+    },
+    "examples": [
+      "show the budget totals widget again",
+      "unhide the budget totals widget",
+      "put the budget totals widget back",
+      "restore the budget totals widget"
+    ]
+  },
+  {
+    "capability_id": "widget_move_budget_totals",
+    "name": "Move the Budget totals widget",
+    "description": "Move the Budget totals widget to the top of the project overview.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project",
+      "manage_dashboards"
+    ],
+    "ui_change": {
+      "action": "move_widget",
+      "target": "budget_totals"
+    },
+    "examples": [
+      "move the budget totals widget",
+      "put the budget totals at the top of the overview"
+    ]
+  },
+  {
+    "capability_id": "widget_hide_budget_by_cost_type",
+    "name": "Hide the Budget by cost type widget",
+    "description": "Hide the Budget by cost type widget on the project overview.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project"
+    ],
+    "ui_change": {
+      "action": "toggle_visibility",
+      "target": "#budgets-widgets-budget-by-cost-type-box",
+      "value": false
+    },
+    "examples": [
+      "hide the budget by cost type widget",
+      "remove the cost type budget chart from the overview",
+      "take away the budget by cost type widget",
+      "turn off the budget by cost type widget"
+    ]
+  },
+  {
+    "capability_id": "widget_show_budget_by_cost_type",
+    "name": "Show the Budget by cost type widget again",
+    "description": "Show the Budget by cost type widget on the project overview again after it was hidden.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project"
+    ],
+    "ui_change": {
+      "action": "toggle_visibility",
+      "target": "#budgets-widgets-budget-by-cost-type-box",
+      "value": true
+    },
+    "examples": [
+      "show the budget by cost type widget again",
+      "unhide the budget by cost type widget",
+      "put the budget by cost type widget back",
+      "restore the budget by cost type widget"
+    ]
+  },
+  {
+    "capability_id": "widget_move_budget_by_cost_type",
+    "name": "Move the Budget by cost type widget",
+    "description": "Move the Budget by cost type widget to the top of the project overview.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project",
+      "manage_dashboards"
+    ],
+    "ui_change": {
+      "action": "move_widget",
+      "target": "budget_by_cost_type"
+    },
+    "examples": [
+      "move the budget by cost type widget",
+      "put the budget by cost type widget at the top of the overview"
+    ]
+  },
+  {
+    "capability_id": "widget_hide_actual_costs",
+    "name": "Hide the Actual costs by month widget",
+    "description": "Hide the Actual costs by month widget on the project overview.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project"
+    ],
+    "ui_change": {
+      "action": "toggle_visibility",
+      "target": "#costs-widgets-actual-costs-box",
+      "value": false
+    },
+    "examples": [
+      "hide the actual costs widget",
+      "remove the monthly costs chart from the overview",
+      "take away the actual costs by month widget",
+      "turn off the actual costs by month widget"
+    ]
+  },
+  {
+    "capability_id": "widget_show_actual_costs",
+    "name": "Show the Actual costs by month widget again",
+    "description": "Show the Actual costs by month widget on the project overview again after it was hidden.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project"
+    ],
+    "ui_change": {
+      "action": "toggle_visibility",
+      "target": "#costs-widgets-actual-costs-box",
+      "value": true
+    },
+    "examples": [
+      "show the actual costs widget again",
+      "unhide the actual costs by month widget",
+      "put the actual costs by month widget back",
+      "restore the actual costs by month widget"
+    ]
+  },
+  {
+    "capability_id": "widget_move_actual_costs",
+    "name": "Move the Actual costs by month widget",
+    "description": "Move the Actual costs by month widget to the top of the project overview.",
+    "category": "widget_placement",
+    "required_permissions": [
+      "view_project",
+      "manage_dashboards"
+    ],
+    "ui_change": {
+      "action": "move_widget",
+      "target": "actual_costs"
+    },
+    "examples": [
+      "move the actual costs widget",
+      "put the actual costs by month widget at the top of the overview"
     ]
   }
 ]
