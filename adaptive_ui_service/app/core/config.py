@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     openproject_url: str = "http://localhost:3000"
     openproject_origin: str = "http://localhost:3000"
     openproject_api_token: str = ""
+    # Shared with OpenProject, which signs the logged-in user's id for the widget.
+    adaptive_ui_shared_secret: str = ""
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"

@@ -91,6 +91,7 @@ function createWidget(
   fetchMock,
   {
     projectId,
+    userAssertion,
     pageSelectors = [],
     pathname = "/projects/demo/overview",
     headChildren = [],
@@ -99,6 +100,7 @@ function createWidget(
   const root = new FakeElement("div");
   root.dataset.bffBaseUrl = "http://localhost:8000";
   if (projectId !== undefined) root.dataset.projectId = projectId;
+  if (userAssertion !== undefined) root.dataset.userAssertion = userAssertion;
 
   const head = new FakeElement("head");
   head.children.push(...headChildren);
@@ -485,6 +487,25 @@ test("on a project page the session is created for that project", async () => {
 
   assert.equal(widget.undoButton.hidden, false);
   assert.deepEqual(JSON.parse(calls[0].options.body), { project_id: 1 });
+});
+
+test("the session is created for the signed-in user", async () => {
+  const calls = [];
+  const widget = createWidget(
+    async (url, options) => {
+      calls.push({ url, options });
+      if (url.endsWith("/session")) return sessionResponse();
+      return intentResponse("fallback", { message: "Try rephrasing." });
+    },
+    { projectId: "1", userAssertion: "31.1700000000.abc123" }
+  );
+
+  await submit(widget);
+
+  assert.deepEqual(JSON.parse(calls[0].options.body), {
+    project_id: 1,
+    user_assertion: "31.1700000000.abc123",
+  });
 });
 
 test("undo rolls back the active version", async () => {
