@@ -56,11 +56,20 @@ def _reject_invalid_json_constant(value: str) -> None:
     raise ValueError(f"Invalid JSON constant: {value}")
 
 
+NULLABLE_FIELDS = ("target_capability_id", "destination", "clarification_question")
+
+
 def _parse_and_validate_arguments(
     arguments: str,
     validator: Draft202012Validator,
 ) -> dict:
     parsed = json.loads(arguments, parse_constant=_reject_invalid_json_constant)
+    if isinstance(parsed, dict):
+        # Models sometimes write a null field as the string "null".
+        for field in NULLABLE_FIELDS:
+            value = parsed.get(field)
+            if isinstance(value, str) and value.strip().lower() in ("", "null"):
+                parsed[field] = None
     validator.validate(parsed)
     return parsed
 
@@ -96,9 +105,13 @@ def _validate_context_references(
     destination = intent.get("destination")
 
     if target_capability_id is not None and target_capability_id not in capability_ids:
+        logger.bind(target_capability_id=target_capability_id).warning(
+            "intent_unknown_capability"
+        )
         raise exceptions.NormalizationError()
 
     if destination is not None and destination not in destinations:
+        logger.bind(destination=destination).warning("intent_unknown_destination")
         raise exceptions.NormalizationError()
 
 

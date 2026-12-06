@@ -76,17 +76,34 @@ permission check.
 
 ## Session Creation (`POST /session`) (T2.6)
 
-Resolves the current OpenProject user via `GET /api/v3/users/me` using `OpenProjectClient`
-(or an optional `Authorization: Bearer <token>` header override), creates an in-memory
-session, and returns HTTP `201`:
+Identifies the user, creates an in-memory session, and returns HTTP `201`. The user
+is, in order of precedence:
+
+1. `Authorization: Bearer <token>`: the owner of that OpenProject API token, from
+   `GET /api/v3/users/me`.
+2. `user_assertion` in the body: the user OpenProject signed into the widget's page
+   (see below).
+3. Neither: the service account's own user (`OPENPROJECT_API_TOKEN`). This is only
+   for local tools such as curl, the E2E tests and the harness.
 
 Request body (optional):
 
 ```json
 {
-  "project_id": 10
+  "project_id": 10,
+  "user_assertion": "31.1765432100.9f2c…"
 }
 ```
+
+`user_assertion` is `<user_id>.<expires_at>.<signature>`:
+- `expires_at` is a Unix time;
+- `signature` is the hex HMAC-SHA256 of `<user_id>.<expires_at>`, keyed with
+  `ADAPTIVE_UI_SHARED_SECRET`;
+- OpenProject renders it as `data-user-assertion` on the widget's root element, and
+  it is valid for 12 hours.
+
+A bad signature, an expired assertion, or no secret configured fails with `401`
+`INVALID_USER_ASSERTION`, and no session is created.
 
 Response (`201 Created`):
 
