@@ -190,8 +190,11 @@ async def synthesize(
             logger.bind(turn=turn).info("slow_path_gave_up")
             return None
 
+        # Other keys are kept: Gemini 3 rejects the next turn unless each call
+        # carries back its extra_content (the thought signature).
         calls = [
             {
+                **call,
                 "id": call.get("id") or f"call_{turn}_{index}",
                 "type": "function",
                 "function": call.get("function") or {},
