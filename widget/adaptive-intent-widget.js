@@ -14,6 +14,11 @@
     project_summary: "grids-widgets-project-status-box",
     project_description: "grids-widgets-description-box",
     work_packages_graph: "grids-widgets-project-timeline-box",
+    // Widgets from other modules are not prefixed with "grids-widgets-".
+    meetings: "meetings-widgets-meetings-box",
+    budget_totals: "budgets-widgets-budget-totals-box",
+    budget_by_cost_type: "budgets-widgets-budget-by-cost-type-box",
+    actual_costs: "costs-widgets-actual-costs-box",
   };
   const VIEW_PATHS = {
     list: "work_packages",

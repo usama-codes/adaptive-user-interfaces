@@ -12,6 +12,27 @@
 | `category` | `string` | Yes | One of `time_charts`, `view_toggles`, `column_visibility`, or `widget_placement` |
 | `required_permissions` | `list[string]` | Yes | OpenProject permission names returned by `/api/v3/roles/:id`; an empty list means visible to all project members |
 | `ui_change` | `object` | Yes | Opaque diff payload applied by the widget; the schema is defined in `schemas/diff.json` in T3.1 |
+| `examples` | `list[string]` | No | Extra phrasings; each is embedded separately so short requests still match |
+
+### What the manifest covers
+
+The fast path covers every change the widget can apply. The ids come from OpenProject's
+own markup:
+
+- **Columns** (`set_column_visibility`): every built-in work-package column, plus
+  Story Points, Budget and the cost columns, by their API id (`type`, `startDate`,
+  `percentageDone`, …). Hiding works on any column; "show" only undoes an earlier
+  hide, because the widget cannot add a column the table's query does not include.
+- **Overview widgets** (`toggle_visibility`, `move_widget`): hide, show again, or move
+  to the top. The targets are the widget boxes `#<wrapper key>-box` (for example
+  `#grids-widgets-news-box`, `#meetings-widgets-meetings-box`). Moving needs
+  `manage_dashboards`.
+- **Views** (`select_view`): list, Gantt, board and calendar.
+
+The other entries (chart grouping and date range, expanding hierarchies, managing
+widgets, modules, custom fields and versions) use actions the widget cannot apply
+yet. They are stored, and the widget replies that it cannot apply that kind of change.
+Anything outside the manifest goes to the slow path.
 
 ## Fast-path result (T2.5)
 
