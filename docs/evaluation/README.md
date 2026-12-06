@@ -87,6 +87,14 @@ missing permission, for example:
    dropped it, and every slow path needs two turns, so it always gave up. With the
    fix, "need points on the table" (C-028) resolves correctly.
 
+3. **In the browser, every user acted as the admin** (found when testing the demo).
+   The widget created its session without saying who was logged in, so the service
+   fell back to its service account. A viewer could then move overview widgets, and
+   changes were saved under the admin. Now OpenProject signs the logged-in user's id
+   into the page with `ADAPTIVE_UI_SHARED_SECRET`, and the service checks it (see
+   `POST /session` in `adaptive_ui_service/CONTRACTS.md`). The curl and E2E tests
+   were not affected because they send the viewer's own API token.
+
 ### Open, for the team
 
 | Case | Request | Expected | Got | Why |
@@ -94,6 +102,9 @@ missing permission, for example:
 | C-002 | Hide the project timeline chart | `time_chart_hide` | `time_chart_show_hide` | Direct fast path; two near-identical capabilities. Merge them or add distinguishing examples |
 | C-033 | Show the work chart for the last month | `time_chart_set_date_range` | `time_chart_group_by_month` | Direct fast path; "month" pulls toward grouping. Needs examples for the date range |
 | C-049 | Change the project start date to January | nothing (out of scope) | a synthesized date-range change | The slow path stretched a chart capability to a project-data request. The gates cannot catch a wrong but permitted change; the slow-path prompt should refuse data edits |
+| (demo) | Move the project summary widget to the sidebar | the widget in the sidebar | moved to the end of the overview grid | The widget's `move_widget` only reorders the grid; there is no sidebar target (T3.7) |
+| (demo) | need points on the table | Story Points column shown | stored, but nothing visible | The widget can only hide columns already in the table (CSS); showing one needs the query's columns changed (T3.7) |
+| (demo) | Show the results table | nothing (out of scope) | a stored change the widget "can't apply yet" | The slow path proposes changes the widget cannot apply; it should only adapt capabilities to targets the widget supports |
 | C-029 | put the summary somewhere else | `widget_move_project_summary` | fallback | Vague phrasing; acceptable |
 | C-050 | Create a custom field called Risk | fallback | 502 | Gemini rate limit; see below |
 

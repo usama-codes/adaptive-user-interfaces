@@ -17,13 +17,16 @@ Passwords are not stored in the repo; the presenter brings them.
 
 ## Before the audience arrives (15 minutes before)
 
-1. Start the stack:
+1. Make sure `ADAPTIVE_UI_SHARED_SECRET` has the same value in the repo-root `.env`
+   (OpenProject) and in `adaptive_ui_service/.env`. Without it, the widget cannot tell
+   the viewer from the admin. Then start the stack:
    ```bash
    cd adaptive_ui_service && docker compose up -d && cd ..
    .venv/bin/alembic -c adaptive_ui_service/alembic.ini upgrade head
    bin/dev
    .venv/bin/uvicorn main:app --port 8000
    ```
+   Restart both after changing either `.env`.
 2. Check that `curl localhost:8000/health` returns `{"status":"ok",...}`. If the
    service fails with `IndexStaleError`, run `.venv/bin/python -m scripts.build_index`
    and start it again.
@@ -48,12 +51,20 @@ Passwords are not stored in the repo; the presenter brings them.
 | 5 | Admin | Work packages | Click **Undo** | Assignee comes back; "Undid the last change." | Every change can be rolled back |
 | 6 | Admin | Work packages | `kanban pls` | Switches to the board view (~1.2 s) | Unclear phrasing goes to the language model, which picks a known capability |
 | 7 | Admin | Board | `Display work packages as a list` **(no LLM)** | Back to the list view | |
-| 8 | Admin | Demo project → Overview | `Move the project summary widget to the sidebar` **(no LLM)** | Summary widget moves | Admins can rearrange the overview |
-| 9 | Viewer | Demo project → Overview | `Move the project summary widget to the sidebar` **(no LLM)** | "You do not have permission to perform this action."; nothing moves | Same request, but the Reader role lacks `manage_dashboards`, so governance rejects it and nothing is stored |
+| 8 | Admin | Demo project → Overview | `Move the project summary widget` **(no LLM)** | The summary widget moves to the end of the overview | Admins can rearrange the overview |
+| 9 | Viewer | Demo project → Overview | `Move the project summary widget` **(no LLM)** | "You do not have permission to perform this action."; nothing moves | Same request, but the Reader role lacks `manage_dashboards`, so governance rejects it and nothing is stored |
 | 10 | Viewer | Work packages | `Hide the Status column` **(no LLM)** | Column disappears for the viewer only | Permissions are per capability, and changes are per user |
 | 11 | Admin | Work packages | `asdf qwer` | "I couldn't understand that request. Try rephrasing." | Nonsense is never applied |
-| 12 | Admin | Work packages | `need points on the table` (optional) | Story Points column shown (~2–3 s) | The slow path adapts an existing capability; it still passes all three gates |
-| 13 | — | Results tab | Show the results table | 17/18 baseline, 55/60 overall, 0 permission violations | Every number traces to a committed run |
+| 12 | Admin | Work packages | `hide the type column` (optional; check it in the dry run) | Type column disappears (~2–3 s) | No capability hides Type; the slow path adapts "Hide the Assignee column" and the result still passes all three gates |
+
+Finish by switching to the results tab (do not type this into the chat). It shows
+17/18 on the baseline, 55/60 overall and 0 permission violations, and every number
+traces to a committed run.
+
+Avoid in the demo:
+- Asking to "show" or "add" a column that is not already in the table, such as Story
+  Points. The widget can only hide columns that are there, so nothing visible happens.
+- Saying "to the sidebar": moving a widget only puts it at the end of the overview.
 
 Optional evidence for step 9, from the backup terminal:
 `curl -s "localhost:8000/diffs/audit?session_id=<viewer session>" | jq` shows no
