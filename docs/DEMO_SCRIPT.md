@@ -51,7 +51,7 @@ Passwords are not stored in the repo; the presenter brings them.
 | 5 | Admin | Work packages | Click **Undo** | Assignee comes back; "Undid the last change." | Every change can be rolled back |
 | 6 | Admin | Work packages | `kanban pls` | Switches to the board view (~1.2 s) | Unclear phrasing goes to the language model, which picks a known capability |
 | 7 | Admin | Board | `Display work packages as a list` **(no LLM)** | Back to the list view | |
-| 8 | Admin | Demo project → Overview | `Move the project summary widget` **(no LLM)** | The summary widget moves to the end of the overview | Admins can rearrange the overview |
+| 8 | Admin | Demo project → Overview | `Move the project summary widget` **(no LLM)** | The summary widget moves to the top of the overview | Admins can rearrange the overview |
 | 9 | Viewer | Demo project → Overview | `Move the project summary widget` **(no LLM)** | "You do not have permission to perform this action."; nothing moves | Same request, but the Reader role lacks `manage_dashboards`, so governance rejects it and nothing is stored |
 | 10 | Viewer | Work packages | `Hide the Status column` **(no LLM)** | Column disappears for the viewer only | Permissions are per capability, and changes are per user |
 | 11 | Admin | Work packages | `asdf qwer` | "I couldn't understand that request. Try rephrasing." | Nonsense is never applied |
@@ -64,7 +64,7 @@ traces to a committed run.
 Avoid in the demo:
 - Asking to "show" or "add" a column that is not already in the table, such as Story
   Points. The widget can only hide columns that are there, so nothing visible happens.
-- Saying "to the sidebar": moving a widget only puts it at the end of the overview.
+- Saying "to the sidebar": moving a widget only puts it at the top of the overview.
 
 Optional evidence for step 9, from the backup terminal:
 `curl -s "localhost:8000/diffs/audit?session_id=<viewer session>" | jq` shows no
