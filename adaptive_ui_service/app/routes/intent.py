@@ -29,6 +29,10 @@ from adaptive_ui_service.app.services.permissions_service import PermissionSet
 from adaptive_ui_service.app.services.slow_path_service import (
     synthesize as synthesize_slow_path,
 )
+from adaptive_ui_service.app.services.widget_placement import (
+    destinations as widget_destinations,
+)
+from adaptive_ui_service.app.services.widget_placement import place as place_widget
 
 router = APIRouter()
 
@@ -59,7 +63,7 @@ def _elapsed_ms(start_time: float) -> float:
 
 
 def _build_user_context(capabilities: list[Capability]) -> dict[str, Any]:
-    destinations = set(DEFAULT_DESTINATIONS)
+    destinations = set(DEFAULT_DESTINATIONS) | set(widget_destinations())
     for capability in capabilities:
         target = capability.ui_change.get("target")
         if isinstance(target, str) and target.strip():
@@ -211,6 +215,8 @@ async def receive_intent(
                 permission_set,
             )
         slow_path_ms = _elapsed_ms(slow_path_start)
+
+    decision = place_widget(decision, body.raw_text, capabilities)
 
     # Only an approved change is stored; fallback and rejected stay side-effect free.
     store_ms = 0.0

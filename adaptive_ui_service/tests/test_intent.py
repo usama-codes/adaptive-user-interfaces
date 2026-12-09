@@ -1051,3 +1051,43 @@ def test_slow_path_is_skipped_for_clarifying_questions(
 
     assert response.json()["message"] == "Which column?"
     assert gemini.call_count == 1
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    ("raw_text", "status", "stored_value"),
+    [
+        ("Move the project summary widget to the bottom", "ok", "bottom"),
+        ("Move the project summary widget to the sidebar", "fallback", None),
+    ],
+)
+def test_widget_moves_store_where_the_widget_goes(
+    pipeline_client,
+    capabilities: list[Capability],
+    stored_diffs: list[dict],
+    raw_text: str,
+    status: str,
+    stored_value: str | None,
+) -> None:
+    client, store, _retriever = pipeline_client
+    session = store.create_session(user_id=1, project_id=10)
+    move_summary = capabilities[4]
+    _use_direct_matches([ScoredCapability(capability=move_summary, score=0.97)])
+    _mock_openproject_permissions(
+        project_id=10, role_id=1, permissions=["manage_dashboards"]
+    )
+
+    response = client.post(
+        "/intent", json={"session_id": session.session_id, "raw_text": raw_text}
+    )
+
+    body = response.json()
+    assert body["status"] == status
+    if stored_value is None:
+        assert body["ui_change"] is None
+        assert body["version_id"] is None
+        assert "no sidebar" in body["message"]
+        assert stored_diffs == []
+    else:
+        assert body["ui_change"] == {**move_summary.ui_change, "value": stored_value}
+        assert [diff["payload"] for diff in stored_diffs] == [body["ui_change"]]

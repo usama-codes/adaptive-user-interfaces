@@ -635,6 +635,12 @@ const HIDE_TIME_CHART = {
 const MOVE_SUMMARY = { action: "move_widget", target: "project_summary" };
 const MOVE_DESCRIPTION = { action: "move_widget", target: "project_description" };
 
+function overviewOrder(css) {
+  return [...css.matchAll(/#([\w-]+-box) \{ order: (\d+); \}/g)]
+    .sort((a, b) => Number(a[2]) - Number(b[2]))
+    .map((match) => match[1]);
+}
+
 function chain(...payloads) {
   return {
     version_id: payloads.length ? VERSION_2 : null,
@@ -725,7 +731,7 @@ test("the active version is restored on page load", async () => {
   const css = widget.appliedCss();
   assert.match(css, /\.wp-table--cell-td\.assignee/);
   assert.match(css, /#grids-widgets-project-timeline-box \{ display: none !important; \}/);
-  assert.match(css, /#grids-widgets-project-status-box \{ order: -1; \}/);
+  assert.equal(overviewOrder(css)[0], "grids-widgets-project-status-box");
 });
 
 test("later changes win when the same thing changes twice", async () => {
@@ -741,8 +747,10 @@ test("later changes win when the same thing changes twice", async () => {
 
   const css = widget.appliedCss();
   assert.doesNotMatch(css, /assignee/);
-  assert.match(css, /#grids-widgets-project-status-box \{ order: -1; \}/);
-  assert.match(css, /#grids-widgets-description-box \{ order: -2; \}/);
+  assert.deepEqual(overviewOrder(css).slice(0, 2), [
+    "grids-widgets-description-box",
+    "grids-widgets-project-status-box",
+  ]);
 });
 
 test("widgets from other modules can be hidden and moved", async () => {
@@ -764,8 +772,10 @@ test("widgets from other modules can be hidden and moved", async () => {
   await settle();
 
   const css = widget.appliedCss();
-  assert.match(css, /#meetings-widgets-meetings-box \{ order: -1; \}/);
-  assert.match(css, /#grids-widgets-members-box \{ order: -2; \}/);
+  assert.deepEqual(overviewOrder(css).slice(0, 2), [
+    "grids-widgets-members-box",
+    "meetings-widgets-meetings-box",
+  ]);
   assert.match(
     css,
     /#budgets-widgets-budget-totals-box \{ display: none !important; \}/
@@ -1154,4 +1164,67 @@ test("undoing an added column reloads the list without it", async () => {
   await clickUndo(widget);
 
   assert.deepEqual(widget.visits, [LIST_PAGE]);
+});
+
+test("a widget can be moved to the bottom of the overview", async () => {
+  const widget = createWidget(
+    pageFetch({ active: chain({ ...MOVE_SUMMARY, value: "bottom" }) }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  const css = widget.appliedCss();
+  assert.equal(overviewOrder(css).at(-1), "grids-widgets-project-status-box");
+  assert.match(css, /section\.widget-boxes > \* \{ order: 11; \}/);
+});
+
+test("a widget can be moved above or below another widget", async () => {
+  const widget = createWidget(
+    pageFetch({
+      active: chain(
+        { action: "move_widget", target: "news", value: "before:project_description" },
+        { action: "move_widget", target: "members", value: "after:news" }
+      ),
+    }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  assert.deepEqual(overviewOrder(widget.appliedCss()).slice(0, 4), [
+    "grids-widgets-news-box",
+    "grids-widgets-members-box",
+    "grids-widgets-description-box",
+    "grids-widgets-project-status-box",
+  ]);
+});
+
+test("several moves are replayed in order", async () => {
+  const widget = createWidget(
+    pageFetch({
+      active: chain(
+        { action: "move_widget", target: "news", value: "top" },
+        { action: "move_widget", target: "project_summary", value: "after:news" },
+        { action: "move_widget", target: "news", value: "bottom" }
+      ),
+    }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  const order = overviewOrder(widget.appliedCss());
+  assert.equal(order[0], "grids-widgets-project-status-box");
+  assert.equal(order.at(-1), "grids-widgets-news-box");
+});
+
+test("a move to an unknown position is not applied", async () => {
+  const widget = createWidget(
+    pageFetch({
+      active: chain({ action: "move_widget", target: "news", value: "sidebar" }),
+    }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  assert.equal(widget.appliedCss(), "");
+  assert.equal(widget.warnings.length, 1);
 });

@@ -24,7 +24,7 @@ own markup:
   `percentageDone`, …). Hiding works on any column; showing a column that is not in
   the table adds it (see "Adding columns" below).
 - **Overview widgets** (`toggle_visibility`, `move_widget`): hide, show again, or move
-  to the top. The targets are the widget boxes `#<wrapper key>-box` (for example
+  to the top, to the bottom, or above or below another widget. The targets are the widget boxes `#<wrapper key>-box` (for example
   `#grids-widgets-news-box`, `#meetings-widgets-meetings-box`). Moving needs
   `manage_dashboards`.
 - **Views** (`select_view`): list, Gantt, board and calendar.
@@ -470,7 +470,7 @@ renders later.
 |---|---|---|---|---|
 | `set_column_visibility` | column id (`assignedTo` maps to `assignee`) | `true` / `false` | `false` hides the column's header and cells; `true` shows it, adding it to the table if needed | work packages table |
 | `toggle_visibility` | `#id` or `.class` (`#time-chart-panel` maps to the Project timeline widget) | `true` / `false` | `false` hides the element | project overview |
-| `move_widget` | `project_summary`, `project_description`, `work_packages_graph`, or a widget key | — | moves the widget to the top of the overview; the latest move is first | project overview |
+| `move_widget` | `project_summary`, `project_description`, `work_packages_graph`, or a widget key | `top` (also when missing), `bottom`, `before:<widget>`, `after:<widget>` | moves the widget there; moves are replayed in order | project overview |
 | `select_view` | `work_packages` | `list`, `gantt`, `board`, `calendar` | navigates to that view with Turbo, once; not replayed on load; undo returns to the previous view (or the list) | any project page |
 
 The last change to the same column, element or widget wins. Targets must be
@@ -489,6 +489,27 @@ can never inject arbitrary CSS.
 - **Unknown actions or unsafe targets:** ignored and reported with
   `console.warn`; for a new request the chat says the change was saved but
   can't be applied yet.
+
+### Widget positions (T4.2)
+
+The position of a move is stored as its `value`. The diff schema only accepts
+`top`, `bottom`, `before:<widget>` or `after:<widget>` for `move_widget`.
+
+- **Where it comes from:** `widget_placement` reads it from the request text
+  ("to the bottom", "at the end", "first", "below the news widget", "above the
+  description"), so it also works when the model is skipped. When the text names
+  none, the model's `destination` is used if it is one of these positions (they
+  are listed in its `destinations`); otherwise the widget goes to the top.
+- **Which widget moves:** the widget named before "above"/"below" is the one
+  that moves, even if retrieval matched the other one ("move news below members"
+  moves News).
+- **Areas the overview does not have:** "sidebar", "side panel", "right column"
+  and the like (or the model's `sidebar` / `secondary_panel`) return `fallback`
+  with a message naming where widgets can go. Nothing is stored. A user without
+  `manage_dashboards` still gets the permission rejection first.
+- **Widget:** it starts from the overview's default order, applies every move in
+  turn, and gives each box a CSS `order`. Boxes it does not know (project
+  attributes) keep their place after the known ones.
 
 ### Adding columns (T4.1)
 
