@@ -663,7 +663,7 @@ function approvedIntent(uiChange, name = "Hide the Assignee column") {
 
 function pageFetch({ active = chain(), intent, calls = [], api = {} } = {}) {
   return async (url, options = {}) => {
-    calls.push({ url, method: options.method });
+    calls.push({ url, method: options.method, body: options.body });
 
     if (url.startsWith("/api/v3/")) {
       if (!(url in api)) throw new Error(`unexpected API request ${url}`);
@@ -969,18 +969,23 @@ const DEFAULT_PROPS = {
   f: [{ n: "status", o: "o", v: [] }],
   is: true,
 };
-const QUERY_SCHEMA = {
-  columns: {
-    _links: {
-      allowedValues: ["id", "subject", "type", "status", "assignee", "storyPoints"].map(
-        (id) => ({ href: `/api/v3/queries/columns/${id}` })
-      ),
+const QUERY_FORM = {
+  _type: "Form",
+  _embedded: {
+    schema: {
+      columns: {
+        _links: {
+          allowedValues: ["id", "subject", "type", "status", "assignee", "storyPoints"].map(
+            (id) => ({ href: `/api/v3/queries/columns/${id}` })
+          ),
+        },
+      },
     },
   },
 };
 const QUERY_API = {
   "/api/v3/projects/1/queries/default": DEFAULT_QUERY,
-  "/api/v3/projects/1/queries/schema": QUERY_SCHEMA,
+  "/api/v3/queries/form": QUERY_FORM,
 };
 
 function visitedProps(widget) {
@@ -991,8 +996,13 @@ function visitedProps(widget) {
 }
 
 test("showing a column that is not in the table adds it to the query", async () => {
+  const calls = [];
   const widget = createWidget(
-    pageFetch({ intent: approvedIntent(SHOW_POINTS, "Show the Story Points column"), api: QUERY_API }),
+    pageFetch({
+      intent: approvedIntent(SHOW_POINTS, "Show the Story Points column"),
+      api: QUERY_API,
+      calls,
+    }),
     { projectId: "1", pathname: LIST_PAGE }
   );
   await settle();
@@ -1006,6 +1016,35 @@ test("showing a column that is not in the table adds it to the query", async () 
   });
   assert.ok(
     messageTexts(widget).includes("Done: Show the Story Points column (version 0d3c7a2e).")
+  );
+
+  const formCall = calls.find((call) => call.url === "/api/v3/queries/form");
+  assert.equal(formCall.method, "POST");
+  assert.deepEqual(JSON.parse(formCall.body), {
+    _links: { project: { href: "/api/v3/projects/1" } },
+  });
+});
+
+test("no column is added when the allowed columns cannot be read", async () => {
+  const widget = createWidget(
+    pageFetch({
+      intent: approvedIntent(SHOW_POINTS, "Show the Story Points column"),
+      api: {
+        ...QUERY_API,
+        "/api/v3/queries/form": { _type: "Form", _embedded: { schema: { columns: {} } } },
+      },
+    }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  await submit(widget, "need points on the table");
+
+  assert.deepEqual(widget.visits, []);
+  assert.ok(
+    messageTexts(widget).includes(
+      'Saved "Show the Story Points column" (version 0d3c7a2e), but I couldn\'t update the work packages table. Reload the page to see it.'
+    )
   );
 });
 

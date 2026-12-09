@@ -102,7 +102,7 @@
         return;
       }
 
-      if (allowedColumns && !allowedColumns.has(column)) {
+      if (!allowedColumns.has(column)) {
         unavailable.push(column);
         return;
       }
@@ -605,11 +605,15 @@
       }
     }
 
-    async function fetchApi(path) {
+    async function fetchApi(path, body) {
       const response = await fetch(path, {
-        method: "GET",
+        method: body === undefined ? "GET" : "POST",
         credentials: "same-origin",
-        headers: API_HEADERS,
+        headers:
+          body === undefined
+            ? API_HEADERS
+            : { ...API_HEADERS, "Content-Type": "application/json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
 
       if (!response.ok) {
@@ -628,13 +632,19 @@
       return queryProps(await fetchApi(path));
     }
 
+    // Only the query form lists the allowed columns; the plain query schema
+    // leaves them out.
     async function allowedColumns() {
-      const schema = await fetchApi(`/api/v3/projects/${projectId}/queries/schema`);
-      const allowed = schema?.columns?._links?.allowedValues;
+      const form = await fetchApi("/api/v3/queries/form", {
+        _links: { project: { href: `/api/v3/projects/${projectId}` } },
+      });
+      const allowed = form?._embedded?.schema?.columns?._links?.allowedValues;
 
-      return Array.isArray(allowed)
-        ? new Set(allowed.map((link) => lastSegment(link.href)))
-        : null;
+      if (!Array.isArray(allowed)) {
+        throw new Error("QUERY_UNAVAILABLE");
+      }
+
+      return new Set(allowed.map((link) => lastSegment(link.href)));
     }
 
     function recentlyVisited(url) {
