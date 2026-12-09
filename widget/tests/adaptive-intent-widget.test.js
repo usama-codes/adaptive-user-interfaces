@@ -1189,3 +1189,138 @@ test("a move to an unknown position is not applied", async () => {
   assert.equal(widget.appliedCss(), "");
   assert.equal(widget.warnings.length, 1);
 });
+
+const MY_TASKS = {
+  action: "set_query",
+  target: "work_packages",
+  value: { filters: [{ field: "assigneeOrGroup", operator: "=", values: ["me"] }] },
+};
+
+test("a filter is added to the work-package query", async () => {
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(MY_TASKS, "Show only my work packages"), api: QUERY_API }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  await submit(widget, "only my tasks");
+
+  assert.deepEqual(visitedProps(widget).f, [
+    { n: "status", o: "o", v: [] },
+    { n: "assigneeOrGroup", o: "=", v: ["me"] },
+  ]);
+  assert.ok(messageTexts(widget).includes("Done: Show only my work packages (version 0d3c7a2e)."));
+});
+
+test("a filter replaces the filter on the same field", async () => {
+  const closed = {
+    action: "set_query",
+    target: "work_packages",
+    value: { filters: [{ field: "status", operator: "c", values: [] }] },
+  };
+  const widget = createWidget(pageFetch({ active: chain(closed), api: QUERY_API }), {
+    projectId: "1",
+    pathname: LIST_PAGE,
+  });
+  await settle();
+
+  assert.deepEqual(visitedProps(widget).f, [{ n: "status", o: "c", v: [] }]);
+});
+
+test("sorting and grouping replace the table's", async () => {
+  const widget = createWidget(
+    pageFetch({
+      active: chain(
+        {
+          action: "set_query",
+          target: "work_packages",
+          value: { sort_by: { field: "dueDate", direction: "asc" } },
+        },
+        { action: "set_query", target: "work_packages", value: { group_by: "assignee" } }
+      ),
+      api: QUERY_API,
+    }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  const props = visitedProps(widget);
+  assert.equal(props.t, "dueDate:asc");
+  assert.equal(props.g, "assignee");
+});
+
+test("a filter can be removed and grouping cleared", async () => {
+  const urlProps = {
+    ...DEFAULT_PROPS,
+    g: "status",
+    f: [...DEFAULT_PROPS.f, { n: "assigneeOrGroup", o: "=", v: ["me"] }],
+  };
+  const everyone = {
+    action: "set_query",
+    target: "work_packages",
+    value: { remove_filters: ["assigneeOrGroup"], group_by: null },
+  };
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(everyone, "Show everyone's work packages"), api: QUERY_API }),
+    {
+      projectId: "1",
+      pathname: LIST_PAGE,
+      search: `?query_props=${encodeURIComponent(JSON.stringify(urlProps))}`,
+    }
+  );
+  await settle();
+
+  await submit(widget, "show everyone's tasks");
+
+  const props = visitedProps(widget);
+  assert.deepEqual(props.f, DEFAULT_PROPS.f);
+  assert.equal(props.g, "");
+});
+
+test("a query change with unsafe values is not applied", async () => {
+  const widget = createWidget(
+    pageFetch({
+      active: chain({
+        action: "set_query",
+        target: "work_packages",
+        value: { filters: [{ field: "status", operator: "=", values: ['1"}]'] }] },
+      }),
+      api: QUERY_API,
+    }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  assert.deepEqual(widget.visits, []);
+  assert.equal(widget.warnings.length, 1);
+});
+
+test("undoing a filter rebuilds the query without it", async () => {
+  const calls = [];
+  const rolledBack = () => calls.some((call) => call.url.endsWith("/rollback"));
+  const urlProps = { ...DEFAULT_PROPS, t: "dueDate:asc" };
+  const sortByDueDate = {
+    action: "set_query",
+    target: "work_packages",
+    value: { sort_by: { field: "dueDate", direction: "asc" } },
+  };
+  const widget = createWidget(
+    pageFetch({
+      active: () => (rolledBack() ? chain(MY_TASKS) : chain(MY_TASKS, sortByDueDate)),
+      calls,
+      api: QUERY_API,
+    }),
+    {
+      projectId: "1",
+      pathname: LIST_PAGE,
+      search: `?query_props=${encodeURIComponent(JSON.stringify(urlProps))}`,
+    }
+  );
+  await settle();
+
+  await clickUndo(widget);
+
+  const props = visitedProps(widget);
+  assert.equal(props.t, "id:asc");
+  assert.deepEqual(props.f.at(-1), { n: "assigneeOrGroup", o: "=", v: ["me"] });
+});
