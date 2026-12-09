@@ -65,7 +65,8 @@ Avoid in the demo:
 - Adding a column on a page other than the work-package list: it is added the next
   time the list opens, so show it from the list itself. Story Points only appears if
   the Backlogs module is enabled for the project.
-- Saying "to the sidebar": moving a widget only puts it at the top of the overview.
+- Saying "to the sidebar": the overview has no sidebar, so the assistant explains where
+  widgets can go and moves nothing. Use "to the bottom" or "below the news widget".
 
 Optional evidence for step 9, from the backup terminal:
 `curl -s "localhost:8000/diffs/audit?session_id=<viewer session>" | jq` shows no
