@@ -21,5 +21,21 @@
       "minimum": 1
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": { "action": { "const": "move_widget" } },
+        "required": ["action"]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "pattern": "^(top|bottom|(before|after):[a-z][a-z_]*)$"
+          }
+        }
+      }
+    }
+  ]
 }

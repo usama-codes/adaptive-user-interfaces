@@ -475,7 +475,7 @@
   {
     "capability_id": "widget_move_project_summary",
     "name": "Move the project summary widget",
-    "description": "Move the project summary widget to a different position on the overview page.",
+    "description": "Move the project summary widget on the project overview: to the top, to the bottom, or above or below another widget.",
     "category": "widget_placement",
     "required_permissions": [
       "view_project",
@@ -491,7 +491,9 @@
       "move the summary to the top",
       "move project status up",
       "move the project summary widget",
-      "reorder the project status widget"
+      "reorder the project status widget",
+      "move the project summary widget to the bottom",
+      "put the project summary widget below another widget"
     ]
   },
   {
@@ -594,7 +596,7 @@
   {
     "capability_id": "widget_move_work_package_chart",
     "name": "Move the work-package chart widget",
-    "description": "Move the work-package chart to a different position on the project overview page.",
+    "description": "Move the work-package chart widget on the project overview: to the top, to the bottom, or above or below another widget.",
     "category": "widget_placement",
     "required_permissions": [
       "view_project",
@@ -609,13 +611,15 @@
       "put the work package graph first",
       "move the chart widget to the top",
       "move the project timeline widget",
-      "reorder the work package chart widget"
+      "reorder the work package chart widget",
+      "move the work-package chart widget to the bottom",
+      "put the work-package chart widget below another widget"
     ]
   },
   {
     "capability_id": "widget_move_project_description",
     "name": "Move the project description widget",
-    "description": "Move the project description widget to a different position on the overview page.",
+    "description": "Move the project description widget on the project overview: to the top, to the bottom, or above or below another widget.",
     "category": "widget_placement",
     "required_permissions": [
       "view_project",
@@ -630,7 +634,9 @@
       "put the description first",
       "move the description widget to the top",
       "move the project description widget",
-      "reorder the description widget"
+      "reorder the description widget",
+      "move the project description widget to the bottom",
+      "put the project description widget below another widget"
     ]
   },
   {
@@ -1692,7 +1698,7 @@
   {
     "capability_id": "widget_move_subitems",
     "name": "Move the Subitems widget",
-    "description": "Move the Subitems widget to the top of the project overview.",
+    "description": "Move the Subitems widget on the project overview: to the top, to the bottom, or above or below another widget.",
     "category": "widget_placement",
     "required_permissions": [
       "view_project",
@@ -1704,7 +1710,9 @@
     },
     "examples": [
       "move the subitems widget",
-      "put the subprojects widget at the top of the overview"
+      "put the subprojects widget at the top of the overview",
+      "move the subitems widget to the bottom",
+      "put the subitems widget below another widget"
     ]
   },
   {
@@ -1751,7 +1759,7 @@
   {
     "capability_id": "widget_move_meetings",
     "name": "Move the Meetings widget",
-    "description": "Move the Meetings widget to the top of the project overview.",
+    "description": "Move the Meetings widget on the project overview: to the top, to the bottom, or above or below another widget.",
     "category": "widget_placement",
     "required_permissions": [
       "view_project",
@@ -1763,7 +1771,9 @@
     },
     "examples": [
       "move the meetings widget",
-      "put the meetings widget at the top of the overview"
+      "put the meetings widget at the top of the overview",
+      "move the meetings widget to the bottom",
+      "put the meetings widget below another widget"
     ]
   },
   {
@@ -1809,7 +1819,7 @@
   {
     "capability_id": "widget_move_members",
     "name": "Move the Members widget",
-    "description": "Move the Members widget to the top of the project overview.",
+    "description": "Move the Members widget on the project overview: to the top, to the bottom, or above or below another widget.",
     "category": "widget_placement",
     "required_permissions": [
       "view_project",
@@ -1821,7 +1831,9 @@
     },
     "examples": [
       "move the members widget",
-      "put the members widget at the top of the overview"
+      "put the members widget at the top of the overview",
+      "move the members widget to the bottom",
+      "put the members widget below another widget"
     ]
   },
   {
@@ -1868,7 +1880,7 @@
   {
     "capability_id": "widget_move_news",
     "name": "Move the News widget",
-    "description": "Move the News widget to the top of the project overview.",
+    "description": "Move the News widget on the project overview: to the top, to the bottom, or above or below another widget.",
     "category": "widget_placement",
     "required_permissions": [
       "view_project",
@@ -1880,7 +1892,9 @@
     },
     "examples": [
       "move the news widget",
-      "put the news widget at the top of the overview"
+      "put the news widget at the top of the overview",
+      "move the news widget to the bottom",
+      "put the news widget below another widget"
     ]
   },
   {
@@ -1926,7 +1940,7 @@
   {
     "capability_id": "widget_move_budget_totals",
     "name": "Move the Budget totals widget",
-    "description": "Move the Budget totals widget to the top of the project overview.",
+    "description": "Move the Budget totals widget on the project overview: to the top, to the bottom, or above or below another widget.",
     "category": "widget_placement",
     "required_permissions": [
       "view_project",
@@ -1938,7 +1952,9 @@
     },
     "examples": [
       "move the budget totals widget",
-      "put the budget totals at the top of the overview"
+      "put the budget totals at the top of the overview",
+      "move the budget totals widget to the bottom",
+      "put the budget totals widget below another widget"
     ]
   },
   {
@@ -1984,7 +2000,7 @@
   {
     "capability_id": "widget_move_budget_by_cost_type",
     "name": "Move the Budget by cost type widget",
-    "description": "Move the Budget by cost type widget to the top of the project overview.",
+    "description": "Move the Budget by cost type widget on the project overview: to the top, to the bottom, or above or below another widget.",
     "category": "widget_placement",
     "required_permissions": [
       "view_project",
@@ -1996,7 +2012,9 @@
     },
     "examples": [
       "move the budget by cost type widget",
-      "put the budget by cost type widget at the top of the overview"
+      "put the budget by cost type widget at the top of the overview",
+      "move the budget by cost type widget to the bottom",
+      "put the budget by cost type widget below another widget"
     ]
   },
   {
@@ -2042,7 +2060,7 @@
   {
     "capability_id": "widget_move_actual_costs",
     "name": "Move the Actual costs by month widget",
-    "description": "Move the Actual costs by month widget to the top of the project overview.",
+    "description": "Move the Actual costs by month widget on the project overview: to the top, to the bottom, or above or below another widget.",
     "category": "widget_placement",
     "required_permissions": [
       "view_project",
@@ -2054,7 +2072,9 @@
     },
     "examples": [
       "move the actual costs widget",
-      "put the actual costs by month widget at the top of the overview"
+      "put the actual costs by month widget at the top of the overview",
+      "move the actual costs by month widget to the bottom",
+      "put the actual costs by month widget below another widget"
     ]
   }
 ]
