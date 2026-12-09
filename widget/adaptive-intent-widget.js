@@ -26,6 +26,92 @@
     board: "boards",
     calendar: "calendars",
   };
+  const WORK_PACKAGE_LIST_PATH = /^\/projects\/[^/]+\/work_packages\/?$/;
+  const API_HEADERS = {
+    Accept: "application/hal+json",
+    "X-Requested-With": "XMLHttpRequest",
+  };
+  // A navigation we started is not repeated within this time, so a page that
+  // drops query_props from its URL cannot send us into a reload loop.
+  const QUERY_RETRY_MS = 10000;
+
+  function lastSegment(href) {
+    if (typeof href !== "string") {
+      return null;
+    }
+
+    const segment = href.split("?")[0].split("/").pop();
+    return segment ? decodeURIComponent(segment) : null;
+  }
+
+  function filterValues(filter) {
+    const links = filter._links?.values;
+
+    if (Array.isArray(links) && links.length > 0) {
+      return links.map((link) => lastSegment(link.href)).filter((v) => v !== null);
+    }
+
+    return (Array.isArray(filter.values) ? filter.values : []).map((value) =>
+      typeof value === "boolean" ? (value ? "t" : "f") : String(value)
+    );
+  }
+
+  // Converts an API v3 query into the query_props the work-package list reads
+  // from its URL.
+  function queryProps(query) {
+    const links = query?._links ?? {};
+    const props = {
+      c: (links.columns ?? []).map((link) => lastSegment(link.href)).filter(Boolean),
+      hi: Boolean(query?.showHierarchies),
+      g: lastSegment(links.groupBy?.href) ?? "",
+      t: (links.sortBy ?? [])
+        .map((link) => (lastSegment(link.href) ?? "").replace(/-(asc|desc)$/, ":$1"))
+        .filter(Boolean)
+        .join(","),
+      f: (query?.filters ?? [])
+        .map((filter) => ({
+          n: lastSegment(filter._links?.filter?.href),
+          o: lastSegment(filter._links?.operator?.href),
+          v: filterValues(filter),
+        }))
+        .filter((filter) => filter.n && filter.o),
+    };
+
+    if (query?.sums) props.s = true;
+    if (typeof query?.includeSubprojects === "boolean") {
+      props.is = query.includeSubprojects;
+    }
+
+    return props;
+  }
+
+  function hasQueryChanges(state) {
+    return [...state.columns.values()].some((visible) => visible);
+  }
+
+  function changesQuery(change) {
+    return change?.action === "set_column_visibility" && change.value === true;
+  }
+
+  function withQueryChanges(props, state, allowedColumns) {
+    const next = { ...props, c: [...(props.c ?? [])] };
+    const unavailable = [];
+
+    state.columns.forEach(function (visible, column) {
+      if (!visible || next.c.includes(column)) {
+        return;
+      }
+
+      if (allowedColumns && !allowedColumns.has(column)) {
+        unavailable.push(column);
+        return;
+      }
+
+      next.c.push(column);
+    });
+
+    return { props: next, unavailable: unavailable };
+  }
 
   function widgetBoxId(target) {
     if (WIDGET_BOX_IDS[target]) {
@@ -47,10 +133,15 @@
         return null;
       }
 
+      // Map#set keeps a column's first position, so delete first: the column
+      // shown last is added to the table last.
+      state.columns.delete(column);
       state.columns.set(column, change.value);
       return {
         selector: `.wp-table--cell-td.${column}`,
         page: "work packages table",
+        column: column,
+        query: change.value,
       };
     },
 
@@ -446,7 +537,117 @@
       return result;
     }
 
-    async function restoreActiveChanges() {
+    function urlParam(name) {
+      return new URLSearchParams(location.search ?? "").get(name);
+    }
+
+    function urlQueryProps() {
+      try {
+        const raw = urlParam("query_props");
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    async function fetchApi(path) {
+      const response = await fetch(path, {
+        method: "GET",
+        credentials: "same-origin",
+        headers: API_HEADERS,
+      });
+
+      if (!response.ok) {
+        throw new Error("QUERY_UNAVAILABLE");
+      }
+
+      return response.json();
+    }
+
+    async function savedQueryProps() {
+      const queryId = urlParam("query_id");
+      const path = /^\d+$/.test(queryId ?? "")
+        ? `/api/v3/queries/${queryId}`
+        : `/api/v3/projects/${projectId}/queries/default`;
+
+      return queryProps(await fetchApi(path));
+    }
+
+    async function allowedColumns() {
+      const schema = await fetchApi(`/api/v3/projects/${projectId}/queries/schema`);
+      const allowed = schema?.columns?._links?.allowedValues;
+
+      return Array.isArray(allowed)
+        ? new Set(allowed.map((link) => lastSegment(link.href)))
+        : null;
+    }
+
+    function recentlyVisited(url) {
+      try {
+        const last = JSON.parse(sessionStorage.getItem("aiw-query-visit") ?? "null");
+        return last?.url === url && Date.now() - last.at < QUERY_RETRY_MS;
+      } catch {
+        return false;
+      }
+    }
+
+    function visitReplacing(url) {
+      try {
+        sessionStorage.setItem("aiw-query-visit", JSON.stringify({ url, at: Date.now() }));
+      } catch {
+        // Without storage the loop guard is off; the visit still happens.
+      }
+
+      if (typeof Turbo !== "undefined" && typeof Turbo.visit === "function") {
+        Turbo.visit(url, { action: "replace" });
+      } else {
+        location.replace(url);
+      }
+    }
+
+    // Columns that are not in the table are added through the query in the
+    // URL, which the work-package list reloads from. `mode` is "load" (keep a
+    // query already in the URL), "change" (add to it) or "undo" (rebuild it
+    // from the saved query).
+    async function syncWorkPackageQuery(mode) {
+      const pathname = typeof location !== "undefined" ? location.pathname : "";
+
+      if (!hasProject || !WORK_PACKAGE_LIST_PATH.test(pathname ?? "")) {
+        return { status: "elsewhere", unavailable: [] };
+      }
+
+      const { state } = buildUiState(appliedChanges);
+      const fromUrl = urlQueryProps();
+
+      if (mode === "load" && (fromUrl || !hasQueryChanges(state))) {
+        return { status: "unchanged", unavailable: [] };
+      }
+
+      const base = mode === "change" && fromUrl ? fromUrl : await savedQueryProps();
+      const { props, unavailable } = withQueryChanges(base, state, await allowedColumns());
+      const target = JSON.stringify(props);
+      const unchanged = target === JSON.stringify(base);
+
+      if (target === JSON.stringify(fromUrl) || (unchanged && !(mode === "undo" && fromUrl))) {
+        return { status: "unchanged", unavailable: unavailable };
+      }
+
+      const params = new URLSearchParams();
+      const queryId = urlParam("query_id");
+      if (queryId) params.set("query_id", queryId);
+      if (!unchanged) params.set("query_props", target);
+      const search = params.toString();
+      const url = search ? `${pathname}?${search}` : pathname;
+
+      if (mode === "load" && recentlyVisited(url)) {
+        return { status: "unchanged", unavailable: unavailable };
+      }
+
+      visitReplacing(url);
+      return { status: "applied", unavailable: unavailable };
+    }
+
+    async function restoreActiveChanges(mode = "load") {
       const response = await sendWithSession(function (sessionId) {
         return getJson(
           `/diffs/active?session_id=${encodeURIComponent(sessionId)}`
@@ -462,6 +663,9 @@
         ? active.diffs.map((diff) => diff.payload)
         : [];
       renderUiState(appliedChanges);
+      await syncWorkPackageQuery(mode).catch(function (error) {
+        console.warn("Adaptive assistant could not update the work packages table", error);
+      });
     }
 
     function isOnPage(selector) {
@@ -491,13 +695,33 @@
       return true;
     }
 
-    function applyApprovedChange(change, versionId, description) {
+    async function applyApprovedChange(change, versionId, description) {
       appliedChanges = appliedChanges.concat([change]);
       const { latest } = renderUiState(appliedChanges);
       const version = versionId ? ` (version ${versionId.slice(0, 8)})` : "";
 
       if (!latest) {
         return `Saved "${description}"${version}, but I can't apply that kind of change yet.`;
+      }
+
+      if (latest.query) {
+        let result;
+
+        try {
+          result = await syncWorkPackageQuery("change");
+        } catch {
+          return `Saved "${description}"${version}, but I couldn't update the work packages table. Reload the page to see it.`;
+        }
+
+        if (latest.column && result.unavailable.includes(latest.column)) {
+          return `Saved "${description}"${version}, but that column isn't available in this project.`;
+        }
+
+        if (result.status === "elsewhere") {
+          return `Done: ${description}${version}. You'll see it on the ${latest.page}.`;
+        }
+
+        return `Done: ${description}${version}.`;
       }
 
       if (latest.navigateTo) {
@@ -557,7 +781,7 @@
       );
     }
 
-    function displayIntentResult(data) {
+    async function displayIntentResult(data) {
       if (!data || typeof data.status !== "string") {
         appendMessage(
           "I couldn't interpret the assistant's response. Please try again.",
@@ -583,7 +807,7 @@
 
         appendMessage(
           data.ui_change && typeof data.ui_change === "object"
-            ? applyApprovedChange(data.ui_change, data.version_id, capability.name)
+            ? await applyApprovedChange(data.ui_change, data.version_id, capability.name)
             : `${capability.name}: ${capability.description}`,
           "assistant"
         );
@@ -656,7 +880,7 @@
 
       try {
         const result = await submitIntent(message);
-        displayIntentResult(result);
+        await displayIntentResult(result);
       } catch (error) {
         appendMessage(getUserFriendlyError(error), "assistant");
         input.value = message;
@@ -679,7 +903,8 @@
         let refreshFailed = false;
 
         if (result.status === "undone") {
-          await restoreActiveChanges().catch(function () {
+          const mode = changesQuery(result.undoneChange) ? "undo" : "load";
+          await restoreActiveChanges(mode).catch(function () {
             refreshFailed = true;
           });
         }

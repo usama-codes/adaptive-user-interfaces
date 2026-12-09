@@ -94,6 +94,7 @@ function createWidget(
     userAssertion,
     pageSelectors = [],
     pathname = "/projects/demo/overview",
+    search = "",
     headChildren = [],
   } = {}
 ) {
@@ -126,7 +127,13 @@ function createWidget(
   vm.runInNewContext(widgetSource, {
     document,
     fetch: fetchMock,
-    location: { pathname, assign: (url) => visits.push(url) },
+    location: {
+      pathname,
+      search,
+      assign: (url) => visits.push(url),
+      replace: (url) => visits.push(url),
+    },
+    URLSearchParams,
     Turbo: { visit: (url) => visits.push(url) },
     console: { error() {}, warn: (...args) => warnings.push(args) },
   });
@@ -648,9 +655,14 @@ function approvedIntent(uiChange, name = "Hide the Assignee column") {
   });
 }
 
-function pageFetch({ active = chain(), intent, calls = [] } = {}) {
+function pageFetch({ active = chain(), intent, calls = [], api = {} } = {}) {
   return async (url, options = {}) => {
     calls.push({ url, method: options.method });
+
+    if (url.startsWith("/api/v3/")) {
+      if (!(url in api)) throw new Error(`unexpected API request ${url}`);
+      return createResponse(api[url]);
+    }
 
     if (url.endsWith("/session")) return sessionResponse();
     if (url.includes("/diffs/active")) {
@@ -914,4 +926,193 @@ test("undoing another change does not navigate", async () => {
   await clickUndo(widget);
 
   assert.deepEqual(widget.visits, []);
+});
+
+const LIST_PAGE = "/projects/demo/work_packages";
+const SHOW_POINTS = { action: "set_column_visibility", target: "storyPoints", value: true };
+const DEFAULT_QUERY = {
+  showHierarchies: true,
+  sums: false,
+  includeSubprojects: true,
+  filters: [
+    {
+      _links: {
+        filter: { href: "/api/v3/queries/filters/status" },
+        operator: { href: "/api/v3/queries/operators/o" },
+        values: [],
+      },
+    },
+  ],
+  _links: {
+    columns: ["id", "subject", "type", "status", "assignee"].map((id) => ({
+      href: `/api/v3/queries/columns/${id}`,
+    })),
+    sortBy: [{ href: "/api/v3/queries/sort_bys/id-asc" }],
+    groupBy: { href: null },
+  },
+};
+const DEFAULT_PROPS = {
+  c: ["id", "subject", "type", "status", "assignee"],
+  hi: true,
+  g: "",
+  t: "id:asc",
+  f: [{ n: "status", o: "o", v: [] }],
+  is: true,
+};
+const QUERY_SCHEMA = {
+  columns: {
+    _links: {
+      allowedValues: ["id", "subject", "type", "status", "assignee", "storyPoints"].map(
+        (id) => ({ href: `/api/v3/queries/columns/${id}` })
+      ),
+    },
+  },
+};
+const QUERY_API = {
+  "/api/v3/projects/1/queries/default": DEFAULT_QUERY,
+  "/api/v3/projects/1/queries/schema": QUERY_SCHEMA,
+};
+
+function visitedProps(widget) {
+  assert.equal(widget.visits.length, 1);
+  const url = new URL(widget.visits[0], "http://openproject.local");
+  assert.equal(url.pathname, LIST_PAGE);
+  return JSON.parse(url.searchParams.get("query_props"));
+}
+
+test("showing a column that is not in the table adds it to the query", async () => {
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(SHOW_POINTS, "Show the Story Points column"), api: QUERY_API }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+  assert.deepEqual(widget.visits, []);
+
+  await submit(widget, "need points on the table");
+
+  assert.deepEqual(visitedProps(widget), {
+    ...DEFAULT_PROPS,
+    c: [...DEFAULT_PROPS.c, "storyPoints"],
+  });
+  assert.ok(
+    messageTexts(widget).includes("Done: Show the Story Points column (version 0d3c7a2e).")
+  );
+});
+
+test("a shown column is added again when the list is opened later", async () => {
+  const widget = createWidget(pageFetch({ active: chain(SHOW_POINTS), api: QUERY_API }), {
+    projectId: "1",
+    pathname: LIST_PAGE,
+  });
+  await settle();
+
+  assert.deepEqual(visitedProps(widget).c, [...DEFAULT_PROPS.c, "storyPoints"]);
+});
+
+test("a query already in the URL is kept on page load", async () => {
+  const calls = [];
+  const search = `?query_props=${encodeURIComponent(JSON.stringify(DEFAULT_PROPS))}`;
+  const widget = createWidget(pageFetch({ active: chain(SHOW_POINTS), calls }), {
+    projectId: "1",
+    pathname: LIST_PAGE,
+    search,
+  });
+  await settle();
+
+  assert.deepEqual(widget.visits, []);
+  assert.ok(!calls.some((call) => call.url.startsWith("/api/v3/")));
+});
+
+test("a new column is added to the query already in the URL", async () => {
+  const urlProps = { ...DEFAULT_PROPS, g: "status" };
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(SHOW_POINTS, "Show the Story Points column"), api: QUERY_API }),
+    {
+      projectId: "1",
+      pathname: LIST_PAGE,
+      search: `?query_props=${encodeURIComponent(JSON.stringify(urlProps))}`,
+    }
+  );
+  await settle();
+
+  await submit(widget, "add story points");
+
+  assert.deepEqual(visitedProps(widget), { ...urlProps, c: [...urlProps.c, "storyPoints"] });
+});
+
+test("showing a column that is already in the table does not reload", async () => {
+  const showStatus = { action: "set_column_visibility", target: "status", value: true };
+  const widget = createWidget(
+    pageFetch({
+      active: chain({ ...showStatus, value: false }),
+      intent: approvedIntent(showStatus, "Show the Status column"),
+      api: QUERY_API,
+    }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  await submit(widget, "show status again");
+
+  assert.deepEqual(widget.visits, []);
+  assert.doesNotMatch(widget.appliedCss(), /status/);
+  assert.ok(messageTexts(widget).includes("Done: Show the Status column (version 0d3c7a2e)."));
+});
+
+test("a column the project does not offer is not added", async () => {
+  const showBudget = { action: "set_column_visibility", target: "budget", value: true };
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(showBudget, "Show the Budget column"), api: QUERY_API }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  await submit(widget, "add the budget column");
+
+  assert.deepEqual(widget.visits, []);
+  assert.ok(
+    messageTexts(widget).includes(
+      'Saved "Show the Budget column" (version 0d3c7a2e), but that column isn\'t available in this project.'
+    )
+  );
+});
+
+test("showing a column on another page says where it will show", async () => {
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(SHOW_POINTS, "Show the Story Points column") }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  await submit(widget, "need points on the table");
+
+  assert.deepEqual(widget.visits, []);
+  assert.ok(
+    messageTexts(widget).includes(
+      "Done: Show the Story Points column (version 0d3c7a2e). You'll see it on the work packages table."
+    )
+  );
+});
+
+test("undoing an added column reloads the list without it", async () => {
+  const calls = [];
+  const rolledBack = () => calls.some((call) => call.url.endsWith("/rollback"));
+  const withPoints = { ...DEFAULT_PROPS, c: [...DEFAULT_PROPS.c, "storyPoints"] };
+  const widget = createWidget(
+    pageFetch({
+      active: () => (rolledBack() ? chain() : chain(SHOW_POINTS)),
+      calls,
+      api: QUERY_API,
+    }),
+    {
+      projectId: "1",
+      pathname: LIST_PAGE,
+      search: `?query_props=${encodeURIComponent(JSON.stringify(withPoints))}`,
+    }
+  );
+  await settle();
+
+  await clickUndo(widget);
+
+  assert.deepEqual(widget.visits, [LIST_PAGE]);
 });
