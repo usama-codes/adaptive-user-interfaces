@@ -1286,6 +1286,8 @@ test("sorting and grouping replace the table's", async () => {
   const props = visitedProps(widget);
   assert.equal(props.t, "dueDate:asc");
   assert.equal(props.g, "assignee");
+  // The default query shows hierarchies, which OpenProject cannot group.
+  assert.equal(props.hi, false);
 });
 
 test("a filter can be removed and grouping cleared", async () => {
@@ -1362,4 +1364,160 @@ test("undoing a filter rebuilds the query without it", async () => {
   const props = visitedProps(widget);
   assert.equal(props.t, "id:asc");
   assert.deepEqual(props.f.at(-1), { n: "assigneeOrGroup", o: "=", v: ["me"] });
+});
+
+const OVERDUE = {
+  action: "set_query",
+  target: "work_packages",
+  value: { filters: [{ field: "dueDate", operator: "<t-", values: ["1"] }] },
+};
+const SORT_BY_DUE_DATE = {
+  action: "set_query",
+  target: "work_packages",
+  value: { sort_by: { field: "dueDate", direction: "asc" } },
+};
+const HIDE_TYPE = { action: "set_column_visibility", target: "type", value: false };
+const FOCUS = {
+  action: "composite",
+  target: "view",
+  steps: [MY_TASKS, OVERDUE, SORT_BY_DUE_DATE, HIDE_TYPE],
+};
+const FOCUS_STEPS =
+  "Show only my work packages; Show overdue work packages; Sort work packages by due date; Hide the Type column";
+
+function compositeIntent(uiChange, name, description) {
+  return intentResponse("ok", {
+    capability: { name, description },
+    version_id: VERSION_2,
+    ui_change: uiChange,
+  });
+}
+
+test("a composite applies every step and lists them in the reply", async () => {
+  const widget = createWidget(
+    pageFetch({
+      intent: compositeIntent(FOCUS, "Focus on my overdue work", FOCUS_STEPS),
+      api: QUERY_API,
+    }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  await submit(widget, "focus mode for my overdue tasks");
+
+  const props = visitedProps(widget);
+  assert.deepEqual(props.f, [
+    { n: "status", o: "o", v: [] },
+    { n: "assigneeOrGroup", o: "=", v: ["me"] },
+    { n: "dueDate", o: "<t-", v: ["1"] },
+  ]);
+  assert.equal(props.t, "dueDate:asc");
+  assert.match(widget.appliedCss(), /\.wp-table--cell-td\.type/);
+  assert.ok(
+    messageTexts(widget).includes(
+      `Done: Focus on my overdue work (version 0d3c7a2e). Changed: ${FOCUS_STEPS}.`
+    )
+  );
+});
+
+test("a composite is replayed on load", async () => {
+  const widget = createWidget(pageFetch({ active: chain(FOCUS), api: QUERY_API }), {
+    projectId: "1",
+    pathname: LIST_PAGE,
+  });
+  await settle();
+
+  assert.equal(visitedProps(widget).t, "dueDate:asc");
+  assert.match(widget.appliedCss(), /\.wp-table--cell-td\.type/);
+  assert.deepEqual(widget.warnings, []);
+});
+
+test("a composite with a step the widget cannot apply changes nothing", async () => {
+  const widget = createWidget(
+    pageFetch({
+      active: chain({
+        action: "composite",
+        target: "view",
+        steps: [HIDE_TYPE, { action: "teleport", target: "everything" }],
+      }),
+    }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  assert.equal(widget.appliedCss(), "");
+  assert.equal(widget.warnings.length, 1);
+});
+
+test("a composite inside a composite is not applied", async () => {
+  const widget = createWidget(
+    pageFetch({
+      active: chain({
+        action: "composite",
+        target: "view",
+        steps: [HIDE_TYPE, { action: "composite", target: "view", steps: [HIDE_ASSIGNEE] }],
+      }),
+    }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  assert.equal(widget.appliedCss(), "");
+  assert.equal(widget.warnings.length, 1);
+});
+
+test("one undo removes every step of a composite", async () => {
+  const calls = [];
+  const rolledBack = () => calls.some((call) => call.url.endsWith("/rollback"));
+  const focusProps = {
+    ...DEFAULT_PROPS,
+    t: "dueDate:asc",
+    f: [...DEFAULT_PROPS.f, { n: "assigneeOrGroup", o: "=", v: ["me"] }],
+  };
+  const widget = createWidget(
+    pageFetch({
+      active: () => (rolledBack() ? chain() : chain(FOCUS)),
+      calls,
+      api: QUERY_API,
+    }),
+    {
+      projectId: "1",
+      pathname: LIST_PAGE,
+      search: `?query_props=${encodeURIComponent(JSON.stringify(focusProps))}`,
+    }
+  );
+  await settle();
+  assert.match(widget.appliedCss(), /type/);
+
+  await clickUndo(widget);
+
+  assert.equal(calls.filter((call) => call.url.endsWith("/rollback")).length, 1);
+  assert.equal(widget.appliedCss(), "");
+  assert.deepEqual(widget.visits, [LIST_PAGE]);
+});
+
+test("a composite that switches view navigates, and undoing it goes back", async () => {
+  const boardView = {
+    action: "composite",
+    target: "view",
+    steps: [HIDE_TYPE, BOARD],
+  };
+  const widget = createWidget(
+    pageFetch({
+      intent: compositeIntent(boardView, "Board without types", "Hide the Type column; Board view"),
+    }),
+    { projectId: "1", pathname: "/projects/demo/work_packages" }
+  );
+  await settle();
+
+  await submit(widget, "a board view without the type column");
+  assert.deepEqual(widget.visits, ["/projects/demo/boards"]);
+
+  const reloaded = createWidget(pageFetch({ active: chain(GANTT, boardView) }), {
+    projectId: "1",
+  });
+  await settle();
+
+  await clickUndo(reloaded);
+  assert.deepEqual(reloaded.visits, ["/projects/demo/gantt"]);
 });

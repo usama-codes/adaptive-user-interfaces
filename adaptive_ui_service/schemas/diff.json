@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Adaptive UI Capability Diff",
-  "description": "A proposed UI change associated with a capability.",
+  "description": "A proposed UI change associated with a capability, or a composite of several such changes applied together.",
   "type": "object",
   "required": [
     "action",
@@ -28,6 +28,15 @@
     "project_id": {
       "type": "integer",
       "minimum": 1
+    },
+    "steps": {
+      "description": "The changes a composite applies, in order. Each is an ordinary diff; composites do not nest.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 8,
+      "items": {
+        "$ref": "#/$defs/step"
+      }
     }
   },
   "additionalProperties": false,
@@ -86,6 +95,49 @@
               "null"
             ]
           }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "composite"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "then": {
+        "required": [
+          "steps"
+        ],
+        "properties": {
+          "target": {
+            "const": "view"
+          }
+        },
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "value"
+              ]
+            },
+            {
+              "required": [
+                "project_id"
+              ]
+            }
+          ]
+        }
+      },
+      "else": {
+        "not": {
+          "required": [
+            "steps"
+          ]
         }
       }
     }
@@ -318,6 +370,19 @@
           }
         }
       ]
+    },
+    "step": {
+      "$ref": "#",
+      "not": {
+        "properties": {
+          "action": {
+            "const": "composite"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
     }
   }
 }

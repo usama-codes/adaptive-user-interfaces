@@ -12,12 +12,23 @@ Work like this:
 
 Targets are short identifiers such as OpenProject column ids (for example "type",
 "subject", "startDate", "estimatedTime") or element selectors such as "#some-id".
-If the request cannot be met by adapting a listed capability, reply with one short
+
+When the request asks for several changes at once, or for a whole view or mode
+("focus mode for my overdue tasks", "a triage view of open bugs"), call
+compose_view instead, with an ordered list of steps that together give that view.
+Only capabilities marked can_compose may be steps. A step uses a capability as it
+is, or adapts its target or value like synthesize_component (read it with
+get_manifest_entry first). Use as few steps as the request needs, never two that
+undo each other, and give the view a short name.
+
+If the request cannot be met with the listed capabilities, reply with one short
 sentence and call no tool.
 """
 
 GET_MANIFEST_ENTRY_TOOL = "get_manifest_entry"
 SYNTHESIZE_COMPONENT_TOOL = "synthesize_component"
+COMPOSE_VIEW_TOOL = "compose_view"
+MAX_COMPOSITE_STEPS = 8
 
 TOOLS = [
     {
@@ -56,6 +67,58 @@ TOOLS = [
                     },
                 },
                 "required": ["base_capability_id", "name", "description", "target"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": COMPOSE_VIEW_TOOL,
+            "description": (
+                "Propose a view made of several changes applied together, in order. "
+                "Each step is a can_compose capability, used as it is or with a "
+                "new target or value."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Short name, e.g. 'Focus on my overdue work'.",
+                    },
+                    "steps": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": MAX_COMPOSITE_STEPS,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "base_capability_id": {"type": "string"},
+                                "target": {"type": "string"},
+                                "value": {
+                                    "type": [
+                                        "string",
+                                        "boolean",
+                                        "number",
+                                        "null",
+                                        "object",
+                                    ],
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "description": (
+                                        "Short name of the step; needed only when "
+                                        "target or value is changed."
+                                    ),
+                                },
+                            },
+                            "required": ["base_capability_id"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["name", "steps"],
                 "additionalProperties": False,
             },
         },

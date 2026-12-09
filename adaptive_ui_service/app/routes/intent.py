@@ -18,6 +18,7 @@ from adaptive_ui_service.app.core.session import (
 from adaptive_ui_service.app.models.capability import Capability
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
 from adaptive_ui_service.app.services import (
+    composite_requests,
     diff_store_service,
     governance_service,
     normalization_service,
@@ -60,6 +61,12 @@ class IntentResponse(BaseModel):
 
 def _elapsed_ms(start_time: float) -> float:
     return round((time.perf_counter() - start_time) * 1000, 2)
+
+
+def _composite_steps(decision: router_service.RouteDecision) -> int:
+    if decision.status != "ok" or decision.capability is None:
+        return 0
+    return len(decision.capability.ui_change.get("steps") or [])
 
 
 def _build_user_context(capabilities: list[Capability]) -> dict[str, Any]:
@@ -118,11 +125,26 @@ async def receive_intent(
         candidates,
         project_scope,
     )
-    direct_match = fast_path_service.direct_match(safe_candidates)
     governance_ms = _elapsed_ms(governance_start)
 
+    # A request for several changes would match only one of them here, so it
+    # goes straight to the slow path, which can compose them.
+    settings = config.get_settings()
+    composite_check_start = time.perf_counter()
+    several_changes = settings.slow_path_enabled and await run_in_threadpool(
+        composite_requests.looks_composite,
+        body.raw_text,
+        fast_path_service.retrieve_candidates,
+    )
+    composite_check_ms = _elapsed_ms(composite_check_start)
+    direct_match = (
+        None if several_changes else fast_path_service.direct_match(safe_candidates)
+    )
+
     normalize_ms = 0.0
-    if direct_match is not None:
+    if several_changes:
+        intent = router_service.intent_for_several_changes()
+    elif direct_match is not None:
         intent = router_service.intent_for_match(direct_match)
     else:
         normalize_start = time.perf_counter()
@@ -142,7 +164,14 @@ async def receive_intent(
     decision: router_service.RouteDecision | None = None
     executable = intent.get("action") not in router_service.NON_EXECUTABLE_ACTIONS
 
-    if executable and candidates and not safe_candidates:
+    if several_changes:
+        decision = router_service.RouteDecision(
+            status="fallback",
+            intent=intent,
+            capability=None,
+            message=normalization_service.FALLBACK_MESSAGE,
+        )
+    elif executable and candidates and not safe_candidates:
         # The top candidate fails gate 1 or 2, so govern() never reaches the
         # permission gate and the empty permission set is not evaluated.
         verdict = await run_in_threadpool(
@@ -187,16 +216,20 @@ async def receive_intent(
         )
         route_ms = _elapsed_ms(route_start)
 
-    # Slow path: adapt an existing capability when the fast path missed. Its
-    # proposal goes through the same governance gates before anything is stored.
-    settings = config.get_settings()
+    # Slow path: adapt or compose existing capabilities when the fast path
+    # missed. Its proposal goes through the same governance gates before
+    # anything is stored.
     slow_path_ms = 0.0
     slow_path_used = False
     if settings.slow_path_enabled and router_service.wants_slow_path(decision):
         slow_path_used = True
         slow_path_start = time.perf_counter()
         proposal = await synthesize_slow_path(
-            body.raw_text, capabilities, candidates, settings
+            body.raw_text,
+            capabilities,
+            candidates,
+            settings,
+            several_changes=several_changes,
         )
         if proposal is None:
             decision = router_service.RouteDecision(
@@ -241,9 +274,12 @@ async def receive_intent(
         status=decision.status,
         llm_skipped=direct_match is not None,
         slow_path_used=slow_path_used,
+        several_changes=several_changes,
+        composite_steps=_composite_steps(decision),
         session_ms=session_ms,
         normalize_ms=normalize_ms,
         governance_ms=governance_ms,
+        composite_check_ms=composite_check_ms,
         permissions_ms=permissions_ms,
         route_ms=route_ms,
         slow_path_ms=slow_path_ms,

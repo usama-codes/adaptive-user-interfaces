@@ -32,6 +32,7 @@ SUPPORTED_ACTIONS = frozenset(
         "manage_custom_field_columns",
         "move_widget",
         "set_query",
+        "composite",
         "reorder_sections",
         "hide_inactive_modules",
         "manage_widget",
@@ -105,6 +106,9 @@ def classify_safety(
 
     action = diff["action"]
 
+    if action == "composite":
+        return _classify_steps(diff["steps"], project_scope)
+
     if action in DESTRUCTIVE_ACTIONS:
         return GateResult(
             passed=False,
@@ -136,6 +140,18 @@ def classify_safety(
             )
 
     return GateResult(passed=True, reason="Action passed the safety checks.")
+
+
+def _classify_steps(
+    steps: Sequence[dict[str, Any]],
+    project_scope: Collection[int] | None,
+) -> GateResult:
+    """A composite is safe only if every step is; one unsafe step rejects all."""
+    for index, step in enumerate(steps, start=1):
+        result = classify_safety(step, project_scope=project_scope)
+        if not result.passed:
+            return GateResult(passed=False, reason=f"Step {index}: {result.reason}")
+    return GateResult(passed=True, reason="Every step passed the safety checks.")
 
 
 def run_governance_gates(

@@ -100,3 +100,14 @@ for the complete schema, gate behavior, and response contract.
 and permission gates in that order and returns `approved` only if all pass. A
 rejected proposal is logged, stores nothing, and produces `status: "rejected"`
 with a plain-language message.
+
+## Composite views (T4.4)
+
+A request for several changes at once is sent to the slow path, which builds one
+`{"action": "composite", "target": "view", "steps": [...]}` diff from actions the
+widget can apply. Every step must pass the schema and safety gates, and the user
+needs the permissions of every step. If any step fails, nothing is stored. The
+composite is stored as one version, so one Undo reverts all of it.
+
+See "Composite views (T4.4)" in
+[`adaptive_ui_service/CONTRACTS.md`](adaptive_ui_service/CONTRACTS.md).

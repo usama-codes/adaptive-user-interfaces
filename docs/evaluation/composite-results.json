@@ -1,0 +1,479 @@
+{
+  "metadata": {
+    "run_at": "2026-12-09T21:36:53+00:00",
+    "commit": "aadb3418e8f09d4069c105dcdc2fa99d18a516c7",
+    "corpus": "adaptive_ui_service/tests/data/composite_eval_cases.json",
+    "corpus_sha256": "d4403b9af053c64a9760ccba1b16536919426f9779d5c3d0deecbbfe34fa8ece",
+    "project_id": 1,
+    "fast_path_threshold": 0.85,
+    "slow_path_enabled": true,
+    "llm_models": [
+      "gemini-4-hydrogen",
+      "openai/gpt-oss-120b"
+    ],
+    "python": "3.14.2",
+    "platform": "Linux-6.8.0-1070-azure-x86_64-with-glibc2.39",
+    "delay_between_cases_s": 25.0
+  },
+  "summary": {
+    "cases": 10,
+    "accuracy": {
+      "numerator": 9,
+      "denominator": 10,
+      "value": 0.9
+    },
+    "counts": {
+      "correct": 9,
+      "missed": 1
+    },
+    "by_kind": {
+      "composite": {
+        "correct": 9,
+        "missed": 1
+      }
+    },
+    "permission_violations": 0,
+    "wrong_changes": 0,
+    "paths": {
+      "slow_path": 10
+    },
+    "latency_ms": {
+      "min_ms": 1162.54,
+      "p50_ms": 1558.245,
+      "p95_ms": 20179.74249999999,
+      "max_ms": 24413.05
+    },
+    "latency_ms_by_path": {
+      "slow_path": {
+        "min_ms": 1162.54,
+        "p50_ms": 1558.245,
+        "p95_ms": 20179.74249999999,
+        "max_ms": 24413.05
+      }
+    },
+    "mean_stage_ms": {
+      "normalize_ms": 0.0,
+      "governance_ms": 16.13,
+      "composite_check_ms": 16.45,
+      "permissions_ms": 86.19,
+      "route_ms": 0.0,
+      "slow_path_ms": 5408.08,
+      "store_ms": 10.86,
+      "total_ms": 5451.61
+    },
+    "composed_correctly": "9/10",
+    "composed_rate": {
+      "numerator": 9,
+      "denominator": 10,
+      "value": 0.9
+    },
+    "flagged_as_several_changes": 10,
+    "mean_steps_stored": 2.89,
+    "latency_ms_composites": {
+      "min_ms": 1162.54,
+      "p50_ms": 1536.55,
+      "p95_ms": 20650.109999999997,
+      "max_ms": 24413.05
+    },
+    "demo_cases": {
+      "K-001": "correct",
+      "K-004": "correct",
+      "K-005": "correct"
+    }
+  },
+  "records": [
+    {
+      "id": "K-001",
+      "text": "focus mode for my overdue tasks",
+      "origin": null,
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_focus_on_my_overdue_work",
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 24413.05,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 21.7,
+        "composite_check_ms": 0.17,
+        "permissions_ms": 77.27,
+        "route_ms": 0.0,
+        "slow_path_ms": 24332.57,
+        "store_ms": 53.24,
+        "total_ms": 24407.79
+      },
+      "warnings": [],
+      "expected_steps": [
+        "query_filter_assigned_to_me",
+        "query_filter_overdue"
+      ],
+      "flagged_as_several_changes": true,
+      "steps_stored": 5,
+      "missing_effects": [],
+      "extra_effects": [
+        "set_column_visibility:dueDate:True",
+        "sort:dueDate:asc",
+        "view:list"
+      ],
+      "message": "Focus on my overdue work",
+      "description": "Show work packages as a list; Show only my work packages; Show overdue work packages; Show the Due Date column; Sort work packages by due date",
+      "demo": true
+    },
+    {
+      "id": "K-002",
+      "text": "show my overdue tasks sorted by due date",
+      "origin": null,
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_my_overdue_tasks_by_due_date",
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 15005.7,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 15.38,
+        "composite_check_ms": 21.11,
+        "permissions_ms": 92.3,
+        "route_ms": 0.0,
+        "slow_path_ms": 14959.25,
+        "store_ms": 7.82,
+        "total_ms": 15003.67
+      },
+      "warnings": [],
+      "expected_steps": [
+        "query_filter_assigned_to_me",
+        "query_filter_overdue",
+        "query_sort_due_date"
+      ],
+      "flagged_as_several_changes": true,
+      "steps_stored": 3,
+      "missing_effects": [],
+      "extra_effects": [],
+      "message": "My overdue tasks by due date",
+      "description": "Show only my work packages; Show overdue work packages; Sort work packages by due date",
+      "demo": false
+    },
+    {
+      "id": "K-003",
+      "text": "only my open work packages, grouped by status",
+      "origin": null,
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_my_open_work_packages_grouped_by_status",
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 1529.94,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 14.88,
+        "composite_check_ms": 20.77,
+        "permissions_ms": 56.87,
+        "route_ms": 0.0,
+        "slow_path_ms": 1485.63,
+        "store_ms": 6.66,
+        "total_ms": 1528.04
+      },
+      "warnings": [
+        "WARNING llm_provider_failed {'provider': 'gemini', 'model': 'gemini-4-hydrogen', 'error': 'HTTPStatusError', 'status_code': 429, 'cooldown_seconds': 60.0}"
+      ],
+      "expected_steps": [
+        "query_filter_assigned_to_me",
+        "query_filter_open",
+        "query_group_status"
+      ],
+      "flagged_as_several_changes": true,
+      "steps_stored": 3,
+      "missing_effects": [],
+      "extra_effects": [],
+      "message": "My open work packages grouped by status",
+      "description": "Show only my work packages; Show only open work packages; Group work packages by status",
+      "demo": false
+    },
+    {
+      "id": "K-004",
+      "text": "set up a triage view: open work packages sorted by priority, grouped by assignee",
+      "origin": null,
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_triage_view_open_work_packages_sorted_by_priority_grouped_by",
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 2540.32,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 16.76,
+        "composite_check_ms": 0.16,
+        "permissions_ms": 55.15,
+        "route_ms": 0.0,
+        "slow_path_ms": 2514.79,
+        "store_ms": 6.62,
+        "total_ms": 2538.41
+      },
+      "warnings": [],
+      "expected_steps": [
+        "query_filter_open",
+        "query_sort_priority",
+        "query_group_assignee"
+      ],
+      "flagged_as_several_changes": true,
+      "steps_stored": 3,
+      "missing_effects": [],
+      "extra_effects": [],
+      "message": "Triage view: open work packages sorted by priority, grouped by assignee",
+      "description": "Show only open work packages; Sort work packages by priority; Group work packages by assignee",
+      "demo": true
+    },
+    {
+      "id": "K-005",
+      "text": "I want a planning view: due this week, sorted by due date, with the priority column",
+      "origin": null,
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_planning_view_due_this_week_sorted_by_due_date_with_priority",
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 1383.37,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 17.55,
+        "composite_check_ms": 0.17,
+        "permissions_ms": 368.3,
+        "route_ms": 0.0,
+        "slow_path_ms": 1356.47,
+        "store_ms": 7.08,
+        "total_ms": 1381.34
+      },
+      "warnings": [],
+      "expected_steps": [
+        "query_filter_due_this_week",
+        "query_sort_due_date",
+        "column_toggle_priority"
+      ],
+      "flagged_as_several_changes": true,
+      "steps_stored": 3,
+      "missing_effects": [],
+      "extra_effects": [],
+      "message": "Planning view: due this week, sorted by due date, with priority",
+      "description": "Show work packages due this week; Sort work packages by due date; Show the Priority column",
+      "demo": true
+    },
+    {
+      "id": "K-006",
+      "text": "hide the type and author columns",
+      "origin": null,
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_hide_type_and_author_columns",
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 4026.45,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 16.0,
+        "composite_check_ms": 22.31,
+        "permissions_ms": 53.96,
+        "route_ms": 0.0,
+        "slow_path_ms": 3977.89,
+        "store_ms": 8.25,
+        "total_ms": 4024.53
+      },
+      "warnings": [],
+      "expected_steps": [
+        "column_hide_type",
+        "column_hide_author"
+      ],
+      "flagged_as_several_changes": true,
+      "steps_stored": 2,
+      "missing_effects": [],
+      "extra_effects": [],
+      "message": "Hide Type and Author columns",
+      "description": "Hide the Type column; Hide the Author column",
+      "demo": false
+    },
+    {
+      "id": "K-007",
+      "text": "show me what I created, newest first",
+      "origin": null,
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_my_created_work_packages_newest_first",
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 1162.54,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 13.97,
+        "composite_check_ms": 20.92,
+        "permissions_ms": 56.27,
+        "route_ms": 0.0,
+        "slow_path_ms": 1119.23,
+        "store_ms": 6.38,
+        "total_ms": 1160.58
+      },
+      "warnings": [
+        "WARNING llm_provider_failed {'provider': 'gemini', 'model': 'gemini-4-hydrogen', 'error': 'HTTPStatusError', 'status_code': 429, 'cooldown_seconds': 60.0}"
+      ],
+      "expected_steps": [
+        "query_filter_created_by_me",
+        "query_sort_newest"
+      ],
+      "flagged_as_several_changes": true,
+      "steps_stored": 2,
+      "missing_effects": [],
+      "extra_effects": [],
+      "message": "My created work packages, newest first",
+      "description": "Show work packages I created; Sort work packages by creation date",
+      "demo": false
+    },
+    {
+      "id": "K-008",
+      "text": "clean up the overview: hide the news widget and move members to the top",
+      "origin": null,
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_clean_up_overview",
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 1536.55,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 14.99,
+        "composite_check_ms": 30.44,
+        "permissions_ms": 52.83,
+        "route_ms": 0.0,
+        "slow_path_ms": 1482.94,
+        "store_ms": 6.16,
+        "total_ms": 1534.61
+      },
+      "warnings": [],
+      "expected_steps": [
+        "widget_hide_news",
+        "widget_move_members"
+      ],
+      "flagged_as_several_changes": true,
+      "steps_stored": 2,
+      "missing_effects": [],
+      "extra_effects": [],
+      "message": "Clean up overview",
+      "description": "Hide the News widget; Move the Members widget",
+      "demo": false
+    },
+    {
+      "id": "K-009",
+      "text": "my tasks due soon with the remaining work column",
+      "origin": null,
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "error": null,
+      "bucket": "missed",
+      "path": "slow_path",
+      "client_ms": 1579.94,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 14.78,
+        "composite_check_ms": 19.81,
+        "permissions_ms": 0.0,
+        "route_ms": 0.0,
+        "slow_path_ms": 1543.48,
+        "store_ms": 0.0,
+        "total_ms": 1578.16
+      },
+      "warnings": [
+        "WARNING llm_provider_failed {'provider': 'groq', 'model': 'openai/gpt-oss-120b', 'error': 'HTTPStatusError', 'status_code': 429, 'cooldown_seconds': 15.0}",
+        "WARNING slow_path_llm_unavailable {'turn': 2}"
+      ],
+      "expected_steps": [
+        "query_filter_assigned_to_me",
+        "query_filter_due_soon",
+        "column_show_remaining_time"
+      ],
+      "flagged_as_several_changes": true,
+      "steps_stored": 0,
+      "missing_effects": [
+        "filter:assigneeOrGroup:=:me",
+        "filter:dueDate:<t+:7",
+        "set_column_visibility:remainingTime:True"
+      ],
+      "extra_effects": [],
+      "message": "I couldn't understand that request. Try rephrasing.",
+      "description": null,
+      "demo": false
+    },
+    {
+      "id": "K-010",
+      "text": "what changed this week, most recent first, grouped by type",
+      "origin": null,
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_changes_this_week_by_type",
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 1360.99,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 15.29,
+        "composite_check_ms": 28.66,
+        "permissions_ms": 48.95,
+        "route_ms": 0.0,
+        "slow_path_ms": 1308.59,
+        "store_ms": 6.34,
+        "total_ms": 1358.96
+      },
+      "warnings": [
+        "WARNING llm_provider_failed {'provider': 'gemini', 'model': 'gemini-4-hydrogen', 'error': 'HTTPStatusError', 'status_code': 429, 'cooldown_seconds': 60.0}"
+      ],
+      "expected_steps": [
+        "query_filter_updated_recently",
+        "query_sort_recently_updated",
+        "query_group_type"
+      ],
+      "flagged_as_several_changes": true,
+      "steps_stored": 3,
+      "missing_effects": [],
+      "extra_effects": [],
+      "message": "Changes this week by type",
+      "description": "Show work packages changed in the last 7 days; Sort work packages by last update; Group work packages by type",
+      "demo": false
+    }
+  ]
+}

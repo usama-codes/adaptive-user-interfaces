@@ -42,6 +42,7 @@ BASELINE_ORIGIN = "authored_baseline_18"
 STAGES = (
     "normalize_ms",
     "governance_ms",
+    "composite_check_ms",
     "permissions_ms",
     "route_ms",
     "slow_path_ms",
@@ -50,7 +51,76 @@ STAGES = (
 )
 
 
+def change_effects(ui_change: dict | None) -> set[str]:
+    """What a change does, one entry per filter, sort, grouping, column, widget
+    or view, so a composite is compared by effect rather than by how its steps
+    are split."""
+    if not ui_change:
+        return set()
+    steps = ui_change.get("steps") if ui_change.get("action") == "composite" else None
+    effects: set[str] = set()
+    for step in steps or [ui_change]:
+        action, target, value = (
+            step.get("action"),
+            step.get("target"),
+            step.get("value"),
+        )
+        if action == "set_query" and isinstance(value, dict):
+            for item in value.get("filters") or []:
+                values = ",".join(item.get("values") or [])
+                effects.add(
+                    f"filter:{item.get('field')}:{item.get('operator')}:{values}"
+                )
+            effects.update(
+                f"remove_filter:{field}" for field in value.get("remove_filters") or []
+            )
+            if value.get("sort_by"):
+                sort = value["sort_by"]
+                effects.add(f"sort:{sort.get('field')}:{sort.get('direction')}")
+            if "group_by" in value:
+                effects.add(f"group:{value['group_by']}")
+        elif action == "move_widget":
+            effects.add(f"move:{target}")
+        elif action == "select_view":
+            effects.add(f"view:{value}")
+        else:
+            effects.add(f"{action}:{target}:{value}")
+    return effects
+
+
+def classify_composite(case: dict, response: dict) -> str:
+    """``correct``: a composite that makes every expected change. ``partial``: an
+    approved change that makes only some of them."""
+    if response["status"] != "ok":
+        return {"fallback": "missed", "rejected": "rejected"}.get(
+            response["status"], "error"
+        )
+    returned = change_effects(response.get("ui_change"))
+    expected = set(case["_expected_effects"])
+    is_composite = (response.get("ui_change") or {}).get("action") == "composite"
+    if is_composite and expected <= returned:
+        return "correct"
+    return "partial" if expected & returned else "wrong_change"
+
+
+def composite_detail(case: dict, body: dict | None, log: dict | None) -> dict:
+    ui_change = (body or {}).get("ui_change")
+    returned = change_effects(ui_change)
+    expected = set(case["_expected_effects"])
+    return {
+        "expected_steps": case["expected_steps"],
+        "flagged_as_several_changes": bool(log and log.get("several_changes")),
+        "steps_stored": len((ui_change or {}).get("steps") or []) if ui_change else 0,
+        "missing_effects": sorted(expected - returned),
+        "extra_effects": sorted(returned - expected),
+        "message": (body or {}).get("message"),
+        "description": ((body or {}).get("capability") or {}).get("description"),
+    }
+
+
 def case_kind(case: dict) -> str:
+    if case.get("expected_steps"):
+        return "composite"
     if case.get("expected_outcome") == "permission_filtered":
         return "restricted"
     if case["expected_capability_id"] is None:
@@ -69,6 +139,8 @@ def classify(case: dict, response: dict | None) -> str:
     if response is None:
         return "error"
     kind = case_kind(case)
+    if kind == "composite":
+        return classify_composite(case, response)
     status = response["status"]
     capability_id = (response.get("capability") or {}).get("capability_id")
     expected = case["expected_capability_id"]
@@ -194,7 +266,7 @@ async def _run_cases(
                     "origin": case.get("origin"),
                     "kind": case_kind(case),
                     "account": account,
-                    "expected_capability_id": case["expected_capability_id"],
+                    "expected_capability_id": case.get("expected_capability_id"),
                     "http_status": response.status_code,
                     "status": body["status"] if body else None,
                     "returned_capability_id": (
@@ -209,6 +281,8 @@ async def _run_cases(
                     "log": {k: log[k] for k in STAGES if k in log} if log else None,
                     "warnings": list(problems),
                 }
+                if record["kind"] == "composite":
+                    record.update(composite_detail(case, body, log))
                 records.append(record)
                 print(
                     f"[{index:>2}/{len(cases)}] {case['id']} {record['bucket']:<20} "

@@ -94,10 +94,18 @@
     );
   }
 
+  // A composite's steps in place of the composite, so every change is seen.
+  function flatSteps(changes) {
+    return changes.flatMap((change) =>
+      change?.action === "composite" && Array.isArray(change.steps) ? change.steps : [change]
+    );
+  }
+
   function changesQuery(change) {
-    return (
-      change?.action === "set_query" ||
-      (change?.action === "set_column_visibility" && change.value === true)
+    return flatSteps([change]).some(
+      (step) =>
+        step?.action === "set_query" ||
+        (step?.action === "set_column_visibility" && step.value === true)
     );
   }
 
@@ -114,6 +122,8 @@
     }
     if (sortBy !== undefined) next.t = sortBy;
     if (groupBy !== undefined) next.g = groupBy;
+    // OpenProject rejects a grouped query that also shows hierarchies.
+    if (groupBy) next.hi = false;
 
     state.columns.forEach(function (visible, column) {
       if (!visible || next.c.includes(column)) {
@@ -269,10 +279,54 @@
 
       return { navigateTo: VIEW_PATHS[change.value] };
     },
+
+    // Several changes made as one: every step is applied in order, or none is
+    // when the widget cannot apply one of them. Composites do not nest.
+    composite(state, change) {
+      const steps = Array.isArray(change.steps) ? change.steps : [];
+      const applyTo = (target) =>
+        steps.map(function (step) {
+          const handler = step?.action === "composite" ? undefined : handlerFor(step);
+          return handler ? handler(target, step) : null;
+        });
+
+      if (steps.length === 0 || applyTo(newUiState()).some((result) => !result)) {
+        return null;
+      }
+
+      const results = applyTo(state);
+      const shown = results.find((result) => result.selector);
+
+      return {
+        selector: shown?.selector,
+        page: shown?.page,
+        columns: results.map((result) => result.column).filter(Boolean),
+        query: results.some((result) => result.query),
+        navigateTo: results.map((result) => result.navigateTo).filter(Boolean).pop(),
+        steps: results.length,
+      };
+    },
   };
 
+  function handlerFor(change) {
+    return change &&
+      typeof change.action === "string" &&
+      Object.hasOwn(CHANGE_HANDLERS, change.action)
+      ? CHANGE_HANDLERS[change.action]
+      : undefined;
+  }
+
+  function newUiState() {
+    return {
+      columns: new Map(),
+      panels: new Map(),
+      widgetMoves: [],
+      query: { filters: new Map(), sortBy: undefined, groupBy: undefined },
+    };
+  }
+
   function previousView(changes) {
-    const lastSwitch = changes
+    const lastSwitch = flatSteps(changes)
       .filter(
         (change) =>
           change?.action === "select_view" &&
@@ -285,20 +339,12 @@
   }
 
   function buildUiState(changes) {
-    const state = {
-      columns: new Map(),
-      panels: new Map(),
-      widgetMoves: [],
-      query: { filters: new Map(), sortBy: undefined, groupBy: undefined },
-    };
+    const state = newUiState();
     const unsupported = [];
     let latest = null;
 
     for (const change of changes) {
-      const handler =
-        change && typeof change.action === "string"
-          ? CHANGE_HANDLERS[change.action]
-          : undefined;
+      const handler = handlerFor(change);
       latest = handler ? handler(state, change) : null;
 
       if (!latest) {
@@ -843,6 +889,13 @@
         return `Saved "${description}"${version}, but I can't apply that kind of change yet.`;
       }
 
+      // A composite that also switches view: the new page replays the rest.
+      if (latest.navigateTo) {
+        return navigateToView(latest.navigateTo)
+          ? `Done: ${description}${version}.`
+          : `Saved "${description}"${version}. Open a project to switch its view.`;
+      }
+
       if (latest.query) {
         let result;
 
@@ -852,21 +905,24 @@
           return `Saved "${description}"${version}, but I couldn't update the work packages table. Reload the page to see it.`;
         }
 
-        if (latest.column && result.unavailable.includes(latest.column)) {
+        const missing = (latest.columns ?? [latest.column]).filter((column) =>
+          result.unavailable.includes(column)
+        );
+
+        if (missing.length > 0 && !latest.steps) {
           return `Saved "${description}"${version}, but that column isn't available in this project.`;
         }
 
+        const unavailable =
+          missing.length > 0
+            ? ` The ${missing.join(", ")} column isn't available in this project.`
+            : "";
+
         if (result.status === "elsewhere") {
-          return `Done: ${description}${version}. You'll see it on the ${latest.page}.`;
+          return `Done: ${description}${version}. You'll see it on the ${latest.page}.${unavailable}`;
         }
 
-        return `Done: ${description}${version}.`;
-      }
-
-      if (latest.navigateTo) {
-        return navigateToView(latest.navigateTo)
-          ? `Done: ${description}${version}.`
-          : `Saved "${description}"${version}. Open a project to switch its view.`;
+        return `Done: ${description}${version}.${unavailable}`;
       }
 
       const where = isOnPage(latest.selector)
@@ -944,10 +1000,21 @@
           return;
         }
 
+        if (!data.ui_change || typeof data.ui_change !== "object") {
+          appendMessage(`${capability.name}: ${capability.description}`, "assistant");
+          return;
+        }
+
+        const message = await applyApprovedChange(
+          data.ui_change,
+          data.version_id,
+          capability.name
+        );
+        // A composite's description lists its steps.
         appendMessage(
-          data.ui_change && typeof data.ui_change === "object"
-            ? await applyApprovedChange(data.ui_change, data.version_id, capability.name)
-            : `${capability.name}: ${capability.description}`,
+          data.ui_change.action === "composite"
+            ? `${message} Changed: ${capability.description}.`
+            : message,
           "assistant"
         );
         return;
@@ -1054,7 +1121,10 @@
           appendMessage("Refresh the page to see the change.", "assistant");
         }
 
-        if (result.undoneChange?.action === "select_view") {
+        if (
+          result.status === "undone" &&
+          flatSteps([result.undoneChange]).some((step) => step?.action === "select_view")
+        ) {
           navigateToView(VIEW_PATHS[previousView(result.remainingChanges)]);
         }
       } catch (error) {

@@ -296,7 +296,8 @@ model calls, a reply without a tool call, or no provider answering; then the res
 is the standard `fallback`. A proposal goes through all three governance gates like a
 fast-path match, so it can be `rejected`, and the response has the same structure as a
 fast-path response. The model calls use the provider fallback described under
-normalization.
+normalization. A request for several changes gets a third tool, `compose_view`;
+see "Composite views (T4.4)".
 
 Stage errors flow through the global error handler: `SESSION_NOT_FOUND` (`401`),
 `OPENPROJECT_AUTH_ERROR` (`401`), `VALIDATION_ERROR` / `INTENT_VALIDATION_ERROR` (`422`),
@@ -305,8 +306,9 @@ Stage errors flow through the global error handler: `SESSION_NOT_FOUND` (`401`),
 (`409`, another change for the same project was stored at the same time; retry),
 and `INTERNAL_ERROR` (`500`).
 Per-stage latencies (`session_ms`, `normalize_ms`, `governance_ms`,
-`permissions_ms`, `route_ms`, `store_ms`, `total_ms`) and the stored
-`version_id` are logged via `loguru`.
+`composite_check_ms`, `permissions_ms`, `route_ms`, `slow_path_ms`, `store_ms`,
+`total_ms`), `several_changes`, `composite_steps` and the stored `version_id`
+are logged via `loguru`.
 
 ## Diff store (T3.4)
 
@@ -527,8 +529,8 @@ Every key is optional, but at least one is required.
 
 Filters only narrow what the user can already see, and nothing is saved in
 OpenProject: the change lives in the diff store, per user, and Undo rebuilds the
-query without it. The slow path cannot adapt `set_query` yet, because its tool
-only accepts plain values.
+query without it. `synthesize_component` cannot adapt `set_query`, because it
+only accepts plain values; a `compose_view` step can (see "Composite views").
 
 ### Widget positions (T4.2)
 
@@ -581,3 +583,90 @@ OpenProject; the change still lives only in the diff store, per user.
   changes, or the list reloads without `query_props` when nothing is left.
 - The same reload is not repeated within 10 seconds, so a page that drops
   `query_props` cannot cause a reload loop.
+
+## Composite views (T4.4)
+
+A request that asks for several changes at once ("show my open work packages
+sorted by due date with the priority column") is built by the slow path as one
+**composite** change and stored as one diff in one version.
+
+### Composite diff
+
+```json
+{
+  "action": "composite",
+  "target": "view",
+  "steps": [
+    {"action": "set_query", "target": "work_packages", "value": {"filters": [{"field": "assigneeOrGroup", "operator": "=", "values": ["me"]}]}},
+    {"action": "set_query", "target": "work_packages", "value": {"sort_by": {"field": "dueDate", "direction": "asc"}}},
+    {"action": "set_column_visibility", "target": "priority", "value": true}
+  ]
+}
+```
+
+- **Schema:** `steps` holds 2 to 8 steps, and each step must be a valid diff on
+  its own. A step cannot be another composite. A composite has no `value` or
+  `project_id` of its own, and only a composite may have `steps`.
+- **Safety:** each step is classified in turn. The first unsafe step rejects the
+  whole composite, with a reason such as `Step 2: …`.
+- **Permissions:** the composite's `required_permissions` is the union of every
+  step's, so if the user lacks the permission for one step, nothing is applied.
+- **One version:** the composite is one diff, so one Undo
+  (`POST /diffs/{version_id}/rollback`) reverts every step. Steps are never
+  stored as separate diffs, because diffs in one version have no reliable order.
+
+### Detecting a request for several changes
+
+`composite_requests.looks_composite(text, retrieve)` runs after the governance
+screen and before the fast path, and only when the slow path is enabled. It
+splits the text into clauses at `,` `;` `:`, "and", "then", "plus", "with",
+"also", and before "sorted by" / "grouped by" / "order by". It then retrieves
+each clause of at least 2 words. The request counts as several changes when:
+
+- 2 or more clauses match **different** composable changes with a score of at
+  least `0.55` (two `set_query` matches count as different when their values
+  differ), or
+- the text names a custom view: "a view for/of/with …", or "<word> mode / view /
+  layout" where the word is not a built-in view or a filler word ("planning
+  mode" counts; "board view" and "the overview layout" do not).
+
+When it does, the fast path and the normalize call are skipped and the request
+goes straight to the slow path, which is told that the user asks for several
+changes. On the 60-case corpus the check flags none of the single-change cases.
+
+### `compose_view` tool
+
+The slow path gets a third tool:
+
+- `compose_view(name, steps)`: each step is
+  `{base_capability_id, target?, value?, name?}`. A step with no `target` or
+  `value` uses the base capability as it is; a step that changes them needs a
+  `name`. Each base must have been read with `get_manifest_entry` first.
+- Only capabilities whose action the widget can apply can be steps
+  (`COMPOSABLE_ACTIONS`: `set_column_visibility`, `set_query`, `select_view`,
+  `toggle_visibility`, `move_widget`); the model sees them marked `can_compose`.
+- A repeated step, an unknown or non-composable base, or more than 8 steps is
+  sent back to the model with the reason, like any invalid tool call.
+- The result is a capability with id `composite_<name>`, category `composite`,
+  and a `description` that lists the step names. It then goes through the three
+  gates like any other proposal.
+
+### Response and widget
+
+The response has the usual structure. Its `capability.ui_change` is the
+composite diff, and the widget's reply adds `Changed: <step names>.` so the user
+sees what was changed.
+
+The widget first applies every step to a blank state. If any step cannot be
+applied, the whole composite is refused and nothing changes on the page.
+Otherwise it applies the column, query, widget and visibility steps together,
+with one `query_props` reload at most. A `select_view` step navigates to that
+view, and the new page replays the rest. A column that is not available in the
+project is named in the reply. Undo removes the whole composite, and navigates
+back if one of its steps switched view.
+
+### Logged fields
+
+The `/intent` log line adds `several_changes` (the check's result),
+`composite_steps` (the number of steps in the routed change, `0` if it is not a
+composite) and `composite_check_ms` (the time the check took).

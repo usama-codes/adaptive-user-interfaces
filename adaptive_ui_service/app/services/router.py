@@ -74,6 +74,18 @@ def intent_for_match(candidate: ScoredCapability) -> dict:
     return intent_for_capability(candidate.capability, candidate.score)
 
 
+def intent_for_several_changes() -> dict:
+    """The intent for a request sent straight to the slow path because it asks
+    for several changes; no single capability is its target."""
+    return {
+        "action": "unsupported",
+        "target_capability_id": None,
+        "destination": None,
+        "confidence": 0.0,
+        "clarification_question": None,
+    }
+
+
 def wants_slow_path(decision: RouteDecision) -> bool:
     """A fallback the slow path may still handle: the fast path missed, or the
     request names something no capability covers. Requests that need a

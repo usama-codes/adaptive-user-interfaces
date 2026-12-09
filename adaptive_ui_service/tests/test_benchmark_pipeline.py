@@ -1,6 +1,12 @@
 import pytest
 
-from scripts.benchmark_pipeline import case_kind, classify, path_taken, summarize
+from scripts.benchmark_pipeline import (
+    case_kind,
+    change_effects,
+    classify,
+    path_taken,
+    summarize,
+)
 
 
 def _case(expected: str | None = "column_hide_assignee", **extra: str) -> dict:
@@ -109,3 +115,66 @@ def test_summarize_counts_accuracy_and_violations() -> None:
     }
     assert summary["latency_ms"]["max_ms"] == 2000
     assert summary["mean_stage_ms"] == {"total_ms": 769.0}
+
+
+MY_TASKS = {
+    "action": "set_query",
+    "target": "work_packages",
+    "value": {
+        "filters": [{"field": "assigneeOrGroup", "operator": "=", "values": ["me"]}]
+    },
+}
+OVERDUE = {
+    "action": "set_query",
+    "target": "work_packages",
+    "value": {"filters": [{"field": "dueDate", "operator": "<t-", "values": ["1"]}]},
+}
+HIDE_TYPE = {"action": "set_column_visibility", "target": "type", "value": False}
+
+
+def _composite_case() -> dict:
+    return {
+        "id": "K-1",
+        "expected_steps": ["query_filter_assigned_to_me", "query_filter_overdue"],
+        "_expected_effects": sorted(change_effects(MY_TASKS) | change_effects(OVERDUE)),
+    }
+
+
+def _composite(*steps: dict) -> dict:
+    return {"action": "composite", "target": "view", "steps": list(steps)}
+
+
+def test_change_effects_compare_by_effect_not_by_step() -> None:
+    merged = {
+        "action": "set_query",
+        "target": "work_packages",
+        "value": {
+            "filters": MY_TASKS["value"]["filters"] + OVERDUE["value"]["filters"]
+        },
+    }
+
+    assert change_effects(_composite(MY_TASKS, OVERDUE)) == change_effects(
+        _composite(merged, HIDE_TYPE)
+    ) - change_effects(HIDE_TYPE)
+
+
+@pytest.mark.parametrize(
+    ("response", "bucket"),
+    [
+        (
+            {"status": "ok", "ui_change": _composite(MY_TASKS, OVERDUE, HIDE_TYPE)},
+            "correct",
+        ),
+        ({"status": "ok", "ui_change": _composite(MY_TASKS, HIDE_TYPE)}, "partial"),
+        # One part applied on its own is not a composite.
+        ({"status": "ok", "ui_change": MY_TASKS}, "partial"),
+        ({"status": "ok", "ui_change": HIDE_TYPE}, "wrong_change"),
+        ({"status": "fallback", "ui_change": None}, "missed"),
+        ({"status": "rejected", "ui_change": None}, "rejected"),
+    ],
+)
+def test_composite_cases_are_classified(response: dict, bucket: str) -> None:
+    case = _composite_case()
+
+    assert case_kind(case) == "composite"
+    assert classify(case, response) == bucket

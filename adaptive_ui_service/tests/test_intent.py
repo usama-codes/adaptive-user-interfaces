@@ -1091,3 +1091,133 @@ def test_widget_moves_store_where_the_widget_goes(
     else:
         assert body["ui_change"] == {**move_summary.ui_change, "value": stored_value}
         assert [diff["payload"] for diff in stored_diffs] == [body["ui_change"]]
+
+
+def _compose_reply(name: str, *steps: dict) -> httpx.Response:
+    return _tool_calls_response(("compose_view", {"name": name, "steps": list(steps)}))
+
+
+@respx.mock
+def test_a_request_for_several_changes_is_stored_as_one_composite(
+    pipeline_client,
+    capabilities: list[Capability],
+    monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
+) -> None:
+    client, store, retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    session = store.create_session(user_id=42, project_id=10)
+    # A confident match for one part must not decide the whole request.
+    _use_direct_matches([ScoredCapability(capability=capabilities[0], score=0.97)])
+    _mock_openproject_permissions(permissions=["view_work_packages"])
+    gemini = respx.post(GEMINI_URL).mock(
+        return_value=_compose_reply(
+            "Status focus",
+            {"base_capability_id": "column_hide_assignee"},
+            {"base_capability_id": "column_show_status"},
+        )
+    )
+
+    response = client.post(
+        "/intent",
+        json={"session_id": session.session_id, "raw_text": "focus mode for status"},
+    )
+
+    body = response.json()
+    composite = {
+        "action": "composite",
+        "target": "view",
+        "steps": [capabilities[0].ui_change, capabilities[1].ui_change],
+    }
+    assert body["status"] == "ok"
+    assert body["ui_change"] == composite
+    assert body["message"] == "Status focus"
+    assert body["capability"]["description"] == (
+        "Hide the Assignee column; Show the Status column"
+    )
+    assert stored_diffs == [{"user_id": 42, "project_id": 10, "payload": composite}]
+    # No normalization call: the request went straight to the slow path.
+    assert gemini.call_count == 1
+
+
+@respx.mock
+def test_a_composite_with_a_step_the_user_may_not_make_stores_nothing(
+    pipeline_client,
+    capabilities: list[Capability],
+    monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
+) -> None:
+    client, store, _retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    session = store.create_session(user_id=42, project_id=10)
+    _mock_openproject_permissions(permissions=["view_work_packages"])
+    respx.post(GEMINI_URL).mock(
+        return_value=_compose_reply(
+            "Tidy overview",
+            {"base_capability_id": "column_hide_assignee"},
+            {"base_capability_id": "widget_move_project_summary"},
+        )
+    )
+
+    response = client.post(
+        "/intent",
+        json={"session_id": session.session_id, "raw_text": "a tidy planning layout"},
+    )
+
+    body = response.json()
+    assert body["status"] == "rejected"
+    assert body["message"] == "You do not have permission to perform this action."
+    assert stored_diffs == []
+
+
+@respx.mock
+def test_a_composite_with_a_step_failing_the_schema_gate_stores_nothing(
+    pipeline_client,
+    capabilities: list[Capability],
+    monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
+) -> None:
+    client, store, _retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    capabilities.append(
+        Capability(
+            capability_id="query_group_status",
+            name="Group work packages by status",
+            description="Group the work-package list by status.",
+            category="work_package_query",
+            required_permissions=["view_work_packages"],
+            ui_change={
+                "action": "set_query",
+                "target": "work_packages",
+                "value": {"group_by": "status"},
+            },
+        )
+    )
+    session = store.create_session(user_id=42, project_id=10)
+    _mock_openproject_permissions(permissions=["view_work_packages"])
+    respx.post(GEMINI_URL).mock(
+        side_effect=[
+            _tool_calls_response(
+                ("get_manifest_entry", {"capability_id": "query_group_status"})
+            ),
+            _compose_reply(
+                "Grouped focus",
+                {"base_capability_id": "column_hide_assignee"},
+                {
+                    "base_capability_id": "query_group_status",
+                    "value": {"group_by": "everything"},
+                    "name": "Group by everything",
+                },
+            ),
+        ]
+    )
+
+    response = client.post(
+        "/intent",
+        json={"session_id": session.session_id, "raw_text": "a grouped focus view"},
+    )
+
+    body = response.json()
+    assert body["status"] == "rejected"
+    assert "Schema validation failed" in body["message"]
+    assert stored_diffs == []

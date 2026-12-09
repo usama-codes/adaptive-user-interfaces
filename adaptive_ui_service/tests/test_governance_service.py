@@ -239,3 +239,81 @@ def test_invalid_query_and_position_values_fail_the_schema_gate(diff: dict) -> N
     schema_result, _safety_result = run_governance_gates(diff)
 
     assert not schema_result.passed
+
+
+MY_TASKS = _query(
+    {"filters": [{"field": "assigneeOrGroup", "operator": "=", "values": ["me"]}]}
+)
+SORT_BY_DUE_DATE = _query({"sort_by": {"field": "dueDate", "direction": "asc"}})
+
+
+def _composite(*steps: dict) -> dict:
+    return {"action": "composite", "target": "view", "steps": list(steps)}
+
+
+def test_a_composite_of_valid_steps_passes_both_gates() -> None:
+    schema_result, safety_result = run_governance_gates(
+        _composite(MY_TASKS, SORT_BY_DUE_DATE, VALID_DIFF)
+    )
+
+    assert schema_result.passed, schema_result.reason
+    assert safety_result.passed
+
+
+@pytest.mark.parametrize(
+    "diff",
+    [
+        _composite(MY_TASKS),
+        _composite(*[VALID_DIFF] * 9),
+        _composite(MY_TASKS, _query({"group_by": "everything"})),
+        _composite(MY_TASKS, _composite(VALID_DIFF, SORT_BY_DUE_DATE)),
+        {**_composite(MY_TASKS, VALID_DIFF), "target": "work_packages"},
+        {**_composite(MY_TASKS, VALID_DIFF), "value": "x"},
+        {"action": "composite", "target": "view"},
+        {**VALID_DIFF, "steps": [MY_TASKS, SORT_BY_DUE_DATE]},
+    ],
+)
+def test_malformed_composites_fail_the_schema_gate(diff: dict) -> None:
+    schema_result, _safety_result = run_governance_gates(diff)
+
+    assert not schema_result.passed
+
+
+@pytest.mark.parametrize(
+    ("step", "reason"),
+    [
+        ({"action": "delete", "target": "work_packages"}, "Step 2: Destructive"),
+        ({"action": "teleport", "target": "everything"}, "Step 2: Unknown action"),
+        (
+            {"action": "bulk_update", "target": "work_packages", "project_id": 99},
+            "Step 2: Bulk",
+        ),
+    ],
+)
+def test_one_unsafe_step_rejects_the_whole_composite(step: dict, reason: str) -> None:
+    schema_result, safety_result = run_governance_gates(
+        _composite(VALID_DIFF, step), project_scope={10}
+    )
+
+    assert schema_result.passed, schema_result.reason
+    assert not safety_result.passed
+    assert safety_result.reason.startswith(reason)
+
+
+def test_a_composite_needs_every_step_permission() -> None:
+    composite = Capability(
+        capability_id="composite_summary_last",
+        name="Summary last, no assignee",
+        description="Hide the Assignee column; Move the summary to the bottom",
+        category="composite",
+        required_permissions=["manage_dashboards", "view_work_packages"],
+        ui_change=_composite(
+            VALID_DIFF,
+            {"action": "move_widget", "target": "project_summary", "value": "bottom"},
+        ),
+    )
+
+    assert govern(composite, ADMIN).approved
+    viewer = govern(composite, VIEWER)
+    assert not viewer.approved
+    assert viewer.message == PERMISSION_REJECTED_MESSAGE

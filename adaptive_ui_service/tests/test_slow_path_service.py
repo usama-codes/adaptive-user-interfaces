@@ -251,3 +251,159 @@ def test_value_must_have_the_base_value_type(capabilities: list[Capability]) -> 
         {**HIDE_TYPE[1]}, manifest, {base.capability_id}
     )
     assert proposal.ui_change["value"] is False
+
+
+COMPOSE_COLUMNS = (
+    "compose_view",
+    {
+        "name": "Status instead of assignee",
+        "steps": [
+            {"base_capability_id": "column_hide_assignee"},
+            {"base_capability_id": "column_show_status"},
+        ],
+    },
+)
+
+
+@pytest.mark.asyncio
+async def test_compose_view_returns_one_composite(
+    model, capabilities: list[Capability]
+) -> None:
+    scripted = model(_turn(COMPOSE_COLUMNS))
+
+    proposal = await slow_path_service.synthesize(
+        "hide assignee and show status",
+        capabilities,
+        [],
+        _settings(),
+        several_changes=True,
+    )
+
+    assert proposal == Capability(
+        capability_id="composite_status_instead_of_assignee",
+        name="Status instead of assignee",
+        description="Hide the Assignee column; Show the Status column",
+        category="composite",
+        required_permissions=["view_work_packages"],
+        ui_change={
+            "action": "composite",
+            "target": "view",
+            "steps": [capabilities[0].ui_change, capabilities[1].ui_change],
+        },
+    )
+    request = json.loads(scripted.requests[0]["messages"][1]["content"])
+    assert request["asks_for_several_changes"] is True
+    listed = {entry["id"]: entry for entry in request["capabilities"]}
+    assert listed["column_hide_assignee"]["can_compose"] is True
+    assert "can_compose" not in listed["view_expand_all"]
+    assert "compose_view" in {
+        tool["function"]["name"] for tool in scripted.requests[0]["tools"]
+    }
+
+
+def test_composite_needs_the_permissions_of_every_step(
+    capabilities: list[Capability],
+) -> None:
+    composite = slow_path_service.build_composite(
+        {
+            "name": "Summary last, no assignee",
+            "steps": [
+                {"base_capability_id": "column_hide_assignee"},
+                {
+                    "base_capability_id": "widget_move_project_summary",
+                    "value": "bottom",
+                    "name": "Move the summary to the bottom",
+                },
+            ],
+        },
+        _manifest(capabilities),
+        {"widget_move_project_summary"},
+    )
+
+    assert composite.required_permissions == ["manage_dashboards", "view_work_packages"]
+    assert composite.ui_change["steps"][1] == {
+        "action": "move_widget",
+        "target": "project_summary",
+        "value": "bottom",
+    }
+    assert composite.description == (
+        "Hide the Assignee column; Move the summary to the bottom"
+    )
+
+
+HIDE_ASSIGNEE_STEP = {"base_capability_id": "column_hide_assignee"}
+SHOW_STATUS_STEP = {"base_capability_id": "column_show_status"}
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        ({"name": "", "steps": [HIDE_ASSIGNEE_STEP, SHOW_STATUS_STEP]}, "name must be"),
+        ({"name": "One", "steps": [HIDE_ASSIGNEE_STEP]}, "2 to 8"),
+        ({"name": "Many", "steps": [HIDE_ASSIGNEE_STEP] * 9}, "2 to 8"),
+        (
+            {"name": "Twice", "steps": [HIDE_ASSIGNEE_STEP, HIDE_ASSIGNEE_STEP]},
+            "Step 2 repeats step 1",
+        ),
+        (
+            {
+                "name": "Unknown",
+                "steps": [HIDE_ASSIGNEE_STEP, {"base_capability_id": "x"}],
+            },
+            "Step 2: unknown base",
+        ),
+        (
+            {
+                "name": "Chart",
+                "steps": [
+                    HIDE_ASSIGNEE_STEP,
+                    {"base_capability_id": "time_chart_group_by_month"},
+                ],
+            },
+            "not can_compose",
+        ),
+        (
+            {
+                "name": "Unread",
+                "steps": [
+                    {"base_capability_id": "column_show_status", "target": "type"},
+                    HIDE_ASSIGNEE_STEP,
+                ],
+            },
+            "Step 1: call get_manifest_entry",
+        ),
+        (
+            {
+                "name": "Unnamed",
+                "steps": [
+                    {"base_capability_id": "column_hide_assignee", "target": "type"},
+                    SHOW_STATUS_STEP,
+                ],
+            },
+            "Step 1: a changed step needs a name",
+        ),
+        (
+            {
+                "name": "Sidebar",
+                "steps": [
+                    HIDE_ASSIGNEE_STEP,
+                    {
+                        "base_capability_id": "widget_move_project_summary",
+                        "value": "sidebar",
+                        "name": "Summary to the sidebar",
+                    },
+                ],
+            },
+            "top', 'bottom'",
+        ),
+    ],
+)
+def test_invalid_composites_explain_the_problem(
+    capabilities: list[Capability], arguments: dict, message: str
+) -> None:
+    with pytest.raises(slow_path_service.ProposalError, match=message):
+        slow_path_service.build_composite(
+            arguments,
+            _manifest(capabilities),
+            {"column_hide_assignee", "widget_move_project_summary"},
+        )

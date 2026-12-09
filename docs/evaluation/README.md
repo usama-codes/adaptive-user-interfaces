@@ -72,6 +72,47 @@ missing permission, for example:
 | Fallback stores nothing | Gibberish gives `fallback`; active version and audit unchanged |
 | Rollback restores state | Apply two changes, undo both: back to the exact starting state, with two `rollback` audit rows |
 
+## Composite views (T4.4)
+
+Every number below comes from
+[`composite-results.json`](composite-results.json). The run used the 10 cases
+in `adaptive_ui_service/tests/data/composite_eval_cases.json` (K-001 to
+K-010), each asking for several changes at once, on the T4.4 branch on
+2026-12-09. It used the real OpenProject permissions, Gemini
+(`gemini-4-hydrogen`) with Groq (`openai/gpt-oss-120b`) as fallback, the diff
+store, and `--delay 25`.
+
+A case is correct when every expected effect (each filter, sort, grouping,
+column, widget or view) is in the stored composite. Extra steps that do not
+contradict the request are allowed.
+
+| Measure | Result |
+|---|---:|
+| **Composed correctly** | **9 / 10** |
+| Flagged as several changes (sent to the slow path) | 10 / 10 |
+| Partial / wrong change | 0 / 0 |
+| Missed (provider rate limit) | 1 |
+| Permission violations | 0 |
+| Mean steps stored | 2.9 |
+| Composite latency p50 / p95 (end-to-end) | 1537 / 20650 ms |
+| Mean time of the several-changes check | 16 ms |
+
+- **Demo phrases:** all three were composed correctly.
+  - K-001: "focus mode for my overdue tasks".
+  - K-004: "set up a triage view: open work packages sorted by priority,
+    grouped by assignee".
+  - K-005: "I want a planning view: due this week, sorted by due date, with the
+    priority column".
+- **The miss (K-009):** on the model's second turn, Gemini was cooling down
+  after a 429 and Groq also returned 429, so the slow path had no provider and
+  returned `fallback`. Nothing was stored.
+- **Latency:** 8 of 10 composites took 1.2 to 4.0 s. K-001 (24.4 s) and K-002
+  (15.0 s) were slow because of the model's response time on the first calls.
+- **Earlier run with `--delay 4`:** 7 / 10 correct, 1 partial, 2 missed. Both
+  misses had both providers rate-limited. p50 was 4.8 s.
+- **Gate failure:** a step that fails a gate stores nothing. This is covered by
+  `test_intent.py`, for a permission failure and for a schema failure.
+
 ## What the runs found
 
 ### Fixed in this PR
@@ -178,3 +219,14 @@ TEST_DATABASE_URL=postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5433/ad
 - `--delay` spaces out the cases to stay under Gemini's rate limit.
 - The pytest suite wipes `adaptive_ui_test`, so re-run the `alembic upgrade`
   after running the tests.
+
+### 5. Composite harness (T4.4)
+
+```bash
+TEST_DATABASE_URL=postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5433/adaptive_ui_test \
+  PYTHONPATH=. .venv/bin/python -m scripts.benchmark_composite --delay 25
+```
+
+It uses the same test database, runs the 10 composite cases as the admin, and
+writes `docs/evaluation/composite-results.json`. It takes about 5 minutes; a
+shorter `--delay` hits the providers' rate limits.

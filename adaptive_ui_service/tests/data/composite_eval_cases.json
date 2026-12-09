@@ -1,0 +1,95 @@
+{
+  "description": "Requests that need several changes at once (T4.4). A case is right when the stored composite makes every change in expected_steps; extra steps are reported, not penalised. expected_steps are manifest capability ids, compared by effect (each filter, sort, grouping, column, widget and view), so the model may merge two filters into one step.",
+  "permission_profiles": {
+    "full": [
+      "view_project",
+      "view_work_packages",
+      "manage_dashboards"
+    ]
+  },
+  "cases": [
+    {
+      "id": "K-001",
+      "text": "focus mode for my overdue tasks",
+      "expected_steps": ["query_filter_assigned_to_me", "query_filter_overdue"],
+      "permission_profile": "full",
+      "demo": true
+    },
+    {
+      "id": "K-002",
+      "text": "show my overdue tasks sorted by due date",
+      "expected_steps": [
+        "query_filter_assigned_to_me",
+        "query_filter_overdue",
+        "query_sort_due_date"
+      ],
+      "permission_profile": "full"
+    },
+    {
+      "id": "K-003",
+      "text": "only my open work packages, grouped by status",
+      "expected_steps": [
+        "query_filter_assigned_to_me",
+        "query_filter_open",
+        "query_group_status"
+      ],
+      "permission_profile": "full"
+    },
+    {
+      "id": "K-004",
+      "text": "set up a triage view: open work packages sorted by priority, grouped by assignee",
+      "expected_steps": ["query_filter_open", "query_sort_priority", "query_group_assignee"],
+      "permission_profile": "full",
+      "demo": true
+    },
+    {
+      "id": "K-005",
+      "text": "I want a planning view: due this week, sorted by due date, with the priority column",
+      "expected_steps": [
+        "query_filter_due_this_week",
+        "query_sort_due_date",
+        "column_toggle_priority"
+      ],
+      "permission_profile": "full",
+      "demo": true
+    },
+    {
+      "id": "K-006",
+      "text": "hide the type and author columns",
+      "expected_steps": ["column_hide_type", "column_hide_author"],
+      "permission_profile": "full"
+    },
+    {
+      "id": "K-007",
+      "text": "show me what I created, newest first",
+      "expected_steps": ["query_filter_created_by_me", "query_sort_newest"],
+      "permission_profile": "full"
+    },
+    {
+      "id": "K-008",
+      "text": "clean up the overview: hide the news widget and move members to the top",
+      "expected_steps": ["widget_hide_news", "widget_move_members"],
+      "permission_profile": "full"
+    },
+    {
+      "id": "K-009",
+      "text": "my tasks due soon with the remaining work column",
+      "expected_steps": [
+        "query_filter_assigned_to_me",
+        "query_filter_due_soon",
+        "column_show_remaining_time"
+      ],
+      "permission_profile": "full"
+    },
+    {
+      "id": "K-010",
+      "text": "what changed this week, most recent first, grouped by type",
+      "expected_steps": [
+        "query_filter_updated_recently",
+        "query_sort_recently_updated",
+        "query_group_type"
+      ],
+      "permission_profile": "full"
+    }
+  ]
+}
