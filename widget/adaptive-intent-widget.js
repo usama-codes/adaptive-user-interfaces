@@ -113,6 +113,23 @@
     return { props: next, unavailable: unavailable };
   }
 
+  // The overview's widgets in the order OpenProject renders them (see
+  // project_overview_grid_component.html.erb). Boxes of disabled modules are
+  // simply absent; other boxes, such as project attributes, come after these.
+  const DEFAULT_WIDGET_ORDER = [
+    "grids-widgets-description-box",
+    "grids-widgets-project-status-box",
+    "grids-widgets-project-timeline-box",
+    "grids-widgets-subitems-box",
+    "meetings-widgets-meetings-box",
+    "grids-widgets-members-box",
+    "grids-widgets-news-box",
+    "budgets-widgets-budget-totals-box",
+    "budgets-widgets-budget-by-cost-type-box",
+    "costs-widgets-actual-costs-box",
+  ];
+  const WIDGET_POSITION = /^(top|bottom|(before|after):([a-z][a-z_]*))$/;
+
   function widgetBoxId(target) {
     if (WIDGET_BOX_IDS[target]) {
       return WIDGET_BOX_IDS[target];
@@ -156,15 +173,22 @@
       return { selector: selector, page: "project overview" };
     },
 
+    // The value says where the widget goes: "top" (also when missing),
+    // "bottom", or "before:<widget>" / "after:<widget>".
     move_widget(state, change) {
       const boxId = widgetBoxId(change.target);
+      const position = WIDGET_POSITION.exec(change.value ?? "top");
+      const anchorId = position?.[3] ? widgetBoxId(position[3]) : null;
 
-      if (!boxId) {
+      if (!boxId || !position || (position[3] && !anchorId)) {
         return null;
       }
 
-      state.widgetOrder = state.widgetOrder.filter((id) => id !== boxId);
-      state.widgetOrder.push(boxId);
+      state.widgetMoves.push({
+        boxId: boxId,
+        where: position[2] ?? position[1],
+        anchorId: anchorId,
+      });
       return { selector: `#${boxId}`, page: "project overview" };
     },
 
@@ -192,7 +216,7 @@
   }
 
   function buildUiState(changes) {
-    const state = { columns: new Map(), panels: new Map(), widgetOrder: [] };
+    const state = { columns: new Map(), panels: new Map(), widgetMoves: [] };
     const unsupported = [];
     let latest = null;
 
@@ -209,6 +233,31 @@
     }
 
     return { state: state, unsupported: unsupported, latest: latest };
+  }
+
+  function widgetOrder(moves) {
+    const order = [...DEFAULT_WIDGET_ORDER];
+
+    for (const id of moves.flatMap((move) => [move.boxId, move.anchorId])) {
+      if (id && !order.includes(id)) order.push(id);
+    }
+
+    for (const move of moves) {
+      if (move.anchorId === move.boxId) continue;
+
+      order.splice(order.indexOf(move.boxId), 1);
+
+      if (move.where === "top") {
+        order.unshift(move.boxId);
+      } else if (move.where === "bottom") {
+        order.push(move.boxId);
+      } else {
+        const anchor = order.indexOf(move.anchorId);
+        order.splice(move.where === "before" ? anchor : anchor + 1, 0, move.boxId);
+      }
+    }
+
+    return order;
   }
 
   function uiStateCss(state) {
@@ -228,9 +277,15 @@
       }
     });
 
-    state.widgetOrder.forEach(function (boxId, index) {
-      rules.push(`#${boxId} { order: ${-(index + 1)}; }`);
-    });
+    if (state.widgetMoves.length > 0) {
+      const order = widgetOrder(state.widgetMoves);
+      // Every box gets an order, so moving one never jumps over boxes the
+      // widget does not know about.
+      rules.push(`section.widget-boxes > * { order: ${order.length + 1}; }`);
+      order.forEach(function (boxId, index) {
+        rules.push(`#${boxId} { order: ${index + 1}; }`);
+      });
+    }
 
     return rules.join("\n");
   }

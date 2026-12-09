@@ -18,7 +18,8 @@ VIEWER_TOKEN = os.environ.get("E2E_VIEWER_TOKEN")
 
 HIDE_ASSIGNEE = "Hide the Assignee column from the work package list"
 HIDE_STATUS = "Hide the Status column"
-MOVE_SUMMARY_WIDGET = "Move the project summary widget to the sidebar"
+MOVE_SUMMARY_WIDGET = "Move the project summary widget to the bottom"
+MOVE_TO_SIDEBAR = "Move the project summary widget to the sidebar"
 GIBBERISH = "asdf qwer zxcv"
 
 pytestmark = pytest.mark.skipif(
@@ -148,6 +149,20 @@ def test_admin_can_apply_the_change_the_viewer_cannot(admin: LiveSession) -> Non
 
     assert result["status"] == "ok"
     assert result["capability"]["capability_id"] == "widget_move_project_summary"
+    assert result["ui_change"]["value"] == "bottom"
+
+
+def test_a_move_to_an_area_the_overview_lacks_stores_nothing(
+    admin: LiveSession,
+) -> None:
+    active_before = admin.active()
+
+    result = admin.intent(MOVE_TO_SIDEBAR)
+
+    assert result["status"] == "fallback"
+    assert "no sidebar" in result["message"]
+    assert result["version_id"] is None
+    assert admin.active() == active_before
 
 
 def test_unclear_request_falls_back_and_stores_nothing(admin: LiveSession) -> None:
