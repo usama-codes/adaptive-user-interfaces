@@ -86,16 +86,34 @@
   }
 
   function hasQueryChanges(state) {
-    return [...state.columns.values()].some((visible) => visible);
+    return (
+      [...state.columns.values()].some((visible) => visible) ||
+      state.query.filters.size > 0 ||
+      state.query.sortBy !== undefined ||
+      state.query.groupBy !== undefined
+    );
   }
 
   function changesQuery(change) {
-    return change?.action === "set_column_visibility" && change.value === true;
+    return (
+      change?.action === "set_query" ||
+      (change?.action === "set_column_visibility" && change.value === true)
+    );
   }
 
   function withQueryChanges(props, state, allowedColumns) {
     const next = { ...props, c: [...(props.c ?? [])] };
     const unavailable = [];
+    const { filters, sortBy, groupBy } = state.query;
+
+    if (filters.size > 0) {
+      next.f = (props.f ?? []).filter((filter) => !filters.has(filter.n));
+      filters.forEach(function (filter, field) {
+        if (filter) next.f.push({ n: field, o: filter.operator, v: filter.values });
+      });
+    }
+    if (sortBy !== undefined) next.t = sortBy;
+    if (groupBy !== undefined) next.g = groupBy;
 
     state.columns.forEach(function (visible, column) {
       if (!visible || next.c.includes(column)) {
@@ -128,6 +146,12 @@
     "budgets-widgets-budget-by-cost-type-box",
     "costs-widgets-actual-costs-box",
   ];
+  // The diff schema checks query changes in full; this only keeps values that
+  // are safe to put in the URL.
+  const QUERY_OPERATORS = new Set([
+    "o", "c", "*", "!*", "=", "!", "<t-", ">t-", "<t+", ">t+", "t", "w",
+  ]);
+  const QUERY_VALUE = /^[\w-]{1,20}$/;
   const WIDGET_POSITION = /^(top|bottom|(before|after):([a-z][a-z_]*))$/;
 
   function widgetBoxId(target) {
@@ -192,6 +216,51 @@
       return { selector: `#${boxId}`, page: "project overview" };
     },
 
+    // Filters replace any filter on the same field; sort and grouping replace
+    // the table's. `group_by: null` removes the grouping.
+    set_query(state, change) {
+      const query = change.value;
+
+      if (change.target !== "work_packages" || !query || typeof query !== "object") {
+        return null;
+      }
+
+      const filters = Array.isArray(query.filters) ? query.filters : [];
+      const removed = Array.isArray(query.remove_filters) ? query.remove_filters : [];
+      const sort = query.sort_by;
+      const valid =
+        filters.every(
+          (filter) =>
+            SAFE_NAME.test(filter?.field ?? "") &&
+            QUERY_OPERATORS.has(filter.operator) &&
+            Array.isArray(filter.values) &&
+            filter.values.every((value) => QUERY_VALUE.test(value))
+        ) &&
+        removed.every((field) => SAFE_NAME.test(field ?? "")) &&
+        (sort === undefined ||
+          (SAFE_NAME.test(sort?.field ?? "") && ["asc", "desc"].includes(sort.direction))) &&
+        (query.group_by === undefined ||
+          query.group_by === null ||
+          SAFE_NAME.test(query.group_by));
+
+      if (!valid) {
+        return null;
+      }
+
+      removed.forEach((field) => state.query.filters.set(field, null));
+      filters.forEach(function (filter) {
+        state.query.filters.delete(filter.field);
+        state.query.filters.set(filter.field, {
+          operator: filter.operator,
+          values: filter.values,
+        });
+      });
+      if (sort) state.query.sortBy = `${sort.field}:${sort.direction}`;
+      if (query.group_by !== undefined) state.query.groupBy = query.group_by ?? "";
+
+      return { selector: ".work-packages-split-view", page: "work packages table", query: true };
+    },
+
     // Switching view is a navigation, so it happens once and is not replayed.
     select_view(state, change) {
       if (change.target !== "work_packages" || !VIEW_PATHS[change.value]) {
@@ -216,7 +285,12 @@
   }
 
   function buildUiState(changes) {
-    const state = { columns: new Map(), panels: new Map(), widgetMoves: [] };
+    const state = {
+      columns: new Map(),
+      panels: new Map(),
+      widgetMoves: [],
+      query: { filters: new Map(), sortBy: undefined, groupBy: undefined },
+    };
     const unsupported = [];
     let latest = null;
 

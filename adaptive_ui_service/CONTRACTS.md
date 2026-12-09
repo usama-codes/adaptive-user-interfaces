@@ -28,6 +28,10 @@ own markup:
   `#grids-widgets-news-box`, `#meetings-widgets-meetings-box`). Moving needs
   `manage_dashboards`.
 - **Views** (`select_view`): list, Gantt, board and calendar.
+- **Work-package queries** (`set_query`): filter to my work packages, ones I created,
+  open, closed or every status, overdue, due this week or in the next 7 days,
+  updated in the last 7 days; sort by due date, last update, creation date or
+  priority; group by assignee, status, type, priority or version, or ungroup.
 
 The other entries (chart grouping and date range, expanding hierarchies, managing
 widgets, modules, custom fields and versions) use actions the widget cannot apply
@@ -471,6 +475,7 @@ renders later.
 | `set_column_visibility` | column id (`assignedTo` maps to `assignee`) | `true` / `false` | `false` hides the column's header and cells; `true` shows it, adding it to the table if needed | work packages table |
 | `toggle_visibility` | `#id` or `.class` (`#time-chart-panel` maps to the Project timeline widget) | `true` / `false` | `false` hides the element | project overview |
 | `move_widget` | `project_summary`, `project_description`, `work_packages_graph`, or a widget key | `top` (also when missing), `bottom`, `before:<widget>`, `after:<widget>` | moves the widget there; moves are replayed in order | project overview |
+| `set_query` | `work_packages` | query change object (see "Query changes" below) | filters, sorts or groups the table | work packages table |
 | `select_view` | `work_packages` | `list`, `gantt`, `board`, `calendar` | navigates to that view with Turbo, once; not replayed on load; undo returns to the previous view (or the list) | any project page |
 
 The last change to the same column, element or widget wins. Targets must be
@@ -489,6 +494,41 @@ can never inject arbitrary CSS.
 - **Unknown actions or unsafe targets:** ignored and reported with
   `console.warn`; for a new request the chat says the change was saved but
   can't be applied yet.
+
+### Query changes (T4.3)
+
+`set_query` filters, sorts or groups the work-package table through the same
+`query_props` reload as adding a column (see "Adding columns"). Its `value`:
+
+```json
+{
+  "filters": [{"field": "assigneeOrGroup", "operator": "=", "values": ["me"]}],
+  "remove_filters": ["dueDate"],
+  "sort_by": {"field": "dueDate", "direction": "asc"},
+  "group_by": "assignee"
+}
+```
+
+Every key is optional, but at least one is required.
+
+- **`filters`** replace any filter on the same field. The diff schema allows only
+  these fields and operators, so the schema gate rejects anything else:
+
+  | Fields | Operators | Values |
+  |---|---|---|
+  | `status` | `o` open, `c` closed, `*` any | none |
+  | `assigneeOrGroup`, `assignee`, `author`, `responsible` | `=`, `!`, `*`, `!*` | `me` or user ids |
+  | `dueDate`, `startDate`, `createdAt`, `updatedAt` | `<t-` more than N days ago, `>t-` less than N days ago, `<t+` in less than N days, `>t+` in more than N days, `t` today, `w` this week, `*`, `!*` | at most one number of days |
+  | `type`, `priority`, `version`, `category` | `=`, `!`, `*`, `!*` | ids |
+
+- **`remove_filters`** drops the filters on those fields.
+- **`sort_by`** replaces the sort; `direction` is `asc` or `desc`.
+- **`group_by`** replaces the grouping; `null` removes it.
+
+Filters only narrow what the user can already see, and nothing is saved in
+OpenProject: the change lives in the diff store, per user, and Undo rebuilds the
+query without it. The slow path cannot adapt `set_query` yet, because its tool
+only accepts plain values.
 
 ### Widget positions (T4.2)
 

@@ -194,3 +194,48 @@ def test_rejection_logs_user_capability_and_reason_without_side_effects(
     }
     assert proposal.model_dump() == proposal_before
     assert VIEWER.permissions == permissions_before
+
+
+def _query(value: object) -> dict:
+    return {"action": "set_query", "target": "work_packages", "value": value}
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        {"filters": [{"field": "assigneeOrGroup", "operator": "=", "values": ["me"]}]},
+        {"filters": [{"field": "dueDate", "operator": "<t-", "values": ["1"]}]},
+        {"filters": [{"field": "status", "operator": "o", "values": []}]},
+        {"remove_filters": ["assigneeOrGroup"], "group_by": None},
+        {"sort_by": {"field": "dueDate", "direction": "asc"}, "group_by": "status"},
+    ],
+)
+def test_valid_query_changes_pass_both_gates(value: dict) -> None:
+    schema_result, safety_result = run_governance_gates(_query(value))
+
+    assert schema_result.passed, schema_result.reason
+    assert safety_result.passed
+
+
+@pytest.mark.parametrize(
+    "diff",
+    [
+        _query({"filters": [{"field": "subject", "operator": "~", "values": ["x"]}]}),
+        _query({"filters": [{"field": "status", "operator": "=", "values": ["1"]}]}),
+        _query(
+            {"filters": [{"field": "assignee", "operator": "=", "values": ["1; drop"]}]}
+        ),
+        _query({"filters": [{"field": "dueDate", "operator": "o", "values": []}]}),
+        _query({"sort_by": {"field": "password", "direction": "asc"}}),
+        _query({"group_by": "everything"}),
+        _query({}),
+        _query("status=open"),
+        {"action": "set_query", "target": "boards", "value": {"group_by": "status"}},
+        {"action": "set_column_visibility", "target": "status", "value": {"x": 1}},
+        {"action": "move_widget", "target": "news", "value": "sidebar"},
+    ],
+)
+def test_invalid_query_and_position_values_fail_the_schema_gate(diff: dict) -> None:
+    schema_result, _safety_result = run_governance_gates(diff)
+
+    assert not schema_result.passed
