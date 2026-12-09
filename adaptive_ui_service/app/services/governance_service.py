@@ -31,6 +31,7 @@ SUPPORTED_ACTIONS = frozenset(
         "set_column_visibility",
         "manage_custom_field_columns",
         "move_widget",
+        "set_query",
         "reorder_sections",
         "hide_inactive_modules",
         "manage_widget",

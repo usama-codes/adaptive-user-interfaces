@@ -2076,5 +2076,548 @@
       "move the actual costs by month widget to the bottom",
       "put the actual costs by month widget below another widget"
     ]
+  },
+  {
+    "capability_id": "query_filter_assigned_to_me",
+    "name": "Show only my work packages",
+    "description": "Filter the work-package list to work packages assigned to me.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "assigneeOrGroup",
+            "operator": "=",
+            "values": [
+              "me"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only my tasks",
+      "show my work packages",
+      "what is assigned to me",
+      "filter to my work",
+      "just the things I'm working on"
+    ]
+  },
+  {
+    "capability_id": "query_filter_everyone",
+    "name": "Show everyone's work packages",
+    "description": "Stop filtering by assignee so the list shows everyone's work packages, not only mine.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "remove_filters": [
+          "assigneeOrGroup"
+        ]
+      }
+    },
+    "examples": [
+      "show everyone's tasks",
+      "not only mine",
+      "remove the assignee filter",
+      "show work packages for all assignees",
+      "show everyone's work packages",
+      "work packages for the whole team",
+      "all assignees, not just me",
+      "show other people's tasks too"
+    ]
+  },
+  {
+    "capability_id": "query_filter_created_by_me",
+    "name": "Show work packages I created",
+    "description": "Filter the work-package list to work packages I created.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "author",
+            "operator": "=",
+            "values": [
+              "me"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "what did I create",
+      "work packages I created",
+      "show items I reported",
+      "filter by me as author"
+    ]
+  },
+  {
+    "capability_id": "query_filter_open",
+    "name": "Show only open work packages",
+    "description": "Filter the work-package list to open work packages.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "status",
+            "operator": "o",
+            "values": []
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only open work packages",
+      "hide closed work packages",
+      "show open tasks only",
+      "just the unfinished ones"
+    ]
+  },
+  {
+    "capability_id": "query_filter_closed",
+    "name": "Show only closed work packages",
+    "description": "Filter the work-package list to closed work packages.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "status",
+            "operator": "c",
+            "values": []
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only closed work packages",
+      "show finished tasks",
+      "what is done",
+      "show completed work packages"
+    ]
+  },
+  {
+    "capability_id": "query_filter_all_statuses",
+    "name": "Show work packages in every status",
+    "description": "Show open and closed work packages by removing the status filter.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "status",
+            "operator": "*",
+            "values": []
+          }
+        ]
+      }
+    },
+    "examples": [
+      "show all work packages including closed",
+      "show closed ones too",
+      "every status",
+      "include finished work packages"
+    ]
+  },
+  {
+    "capability_id": "query_filter_overdue",
+    "name": "Show overdue work packages",
+    "description": "Filter the work-package list to open work packages whose due date has passed.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "dueDate",
+            "operator": "<t-",
+            "values": [
+              "1"
+            ]
+          },
+          {
+            "field": "status",
+            "operator": "o",
+            "values": []
+          }
+        ]
+      }
+    },
+    "examples": [
+      "overdue items",
+      "what is late",
+      "show overdue tasks",
+      "work packages past their due date"
+    ]
+  },
+  {
+    "capability_id": "query_filter_due_this_week",
+    "name": "Show work packages due this week",
+    "description": "Filter the work-package list to work packages due this week.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "dueDate",
+            "operator": "w",
+            "values": []
+          }
+        ]
+      }
+    },
+    "examples": [
+      "due this week",
+      "what is due this week",
+      "tasks with a deadline this week"
+    ]
+  },
+  {
+    "capability_id": "query_filter_due_soon",
+    "name": "Show work packages due in the next 7 days",
+    "description": "Filter the work-package list to work packages due within the next seven days.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "dueDate",
+            "operator": "<t+",
+            "values": [
+              "7"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "due soon",
+      "due in the next 7 days",
+      "upcoming deadlines",
+      "what is due next week"
+    ]
+  },
+  {
+    "capability_id": "query_filter_updated_recently",
+    "name": "Show work packages changed in the last 7 days",
+    "description": "Filter the work-package list to work packages updated in the last seven days.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "updatedAt",
+            "operator": ">t-",
+            "values": [
+              "7"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "recently changed work packages",
+      "what changed this week",
+      "updated in the last 7 days",
+      "recent activity"
+    ]
+  },
+  {
+    "capability_id": "query_filter_clear_dates",
+    "name": "Remove the date filters",
+    "description": "Remove the due date and updated filters from the work-package list.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "remove_filters": [
+          "dueDate",
+          "updatedAt"
+        ]
+      }
+    },
+    "examples": [
+      "remove the date filter",
+      "clear the due date filter",
+      "stop filtering by date"
+    ]
+  },
+  {
+    "capability_id": "query_sort_due_date",
+    "name": "Sort work packages by due date",
+    "description": "Sort the work-package list by due date, earliest first.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "sort_by": {
+          "field": "dueDate",
+          "direction": "asc"
+        }
+      }
+    },
+    "examples": [
+      "sort by due date",
+      "order by deadline",
+      "earliest deadline first",
+      "sort by when things are due"
+    ]
+  },
+  {
+    "capability_id": "query_sort_recently_updated",
+    "name": "Sort work packages by last update",
+    "description": "Sort the work-package list by last update, most recent first.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "sort_by": {
+          "field": "updatedAt",
+          "direction": "desc"
+        }
+      }
+    },
+    "examples": [
+      "sort by last updated",
+      "most recently changed first",
+      "order by update date"
+    ]
+  },
+  {
+    "capability_id": "query_sort_newest",
+    "name": "Sort work packages by creation date",
+    "description": "Sort the work-package list by creation date, newest first.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "sort_by": {
+          "field": "createdAt",
+          "direction": "desc"
+        }
+      }
+    },
+    "examples": [
+      "newest first",
+      "sort by created date",
+      "order by creation date"
+    ]
+  },
+  {
+    "capability_id": "query_sort_priority",
+    "name": "Sort work packages by priority",
+    "description": "Sort the work-package list by priority, highest first.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "sort_by": {
+          "field": "priority",
+          "direction": "desc"
+        }
+      }
+    },
+    "examples": [
+      "sort by priority",
+      "most important first",
+      "order by priority",
+      "highest priority on top"
+    ]
+  },
+  {
+    "capability_id": "query_group_assignee",
+    "name": "Group work packages by assignee",
+    "description": "Group the work-package list by assignee.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "group_by": "assignee"
+      }
+    },
+    "examples": [
+      "group by assignee",
+      "group by person",
+      "split the list by who is assigned"
+    ]
+  },
+  {
+    "capability_id": "query_group_status",
+    "name": "Group work packages by status",
+    "description": "Group the work-package list by status.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "group_by": "status"
+      }
+    },
+    "examples": [
+      "group by status",
+      "group the list by state",
+      "split work packages by status"
+    ]
+  },
+  {
+    "capability_id": "query_group_type",
+    "name": "Group work packages by type",
+    "description": "Group the work-package list by type.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "group_by": "type"
+      }
+    },
+    "examples": [
+      "group by type",
+      "group tasks, bugs and features separately",
+      "split the list by type"
+    ]
+  },
+  {
+    "capability_id": "query_group_priority",
+    "name": "Group work packages by priority",
+    "description": "Group the work-package list by priority.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "group_by": "priority"
+      }
+    },
+    "examples": [
+      "group by priority",
+      "split the list by priority"
+    ]
+  },
+  {
+    "capability_id": "query_group_version",
+    "name": "Group work packages by version",
+    "description": "Group the work-package list by version.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "group_by": "version"
+      }
+    },
+    "examples": [
+      "group by version",
+      "group by release",
+      "split the list by sprint version"
+    ]
+  },
+  {
+    "capability_id": "query_ungroup",
+    "name": "Remove the grouping",
+    "description": "Show the work-package list without grouping.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "group_by": null
+      }
+    },
+    "examples": [
+      "ungroup",
+      "remove the grouping",
+      "stop grouping the list",
+      "no groups"
+    ]
   }
 ]
