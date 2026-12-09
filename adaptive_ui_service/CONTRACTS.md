@@ -502,10 +502,13 @@ OpenProject; the change still lives only in the diff store, per user.
 - **Base query:** the user's current query, read with their browser session
   from `GET /api/v3/projects/{id}/queries/default`, or
   `GET /api/v3/queries/{query_id}` when a saved query is open.
-- **Allowed columns:** only columns listed in
-  `GET /api/v3/projects/{id}/queries/schema` (`columns._links.allowedValues`)
-  are added, so a column the user may not see, or one from a disabled module, is
-  never added. The chat then says the column isn't available in this project.
+- **Allowed columns:** only columns listed in the query form,
+  `POST /api/v3/queries/form` with the project link
+  (`_embedded.schema.columns._links.allowedValues`), are added, so a column the
+  user may not see, or one from a disabled module, is never added. The chat then
+  says the column isn't available in this project. The plain query schema
+  (`GET /api/v3/projects/{id}/queries/schema`) does not list allowed values. If
+  the form cannot be read, no column is added.
 - **Page load:** on `/projects/{id}/work_packages` without `query_props`, the
   widget reloads the list once (Turbo, replacing the history entry) if the
   stored changes add a column. A `query_props` already in the URL is kept, so
