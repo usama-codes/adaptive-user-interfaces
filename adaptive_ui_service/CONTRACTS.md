@@ -21,8 +21,8 @@ own markup:
 
 - **Columns** (`set_column_visibility`): every built-in work-package column, plus
   Story Points, Budget and the cost columns, by their API id (`type`, `startDate`,
-  `percentageDone`, …). Hiding works on any column; "show" only undoes an earlier
-  hide, because the widget cannot add a column the table's query does not include.
+  `percentageDone`, …). Hiding works on any column; showing a column that is not in
+  the table adds it (see "Adding columns" below).
 - **Overview widgets** (`toggle_visibility`, `move_widget`): hide, show again, or move
   to the top. The targets are the widget boxes `#<wrapper key>-box` (for example
   `#grids-widgets-news-box`, `#meetings-widgets-meetings-box`). Moving needs
@@ -468,7 +468,7 @@ renders later.
 
 | `action` | `target` | `value` | Effect | Page |
 |---|---|---|---|---|
-| `set_column_visibility` | column id (`assignedTo` maps to `assignee`) | `true` / `false` | `false` hides the column's header and cells | work packages table |
+| `set_column_visibility` | column id (`assignedTo` maps to `assignee`) | `true` / `false` | `false` hides the column's header and cells; `true` shows it, adding it to the table if needed | work packages table |
 | `toggle_visibility` | `#id` or `.class` (`#time-chart-panel` maps to the Project timeline widget) | `true` / `false` | `false` hides the element | project overview |
 | `move_widget` | `project_summary`, `project_description`, `work_packages_graph`, or a widget key | — | moves the widget to the top of the overview; the latest move is first | project overview |
 | `select_view` | `work_packages` | `list`, `gantt`, `board`, `calendar` | navigates to that view with Turbo, once; not replayed on load; undo returns to the previous view (or the list) | any project page |
@@ -489,3 +489,34 @@ can never inject arbitrary CSS.
 - **Unknown actions or unsafe targets:** ignored and reported with
   `console.warn`; for a new request the chat says the change was saved but
   can't be applied yet.
+
+### Adding columns (T4.1)
+
+CSS can only hide what the table already shows. A column that is shown
+(`value: true`) but is not in the table is added through the work-package
+query instead: the list reads its query from the `query_props` URL parameter
+(columns `c`, filters `f`, sort `t`, group `g`, …), so the widget reloads the
+list with a `query_props` that includes the column. Nothing is saved in
+OpenProject; the change still lives only in the diff store, per user.
+
+- **Base query:** the user's current query, read with their browser session
+  from `GET /api/v3/projects/{id}/queries/default`, or
+  `GET /api/v3/queries/{query_id}` when a saved query is open.
+- **Allowed columns:** only columns listed in the query form,
+  `POST /api/v3/queries/form` with the project link
+  (`_embedded.schema.columns._links.allowedValues`), are added, so a column the
+  user may not see, or one from a disabled module, is never added. The chat then
+  says the column isn't available in this project. The plain query schema
+  (`GET /api/v3/projects/{id}/queries/schema`) does not list allowed values. If
+  the form cannot be read, no column is added.
+- **Page load:** on `/projects/{id}/work_packages` without `query_props`, the
+  widget reloads the list once (Turbo, replacing the history entry) if the
+  stored changes add a column. A `query_props` already in the URL is kept, so
+  the user's own changes to the table are not overwritten.
+- **New change:** the column is added to the query in the URL (or the base
+  query) and the list reloads. On another page the chat says where it will
+  show, and it is added the next time the list opens.
+- **Undo:** the query is rebuilt from the base query and the remaining
+  changes, or the list reloads without `query_props` when nothing is left.
+- The same reload is not repeated within 10 seconds, so a page that drops
+  `query_props` cannot cause a reload loop.

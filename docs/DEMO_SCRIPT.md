@@ -62,8 +62,9 @@ Finish by switching to the results tab (do not type this into the chat). It show
 traces to a committed run.
 
 Avoid in the demo:
-- Asking to "show" or "add" a column that is not already in the table, such as Story
-  Points. The widget can only hide columns that are there, so nothing visible happens.
+- Adding a column on a page other than the work-package list: it is added the next
+  time the list opens, so show it from the list itself. Story Points only appears if
+  the Backlogs module is enabled for the project.
 - Saying "to the sidebar": moving a widget only puts it at the top of the overview.
 
 Optional evidence for step 9, from the backup terminal:

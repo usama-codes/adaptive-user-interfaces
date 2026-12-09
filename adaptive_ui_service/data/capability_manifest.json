@@ -242,7 +242,7 @@
   {
     "capability_id": "column_toggle_status",
     "name": "Show the Status column",
-    "description": "Show the Status column in the work-package list.",
+    "description": "Show the Status column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -256,13 +256,15 @@
       "show status",
       "show the status column",
       "add the status column",
-      "bring back the status column"
+      "bring back the status column",
+      "add status to the table",
+      "I want to see the status column"
     ]
   },
   {
     "capability_id": "column_toggle_assignee",
     "name": "Show the Assignee column",
-    "description": "Show the Assignee column in the work-package list.",
+    "description": "Show the Assignee column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -277,13 +279,15 @@
       "show the assignee column",
       "add the assignee column",
       "bring back the assignee column",
-      "show who is assigned"
+      "show who is assigned",
+      "add assignee to the table",
+      "I want to see the assignee column"
     ]
   },
   {
     "capability_id": "column_toggle_due_date",
     "name": "Show the Due Date column",
-    "description": "Show the Due Date column in the work-package list.",
+    "description": "Show the Due Date column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -297,13 +301,15 @@
       "show due date",
       "show the due date column",
       "add the due date column",
-      "bring back the deadline column"
+      "bring back the deadline column",
+      "add due date to the table",
+      "I want to see the due date column"
     ]
   },
   {
     "capability_id": "column_toggle_priority",
     "name": "Show the Priority column",
-    "description": "Show the Priority column in the work-package list.",
+    "description": "Show the Priority column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -317,13 +323,15 @@
       "show priority",
       "show the priority column",
       "add the priority column",
-      "bring back the priority column"
+      "bring back the priority column",
+      "add priority to the table",
+      "I want to see the priority column"
     ]
   },
   {
     "capability_id": "column_toggle_story_points",
     "name": "Show the Story Points column",
-    "description": "Show the Story Points column in the work-package list.",
+    "description": "Show the Story Points column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -337,7 +345,11 @@
       "show story points",
       "show the story points column",
       "add the story points column",
-      "bring back the estimate points column"
+      "bring back the estimate points column",
+      "add story points to the table",
+      "I want to see the story points column",
+      "need points on the table",
+      "show story points in the list"
     ]
   },
   {
@@ -644,8 +656,8 @@
   },
   {
     "capability_id": "column_show_id",
-    "name": "Show the ID column again",
-    "description": "Show the ID column in the work-package list again after it was hidden.",
+    "name": "Show the ID column",
+    "description": "Show the ID column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -660,7 +672,10 @@
       "bring back the work package number column",
       "unhide the id column",
       "put the id column back",
-      "restore the id column"
+      "restore the id column",
+      "add the id column",
+      "add id to the table",
+      "I want to see the id column"
     ]
   },
   {
@@ -685,8 +700,8 @@
   },
   {
     "capability_id": "column_show_subject",
-    "name": "Show the Subject column again",
-    "description": "Show the Subject column in the work-package list again after it was hidden.",
+    "name": "Show the Subject column",
+    "description": "Show the Subject column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -701,7 +716,10 @@
       "bring back the work package titles",
       "unhide the subject column",
       "put the subject column back",
-      "restore the subject column"
+      "restore the subject column",
+      "add the subject column",
+      "add subject to the table",
+      "I want to see the subject column"
     ]
   },
   {
@@ -727,8 +745,8 @@
   },
   {
     "capability_id": "column_show_type",
-    "name": "Show the Type column again",
-    "description": "Show the Type column in the work-package list again after it was hidden.",
+    "name": "Show the Type column",
+    "description": "Show the Type column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -743,7 +761,10 @@
       "bring back the type column",
       "unhide the type column",
       "put the type column back",
-      "restore the type column"
+      "restore the type column",
+      "add the type column",
+      "add type to the table",
+      "I want to see the type column"
     ]
   },
   {
@@ -768,8 +789,8 @@
   },
   {
     "capability_id": "column_show_parent",
-    "name": "Show the Parent column again",
-    "description": "Show the Parent column in the work-package list again after it was hidden.",
+    "name": "Show the Parent column",
+    "description": "Show the Parent column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -784,7 +805,10 @@
       "bring back the parent column",
       "unhide the parent column",
       "put the parent column back",
-      "restore the parent column"
+      "restore the parent column",
+      "add the parent column",
+      "add parent to the table",
+      "I want to see the parent column"
     ]
   },
   {
@@ -810,8 +834,8 @@
   },
   {
     "capability_id": "column_show_author",
-    "name": "Show the Author column again",
-    "description": "Show the Author column in the work-package list again after it was hidden.",
+    "name": "Show the Author column",
+    "description": "Show the Author column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -826,7 +850,10 @@
       "bring back the author column",
       "unhide the author column",
       "put the author column back",
-      "restore the author column"
+      "restore the author column",
+      "add the author column",
+      "add author to the table",
+      "I want to see the author column"
     ]
   },
   {
@@ -852,8 +879,8 @@
   },
   {
     "capability_id": "column_show_accountable",
-    "name": "Show the Accountable column again",
-    "description": "Show the Accountable column in the work-package list again after it was hidden.",
+    "name": "Show the Accountable column",
+    "description": "Show the Accountable column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -868,7 +895,10 @@
       "bring back the responsible column",
       "unhide the accountable column",
       "put the accountable column back",
-      "restore the accountable column"
+      "restore the accountable column",
+      "add the accountable column",
+      "add accountable to the table",
+      "I want to see the accountable column"
     ]
   },
   {
@@ -893,8 +923,8 @@
   },
   {
     "capability_id": "column_show_project",
-    "name": "Show the Project column again",
-    "description": "Show the Project column in the work-package list again after it was hidden.",
+    "name": "Show the Project column",
+    "description": "Show the Project column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -909,7 +939,10 @@
       "bring back the project column",
       "unhide the project column",
       "put the project column back",
-      "restore the project column"
+      "restore the project column",
+      "add the project column",
+      "add project to the table",
+      "I want to see the project column"
     ]
   },
   {
@@ -934,8 +967,8 @@
   },
   {
     "capability_id": "column_show_category",
-    "name": "Show the Category column again",
-    "description": "Show the Category column in the work-package list again after it was hidden.",
+    "name": "Show the Category column",
+    "description": "Show the Category column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -950,7 +983,10 @@
       "bring back the category column",
       "unhide the category column",
       "put the category column back",
-      "restore the category column"
+      "restore the category column",
+      "add the category column",
+      "add category to the table",
+      "I want to see the category column"
     ]
   },
   {
@@ -976,8 +1012,8 @@
   },
   {
     "capability_id": "column_show_version",
-    "name": "Show the Version column again",
-    "description": "Show the Version column in the work-package list again after it was hidden.",
+    "name": "Show the Version column",
+    "description": "Show the Version column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -992,7 +1028,10 @@
       "bring back the version column",
       "unhide the version column",
       "put the version column back",
-      "restore the version column"
+      "restore the version column",
+      "add the version column",
+      "add version to the table",
+      "I want to see the version column"
     ]
   },
   {
@@ -1018,8 +1057,8 @@
   },
   {
     "capability_id": "column_show_start_date",
-    "name": "Show the Start date column again",
-    "description": "Show the Start date column in the work-package list again after it was hidden.",
+    "name": "Show the Start date column",
+    "description": "Show the Start date column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -1034,7 +1073,10 @@
       "bring back the start date column",
       "unhide the start date column",
       "put the start date column back",
-      "restore the start date column"
+      "restore the start date column",
+      "add the start date column",
+      "add start date to the table",
+      "I want to see the start date column"
     ]
   },
   {
@@ -1060,8 +1102,8 @@
   },
   {
     "capability_id": "column_show_estimated_time",
-    "name": "Show the Work column again",
-    "description": "Show the Work column in the work-package list again after it was hidden.",
+    "name": "Show the Work column",
+    "description": "Show the Work column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -1076,7 +1118,10 @@
       "bring back the estimated time column",
       "unhide the work column",
       "put the work column back",
-      "restore the work column"
+      "restore the work column",
+      "add the work column",
+      "add work to the table",
+      "I want to see the work column"
     ]
   },
   {
@@ -1102,8 +1147,8 @@
   },
   {
     "capability_id": "column_show_remaining_time",
-    "name": "Show the Remaining work column again",
-    "description": "Show the Remaining work column in the work-package list again after it was hidden.",
+    "name": "Show the Remaining work column",
+    "description": "Show the Remaining work column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -1118,7 +1163,10 @@
       "bring back the remaining time column",
       "unhide the remaining work column",
       "put the remaining work column back",
-      "restore the remaining work column"
+      "restore the remaining work column",
+      "add the remaining work column",
+      "add remaining work to the table",
+      "I want to see the remaining work column"
     ]
   },
   {
@@ -1144,8 +1192,8 @@
   },
   {
     "capability_id": "column_show_spent_time",
-    "name": "Show the Spent time column again",
-    "description": "Show the Spent time column in the work-package list again after it was hidden.",
+    "name": "Show the Spent time column",
+    "description": "Show the Spent time column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -1160,7 +1208,10 @@
       "bring back the spent time column",
       "unhide the spent time column",
       "put the spent time column back",
-      "restore the spent time column"
+      "restore the spent time column",
+      "add the spent time column",
+      "add spent time to the table",
+      "I want to see the spent time column"
     ]
   },
   {
@@ -1186,8 +1237,8 @@
   },
   {
     "capability_id": "column_show_percentage_done",
-    "name": "Show the % Complete column again",
-    "description": "Show the % Complete column in the work-package list again after it was hidden.",
+    "name": "Show the % Complete column",
+    "description": "Show the % Complete column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -1202,7 +1253,10 @@
       "bring back the progress column",
       "unhide the % complete column",
       "put the % complete column back",
-      "restore the % complete column"
+      "restore the % complete column",
+      "add the % complete column",
+      "add % complete to the table",
+      "I want to see the % complete column"
     ]
   },
   {
@@ -1227,8 +1281,8 @@
   },
   {
     "capability_id": "column_show_duration",
-    "name": "Show the Duration column again",
-    "description": "Show the Duration column in the work-package list again after it was hidden.",
+    "name": "Show the Duration column",
+    "description": "Show the Duration column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -1243,7 +1297,10 @@
       "bring back the duration column",
       "unhide the duration column",
       "put the duration column back",
-      "restore the duration column"
+      "restore the duration column",
+      "add the duration column",
+      "add duration to the table",
+      "I want to see the duration column"
     ]
   },
   {
@@ -1268,8 +1325,8 @@
   },
   {
     "capability_id": "column_show_created_on",
-    "name": "Show the Created on column again",
-    "description": "Show the Created on column in the work-package list again after it was hidden.",
+    "name": "Show the Created on column",
+    "description": "Show the Created on column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -1284,7 +1341,10 @@
       "bring back the creation date column",
       "unhide the created on column",
       "put the created on column back",
-      "restore the created on column"
+      "restore the created on column",
+      "add the created on column",
+      "add created on to the table",
+      "I want to see the created on column"
     ]
   },
   {
@@ -1310,8 +1370,8 @@
   },
   {
     "capability_id": "column_show_updated_on",
-    "name": "Show the Updated on column again",
-    "description": "Show the Updated on column in the work-package list again after it was hidden.",
+    "name": "Show the Updated on column",
+    "description": "Show the Updated on column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -1326,7 +1386,10 @@
       "bring back the last updated column",
       "unhide the updated on column",
       "put the updated on column back",
-      "restore the updated on column"
+      "restore the updated on column",
+      "add the updated on column",
+      "add updated on to the table",
+      "I want to see the updated on column"
     ]
   },
   {
@@ -1351,8 +1414,8 @@
   },
   {
     "capability_id": "column_show_budget",
-    "name": "Show the Budget column again",
-    "description": "Show the Budget column in the work-package list again after it was hidden.",
+    "name": "Show the Budget column",
+    "description": "Show the Budget column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -1367,7 +1430,10 @@
       "bring back the budget column",
       "unhide the budget column",
       "put the budget column back",
-      "restore the budget column"
+      "restore the budget column",
+      "add the budget column",
+      "add budget to the table",
+      "I want to see the budget column"
     ]
   },
   {
@@ -1392,8 +1458,8 @@
   },
   {
     "capability_id": "column_show_labor_costs",
-    "name": "Show the Labor costs column again",
-    "description": "Show the Labor costs column in the work-package list again after it was hidden.",
+    "name": "Show the Labor costs column",
+    "description": "Show the Labor costs column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -1408,7 +1474,10 @@
       "bring back the labor costs column",
       "unhide the labor costs column",
       "put the labor costs column back",
-      "restore the labor costs column"
+      "restore the labor costs column",
+      "add the labor costs column",
+      "add labor costs to the table",
+      "I want to see the labor costs column"
     ]
   },
   {
@@ -1433,8 +1502,8 @@
   },
   {
     "capability_id": "column_show_material_costs",
-    "name": "Show the Unit costs column again",
-    "description": "Show the Unit costs column in the work-package list again after it was hidden.",
+    "name": "Show the Unit costs column",
+    "description": "Show the Unit costs column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -1449,7 +1518,10 @@
       "bring back the material costs column",
       "unhide the unit costs column",
       "put the unit costs column back",
-      "restore the unit costs column"
+      "restore the unit costs column",
+      "add the unit costs column",
+      "add unit costs to the table",
+      "I want to see the unit costs column"
     ]
   },
   {
@@ -1474,8 +1546,8 @@
   },
   {
     "capability_id": "column_show_overall_costs",
-    "name": "Show the Overall costs column again",
-    "description": "Show the Overall costs column in the work-package list again after it was hidden.",
+    "name": "Show the Overall costs column",
+    "description": "Show the Overall costs column in the work-package list, adding it to the table if it is not there yet.",
     "category": "column_visibility",
     "required_permissions": [
       "view_work_packages"
@@ -1490,7 +1562,10 @@
       "bring back the overall costs column",
       "unhide the overall costs column",
       "put the overall costs column back",
-      "restore the overall costs column"
+      "restore the overall costs column",
+      "add the overall costs column",
+      "add overall costs to the table",
+      "I want to see the overall costs column"
     ]
   },
   {
