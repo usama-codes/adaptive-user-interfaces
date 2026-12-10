@@ -1,3 +1,9 @@
+# Adaptive UI for OpenProject
+# Copyright (C) 2026 the Adaptive UI Team
+#
+# This program is free software; you can redistribute it and/or modify it under
+# the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
+
 """Slow path: a small agent loop for requests the fast path cannot match.
 
 The model reads a manifest entry with `get_manifest_entry`, then proposes a new
