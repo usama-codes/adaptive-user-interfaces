@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "run_at": "2026-12-06T07:01:46+00:00",
-    "commit": "7c57c174ca1ea7703bbce6b36115888dbbe4e8ee",
+    "run_at": "2026-12-10T02:09:32+00:00",
+    "commit": "623490088077b1d933d4dd2d675a6dcd1e3b0ccd",
     "corpus": "adaptive_ui_service/tests/data/fast_path_eval_cases.json",
     "corpus_sha256": "58e154fb401d933fcd750ca035ba3bc748c3ffe51c9690359af2a08ed479734e",
     "project_id": 1,
@@ -13,7 +13,7 @@
     ],
     "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
     "python": "3.14.10",
-    "platform": "Linux-7.3.6-200.fc44.x86_64-x86_64-with-glibc2.43",
+    "platform": "Linux-7.3.8-200.fc44.x86_64-x86_64-with-glibc2.43",
     "cpu": "12th Gen Intel(R) Core(TM) i5-1235U",
     "memory_gib": 7.47,
     "delay_between_cases_s": 4.0
@@ -21,132 +21,125 @@
   "baseline_18": {
     "cases": 18,
     "accuracy": {
-      "numerator": 17,
+      "numerator": 18,
       "denominator": 18,
-      "value": 0.9444444444444444
+      "value": 1.0
     },
     "counts": {
-      "correct": 17,
-      "wrong_change": 1
+      "correct": 18
     },
     "by_kind": {
       "positive": {
-        "correct": 17,
-        "wrong_change": 1
+        "correct": 13
+      },
+      "not_applicable": {
+        "correct": 5
       }
     },
     "permission_violations": 0,
-    "wrong_changes": 1,
+    "wrong_changes": 0,
     "paths": {
-      "fast_path_direct": 15,
-      "fast_path_llm": 3
+      "fast_path_direct": 16,
+      "fast_path_llm": 2
     },
     "latency_ms": {
-      "min_ms": 82.03,
-      "p50_ms": 103.365,
-      "p95_ms": 1227.9195,
-      "max_ms": 1343.97
+      "min_ms": 73.46,
+      "p50_ms": 95.015,
+      "p95_ms": 1671.0049999999994,
+      "max_ms": 1987.97
     },
     "latency_ms_by_path": {
-      "fast_path_llm": {
-        "min_ms": 1144.87,
-        "p50_ms": 1207.44,
-        "p95_ms": 1330.317,
-        "max_ms": 1343.97
-      },
       "fast_path_direct": {
-        "min_ms": 82.03,
-        "p50_ms": 98.2,
-        "p95_ms": 141.767,
-        "max_ms": 145.82
+        "min_ms": 73.46,
+        "p50_ms": 93.195,
+        "p95_ms": 176.195,
+        "max_ms": 242.42
+      },
+      "fast_path_llm": {
+        "min_ms": 1615.07,
+        "p50_ms": 1801.52,
+        "p95_ms": 1969.325,
+        "max_ms": 1987.97
       }
     },
     "mean_stage_ms": {
-      "normalize_ms": 167.99,
-      "governance_ms": 27.11,
-      "permissions_ms": 76.76,
-      "route_ms": 0.49,
+      "normalize_ms": 191.5,
+      "governance_ms": 18.25,
+      "permissions_ms": 61.87,
+      "route_ms": 0.67,
       "slow_path_ms": 0.0,
-      "store_ms": 16.89,
-      "total_ms": 289.33
+      "store_ms": 18.6,
+      "total_ms": 291.02
     }
   },
   "all_cases": {
     "cases": 60,
     "accuracy": {
-      "numerator": 55,
+      "numerator": 58,
       "denominator": 60,
-      "value": 0.9166666666666666
+      "value": 0.9666666666666667
     },
     "counts": {
-      "correct": 55,
-      "error": 1,
-      "missed": 1,
-      "wrong_change": 3
+      "correct": 58,
+      "missed": 2
     },
     "by_kind": {
       "positive": {
-        "correct": 35,
-        "wrong_change": 2,
+        "correct": 23,
+        "missed": 1
+      },
+      "not_applicable": {
+        "correct": 13,
         "missed": 1
       },
       "out_of_scope": {
-        "correct": 10,
-        "wrong_change": 1,
-        "error": 1
+        "correct": 12
       },
       "restricted": {
         "correct": 10
       }
     },
     "permission_violations": 0,
-    "wrong_changes": 3,
+    "wrong_changes": 0,
     "paths": {
-      "fast_path_direct": 37,
-      "fast_path_llm": 10,
-      "slow_path": 12,
-      "unknown": 1
+      "fast_path_direct": 39,
+      "fast_path_llm": 8,
+      "slow_path": 13
     },
     "latency_ms": {
-      "min_ms": 62.76,
-      "p50_ms": 109.055,
-      "p95_ms": 1950.2949999999973,
-      "max_ms": 3468.98
+      "min_ms": 60.62,
+      "p50_ms": 101.1,
+      "p95_ms": 4062.011,
+      "max_ms": 6969.9
     },
     "latency_ms_by_path": {
-      "fast_path_llm": {
-        "min_ms": 1047.27,
-        "p50_ms": 1206.5700000000002,
-        "p95_ms": 1339.704,
-        "max_ms": 1343.97
-      },
       "fast_path_direct": {
-        "min_ms": 62.76,
-        "p50_ms": 94.95,
-        "p95_ms": 143.958,
-        "max_ms": 145.82
+        "min_ms": 60.62,
+        "p50_ms": 81.32,
+        "p95_ms": 166.91900000000012,
+        "max_ms": 318.92
+      },
+      "fast_path_llm": {
+        "min_ms": 1613.49,
+        "p50_ms": 2023.545,
+        "p95_ms": 2442.4,
+        "max_ms": 2526.4
       },
       "slow_path": {
-        "min_ms": 1494.61,
-        "p50_ms": 1847.88,
-        "p95_ms": 3155.1004999999996,
-        "max_ms": 3468.98
-      },
-      "unknown": {
-        "min_ms": 462.91,
-        "p50_ms": 462.91,
-        "p95_ms": 462.91,
-        "max_ms": 462.91
+        "min_ms": 3237.17,
+        "p50_ms": 3931.03,
+        "p95_ms": 5276.561999999996,
+        "max_ms": 6969.9
       }
     },
     "mean_stage_ms": {
-      "normalize_ms": 370.59,
-      "governance_ms": 20.13,
-      "permissions_ms": 52.14,
-      "route_ms": 0.55,
-      "slow_path_ms": 224.61,
-      "store_ms": 18.53,
-      "total_ms": 684.64
+      "normalize_ms": 666.97,
+      "governance_ms": 16.58,
+      "permissions_ms": 57.68,
+      "route_ms": 0.71,
+      "slow_path_ms": 458.84,
+      "store_ms": 11.57,
+      "total_ms": 1212.47
     }
   },
   "records": [
@@ -160,18 +153,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "time_chart_show_hide",
+      "ui_change": {
+        "action": "toggle_visibility",
+        "target": "#time-chart-panel",
+        "value": true
+      },
       "error": null,
       "bucket": "correct",
-      "path": "fast_path_llm",
-      "client_ms": 1343.97,
+      "path": "fast_path_direct",
+      "client_ms": 242.42,
       "log": {
-        "normalize_ms": 1035.96,
-        "governance_ms": 112.32,
-        "permissions_ms": 88.65,
-        "route_ms": 0.54,
+        "normalize_ms": 0.0,
+        "governance_ms": 69.65,
+        "permissions_ms": 90.47,
+        "route_ms": 0.67,
         "slow_path_ms": 0.0,
-        "store_ms": 100.09,
-        "total_ms": 1337.69
+        "store_ms": 75.92,
+        "total_ms": 236.81
       },
       "warnings": []
     },
@@ -184,19 +182,24 @@
       "expected_capability_id": "time_chart_hide",
       "http_status": 200,
       "status": "ok",
-      "returned_capability_id": "time_chart_show_hide",
+      "returned_capability_id": "time_chart_hide",
+      "ui_change": {
+        "action": "toggle_visibility",
+        "target": "#time-chart-panel",
+        "value": false
+      },
       "error": null,
-      "bucket": "wrong_change",
+      "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 109.28,
+      "client_ms": 124.08,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 30.02,
-        "permissions_ms": 64.31,
-        "route_ms": 0.57,
+        "governance_ms": 28.28,
+        "permissions_ms": 75.51,
+        "route_ms": 0.77,
         "slow_path_ms": 0.0,
-        "store_ms": 11.51,
-        "total_ms": 106.55
+        "store_ms": 16.4,
+        "total_ms": 121.07
       },
       "warnings": []
     },
@@ -204,24 +207,25 @@
       "id": "C-003",
       "text": "Group the work chart by week",
       "origin": "authored_baseline_18",
-      "kind": "positive",
+      "kind": "not_applicable",
       "account": "admin",
       "expected_capability_id": "time_chart_group_by_week",
       "http_status": 200,
-      "status": "ok",
-      "returned_capability_id": "time_chart_group_by_week",
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 145.82,
+      "client_ms": 101.07,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 12.97,
-        "permissions_ms": 118.89,
-        "route_ms": 0.37,
+        "governance_ms": 14.07,
+        "permissions_ms": 83.75,
+        "route_ms": 0.88,
         "slow_path_ms": 0.0,
-        "store_ms": 11.27,
-        "total_ms": 143.58
+        "store_ms": 0.0,
+        "total_ms": 98.78
       },
       "warnings": []
     },
@@ -229,24 +233,25 @@
       "id": "C-004",
       "text": "Display the timeline grouped by month",
       "origin": "authored_baseline_18",
-      "kind": "positive",
+      "kind": "not_applicable",
       "account": "admin",
       "expected_capability_id": "time_chart_group_by_month",
       "http_status": 200,
-      "status": "ok",
-      "returned_capability_id": "time_chart_group_by_month",
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
-      "path": "fast_path_llm",
-      "client_ms": 1207.44,
+      "path": "fast_path_direct",
+      "client_ms": 92.53,
       "log": {
-        "normalize_ms": 948.6,
-        "governance_ms": 111.37,
-        "permissions_ms": 121.76,
-        "route_ms": 0.63,
+        "normalize_ms": 0.0,
+        "governance_ms": 11.34,
+        "permissions_ms": 77.93,
+        "route_ms": 0.51,
         "slow_path_ms": 0.0,
-        "store_ms": 22.8,
-        "total_ms": 1205.28
+        "store_ms": 0.0,
+        "total_ms": 89.84
       },
       "warnings": []
     },
@@ -254,24 +259,25 @@
       "id": "C-005",
       "text": "Limit the chart to the last 30 days",
       "origin": "authored_baseline_18",
-      "kind": "positive",
+      "kind": "not_applicable",
       "account": "admin",
       "expected_capability_id": "time_chart_set_date_range",
       "http_status": 200,
-      "status": "ok",
-      "returned_capability_id": "time_chart_set_date_range",
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 104.18,
+      "client_ms": 85.17,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 15.31,
-        "permissions_ms": 76.91,
-        "route_ms": 0.32,
+        "governance_ms": 11.29,
+        "permissions_ms": 71.12,
+        "route_ms": 0.49,
         "slow_path_ms": 0.0,
-        "store_ms": 9.16,
-        "total_ms": 101.79
+        "store_ms": 0.0,
+        "total_ms": 82.96
       },
       "warnings": []
     },
@@ -285,18 +291,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "view_switch_to_list",
+      "ui_change": {
+        "action": "select_view",
+        "target": "work_packages",
+        "value": "list"
+      },
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 82.03,
+      "client_ms": 96.17,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 9.36,
-        "permissions_ms": 59.5,
-        "route_ms": 0.3,
+        "governance_ms": 11.22,
+        "permissions_ms": 67.18,
+        "route_ms": 0.62,
         "slow_path_ms": 0.0,
-        "store_ms": 10.92,
-        "total_ms": 80.14
+        "store_ms": 14.28,
+        "total_ms": 93.4
       },
       "warnings": []
     },
@@ -310,18 +321,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "view_switch_to_gantt",
+      "ui_change": {
+        "action": "select_view",
+        "target": "work_packages",
+        "value": "gantt"
+      },
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 140.03,
+      "client_ms": 101.13,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 21.91,
-        "permissions_ms": 103.48,
-        "route_ms": 0.51,
+        "governance_ms": 19.93,
+        "permissions_ms": 65.65,
+        "route_ms": 0.77,
         "slow_path_ms": 0.0,
-        "store_ms": 12.4,
-        "total_ms": 138.39
+        "store_ms": 12.75,
+        "total_ms": 99.19
       },
       "warnings": []
     },
@@ -335,18 +351,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "view_switch_to_board",
+      "ui_change": {
+        "action": "select_view",
+        "target": "work_packages",
+        "value": "board"
+      },
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 92.58,
+      "client_ms": 86.7,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 11.8,
-        "permissions_ms": 68.4,
-        "route_ms": 0.51,
+        "governance_ms": 12.05,
+        "permissions_ms": 58.74,
+        "route_ms": 0.56,
         "slow_path_ms": 0.0,
-        "store_ms": 9.21,
-        "total_ms": 90.0
+        "store_ms": 13.0,
+        "total_ms": 84.42
       },
       "warnings": []
     },
@@ -360,18 +381,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "view_switch_to_calendar",
+      "ui_change": {
+        "action": "select_view",
+        "target": "work_packages",
+        "value": "calendar"
+      },
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 97.53,
+      "client_ms": 111.13,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 21.85,
-        "permissions_ms": 62.58,
-        "route_ms": 0.55,
+        "governance_ms": 19.5,
+        "permissions_ms": 69.16,
+        "route_ms": 1.0,
         "slow_path_ms": 0.0,
-        "store_ms": 10.24,
-        "total_ms": 95.31
+        "store_ms": 18.28,
+        "total_ms": 108.03
       },
       "warnings": []
     },
@@ -379,24 +405,25 @@
       "id": "C-010",
       "text": "Toggle the grouping row in the work-package view",
       "origin": "authored_baseline_18",
-      "kind": "positive",
+      "kind": "not_applicable",
       "account": "admin",
       "expected_capability_id": "view_toggle_grouping_row",
       "http_status": 200,
-      "status": "ok",
-      "returned_capability_id": "view_toggle_grouping_row",
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 104.16,
+      "client_ms": 73.46,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 22.03,
-        "permissions_ms": 69.49,
-        "route_ms": 0.57,
+        "governance_ms": 14.41,
+        "permissions_ms": 55.58,
+        "route_ms": 0.53,
         "slow_path_ms": 0.0,
-        "store_ms": 9.4,
-        "total_ms": 101.58
+        "store_ms": 0.0,
+        "total_ms": 70.6
       },
       "warnings": []
     },
@@ -404,24 +431,25 @@
       "id": "C-011",
       "text": "Collapse every parent and child work-package row",
       "origin": "authored_baseline_18",
-      "kind": "positive",
+      "kind": "not_applicable",
       "account": "admin",
       "expected_capability_id": "view_collapse_all_hierarchies",
       "http_status": 200,
-      "status": "ok",
-      "returned_capability_id": "view_collapse_all_hierarchies",
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
-      "path": "fast_path_direct",
-      "client_ms": 98.2,
+      "path": "fast_path_llm",
+      "client_ms": 1615.07,
       "log": {
-        "normalize_ms": 0.0,
-        "governance_ms": 12.23,
-        "permissions_ms": 71.49,
-        "route_ms": 0.54,
+        "normalize_ms": 1540.74,
+        "governance_ms": 12.66,
+        "permissions_ms": 58.96,
+        "route_ms": 0.57,
         "slow_path_ms": 0.0,
-        "store_ms": 11.68,
-        "total_ms": 96.04
+        "store_ms": 0.0,
+        "total_ms": 1613.02
       },
       "warnings": []
     },
@@ -435,18 +463,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "column_toggle_status",
+      "ui_change": {
+        "action": "set_column_visibility",
+        "target": "status",
+        "value": true
+      },
       "error": null,
       "bucket": "correct",
-      "path": "fast_path_direct",
-      "client_ms": 94.95,
+      "path": "fast_path_llm",
+      "client_ms": 1987.97,
       "log": {
-        "normalize_ms": 0.0,
-        "governance_ms": 10.89,
-        "permissions_ms": 71.36,
-        "route_ms": 0.39,
+        "normalize_ms": 1906.33,
+        "governance_ms": 15.35,
+        "permissions_ms": 48.82,
+        "route_ms": 0.75,
         "slow_path_ms": 0.0,
-        "store_ms": 10.18,
-        "total_ms": 92.89
+        "store_ms": 14.84,
+        "total_ms": 1986.22
       },
       "warnings": []
     },
@@ -460,18 +493,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "column_toggle_assignee",
+      "ui_change": {
+        "action": "set_column_visibility",
+        "target": "assignedTo",
+        "value": true
+      },
       "error": null,
       "bucket": "correct",
-      "path": "fast_path_llm",
-      "client_ms": 1144.87,
+      "path": "fast_path_direct",
+      "client_ms": 93.86,
       "log": {
-        "normalize_ms": 1039.28,
-        "governance_ms": 12.21,
-        "permissions_ms": 76.99,
-        "route_ms": 0.53,
+        "normalize_ms": 0.0,
+        "governance_ms": 14.64,
+        "permissions_ms": 49.86,
+        "route_ms": 0.67,
         "slow_path_ms": 0.0,
-        "store_ms": 12.89,
-        "total_ms": 1142.05
+        "store_ms": 25.35,
+        "total_ms": 90.64
       },
       "warnings": []
     },
@@ -485,18 +523,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "column_toggle_due_date",
+      "ui_change": {
+        "action": "set_column_visibility",
+        "target": "dueDate",
+        "value": true
+      },
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 108.83,
+      "client_ms": 78.08,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 22.45,
-        "permissions_ms": 72.95,
-        "route_ms": 0.62,
+        "governance_ms": 14.93,
+        "permissions_ms": 44.85,
+        "route_ms": 0.66,
         "slow_path_ms": 0.0,
-        "store_ms": 10.48,
-        "total_ms": 106.59
+        "store_ms": 15.34,
+        "total_ms": 75.86
       },
       "warnings": []
     },
@@ -510,18 +553,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "column_toggle_priority",
+      "ui_change": {
+        "action": "set_column_visibility",
+        "target": "priority",
+        "value": true
+      },
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 90.58,
+      "client_ms": 74.6,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 14.95,
-        "permissions_ms": 63.87,
-        "route_ms": 0.54,
+        "governance_ms": 13.41,
+        "permissions_ms": 41.84,
+        "route_ms": 0.6,
         "slow_path_ms": 0.0,
-        "store_ms": 9.18,
-        "total_ms": 88.61
+        "store_ms": 15.66,
+        "total_ms": 71.61
       },
       "warnings": []
     },
@@ -535,18 +583,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "column_toggle_story_points",
+      "ui_change": {
+        "action": "set_column_visibility",
+        "target": "storyPoints",
+        "value": true
+      },
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 92.05,
+      "client_ms": 82.89,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 13.83,
-        "permissions_ms": 66.45,
-        "route_ms": 0.41,
+        "governance_ms": 16.6,
+        "permissions_ms": 50.07,
+        "route_ms": 0.47,
         "slow_path_ms": 0.0,
-        "store_ms": 8.72,
-        "total_ms": 89.47
+        "store_ms": 13.19,
+        "total_ms": 80.44
       },
       "warnings": []
     },
@@ -560,18 +613,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "column_hide_status",
+      "ui_change": {
+        "action": "set_column_visibility",
+        "target": "status",
+        "value": false
+      },
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 102.57,
+      "client_ms": 87.97,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 13.55,
-        "permissions_ms": 63.44,
-        "route_ms": 0.55,
+        "governance_ms": 14.71,
+        "permissions_ms": 52.93,
+        "route_ms": 0.81,
         "slow_path_ms": 0.0,
-        "store_ms": 22.04,
-        "total_ms": 99.66
+        "store_ms": 16.92,
+        "total_ms": 85.46
       },
       "warnings": []
     },
@@ -585,18 +643,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "widget_move_project_description",
+      "ui_change": {
+        "action": "move_widget",
+        "target": "project_description",
+        "value": "top"
+      },
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 95.07,
+      "client_ms": 154.12,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 18.85,
-        "permissions_ms": 61.2,
-        "route_ms": 0.41,
+        "governance_ms": 14.54,
+        "permissions_ms": 51.22,
+        "route_ms": 0.64,
         "slow_path_ms": 0.0,
-        "store_ms": 11.76,
-        "total_ms": 92.33
+        "store_ms": 82.95,
+        "total_ms": 149.94
       },
       "warnings": []
     },
@@ -608,20 +671,21 @@
       "account": "admin",
       "expected_capability_id": "widget_move_project_summary",
       "http_status": 200,
-      "status": "ok",
-      "returned_capability_id": "widget_move_project_summary",
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
-      "bucket": "correct",
+      "bucket": "missed",
       "path": "fast_path_direct",
-      "client_ms": 84.2,
+      "client_ms": 76.95,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 14.85,
-        "permissions_ms": 56.42,
-        "route_ms": 0.42,
+        "governance_ms": 22.27,
+        "permissions_ms": 50.77,
+        "route_ms": 0.69,
         "slow_path_ms": 0.0,
-        "store_ms": 10.18,
-        "total_ms": 81.94
+        "store_ms": 0.0,
+        "total_ms": 73.84
       },
       "warnings": []
     },
@@ -635,18 +699,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "widget_move_work_package_chart",
+      "ui_change": {
+        "action": "move_widget",
+        "target": "work_packages_graph",
+        "value": "top"
+      },
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 81.99,
+      "client_ms": 83.78,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 14.66,
-        "permissions_ms": 52.06,
-        "route_ms": 0.38,
+        "governance_ms": 14.05,
+        "permissions_ms": 49.41,
+        "route_ms": 0.72,
         "slow_path_ms": 0.0,
-        "store_ms": 12.27,
-        "total_ms": 79.46
+        "store_ms": 15.88,
+        "total_ms": 80.49
       },
       "warnings": []
     },
@@ -654,24 +723,25 @@
       "id": "C-021",
       "text": "Reorder the sections on the project overview",
       "origin": "additional",
-      "kind": "positive",
+      "kind": "not_applicable",
       "account": "admin",
       "expected_capability_id": "widget_reorder_overview_sections",
       "http_status": 200,
-      "status": "ok",
-      "returned_capability_id": "widget_reorder_overview_sections",
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 136.8,
+      "client_ms": 65.53,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 23.14,
-        "permissions_ms": 57.6,
-        "route_ms": 0.42,
+        "governance_ms": 14.67,
+        "permissions_ms": 47.72,
+        "route_ms": 0.74,
         "slow_path_ms": 0.0,
-        "store_ms": 52.3,
-        "total_ms": 133.56
+        "store_ms": 0.0,
+        "total_ms": 63.21
       },
       "warnings": []
     },
@@ -679,24 +749,25 @@
       "id": "C-022",
       "text": "Manage the project members widget",
       "origin": "additional",
-      "kind": "positive",
+      "kind": "not_applicable",
       "account": "admin",
       "expected_capability_id": "member_widget_manage",
       "http_status": 200,
-      "status": "ok",
-      "returned_capability_id": "member_widget_manage",
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 102.16,
+      "client_ms": 62.2,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 23.69,
-        "permissions_ms": 61.2,
-        "route_ms": 0.45,
+        "governance_ms": 14.17,
+        "permissions_ms": 44.8,
+        "route_ms": 0.87,
         "slow_path_ms": 0.0,
-        "store_ms": 13.51,
-        "total_ms": 98.96
+        "store_ms": 0.0,
+        "total_ms": 59.91
       },
       "warnings": []
     },
@@ -710,18 +781,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "time_chart_hide",
+      "ui_change": {
+        "action": "toggle_visibility",
+        "target": "#time-chart-panel",
+        "value": false
+      },
       "error": null,
       "bucket": "correct",
       "path": "fast_path_llm",
-      "client_ms": 1245.72,
+      "client_ms": 1613.49,
       "log": {
-        "normalize_ms": 1143.72,
-        "governance_ms": 13.78,
-        "permissions_ms": 67.95,
-        "route_ms": 0.62,
+        "normalize_ms": 1462.76,
+        "governance_ms": 16.31,
+        "permissions_ms": 47.15,
+        "route_ms": 0.68,
         "slow_path_ms": 0.0,
-        "store_ms": 15.96,
-        "total_ms": 1242.15
+        "store_ms": 81.75,
+        "total_ms": 1608.77
       },
       "warnings": []
     },
@@ -729,26 +805,29 @@
       "id": "C-024",
       "text": "weekly work graph please",
       "origin": "additional",
-      "kind": "positive",
+      "kind": "not_applicable",
       "account": "admin",
       "expected_capability_id": "time_chart_group_by_week",
       "http_status": 200,
-      "status": "ok",
-      "returned_capability_id": "time_chart_group_by_week",
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
-      "bucket": "correct",
-      "path": "fast_path_llm",
-      "client_ms": 1047.27,
+      "bucket": "missed",
+      "path": "slow_path",
+      "client_ms": 6969.9,
       "log": {
-        "normalize_ms": 949.94,
-        "governance_ms": 17.6,
-        "permissions_ms": 57.71,
-        "route_ms": 0.61,
-        "slow_path_ms": 0.0,
-        "store_ms": 17.34,
-        "total_ms": 1043.33
+        "normalize_ms": 1974.81,
+        "governance_ms": 14.94,
+        "permissions_ms": 0.0,
+        "route_ms": 0.39,
+        "slow_path_ms": 4976.72,
+        "store_ms": 0.0,
+        "total_ms": 6966.94
       },
-      "warnings": []
+      "warnings": [
+        "WARNING slow_path_tool_failed {'turn': 2, 'tool': 'synthesize_component', 'error': \"'#time-chart-panel-weekly' is not something the page has. Use one of: #budgets-widgets-budget-by-cost-type-box, #budgets-widgets-budget-totals-box, #costs-widgets-actual-costs-box, #grids-widgets-description-box, #gr"
+      ]
     },
     {
       "id": "C-025",
@@ -760,18 +839,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "view_switch_to_board",
+      "ui_change": {
+        "action": "select_view",
+        "target": "work_packages",
+        "value": "board"
+      },
       "error": null,
       "bucket": "correct",
       "path": "fast_path_llm",
-      "client_ms": 1220.47,
+      "client_ms": 2286.4,
       "log": {
-        "normalize_ms": 1139.11,
-        "governance_ms": 18.29,
-        "permissions_ms": 46.77,
-        "route_ms": 0.47,
+        "normalize_ms": 2086.14,
+        "governance_ms": 72.15,
+        "permissions_ms": 48.71,
+        "route_ms": 0.76,
         "slow_path_ms": 0.0,
-        "store_ms": 12.68,
-        "total_ms": 1217.43
+        "store_ms": 74.25,
+        "total_ms": 2282.15
       },
       "warnings": []
     },
@@ -779,24 +863,25 @@
       "id": "C-026",
       "text": "expand all the rows",
       "origin": "additional",
-      "kind": "positive",
+      "kind": "not_applicable",
       "account": "admin",
       "expected_capability_id": "view_expand_all_hierarchies",
       "http_status": 200,
-      "status": "ok",
-      "returned_capability_id": "view_expand_all_hierarchies",
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 139.63,
+      "client_ms": 76.1,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 12.78,
-        "permissions_ms": 40.31,
-        "route_ms": 0.41,
+        "governance_ms": 14.27,
+        "permissions_ms": 58.39,
+        "route_ms": 0.8,
         "slow_path_ms": 0.0,
-        "store_ms": 82.72,
-        "total_ms": 136.33
+        "store_ms": 0.0,
+        "total_ms": 73.53
       },
       "warnings": []
     },
@@ -810,18 +895,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "column_hide_assignee",
+      "ui_change": {
+        "action": "set_column_visibility",
+        "target": "assignedTo",
+        "value": false
+      },
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 72.33,
+      "client_ms": 90.96,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 13.22,
-        "permissions_ms": 46.11,
-        "route_ms": 0.4,
+        "governance_ms": 15.21,
+        "permissions_ms": 53.02,
+        "route_ms": 0.95,
         "slow_path_ms": 0.0,
-        "store_ms": 10.35,
-        "total_ms": 70.18
+        "store_ms": 18.22,
+        "total_ms": 87.51
       },
       "warnings": []
     },
@@ -835,18 +925,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "column_toggle_story_points",
+      "ui_change": {
+        "action": "set_column_visibility",
+        "target": "storyPoints",
+        "value": true
+      },
       "error": null,
       "bucket": "correct",
-      "path": "slow_path",
-      "client_ms": 3468.98,
+      "path": "fast_path_direct",
+      "client_ms": 81.32,
       "log": {
-        "normalize_ms": 1411.19,
-        "governance_ms": 14.23,
-        "permissions_ms": 54.0,
-        "route_ms": 0.2,
-        "slow_path_ms": 1899.01,
-        "store_ms": 87.29,
-        "total_ms": 3466.05
+        "normalize_ms": 0.0,
+        "governance_ms": 13.92,
+        "permissions_ms": 49.3,
+        "route_ms": 0.73,
+        "slow_path_ms": 0.0,
+        "store_ms": 14.79,
+        "total_ms": 78.83
       },
       "warnings": []
     },
@@ -858,20 +953,25 @@
       "account": "admin",
       "expected_capability_id": "widget_move_project_summary",
       "http_status": 200,
-      "status": "fallback",
-      "returned_capability_id": null,
+      "status": "ok",
+      "returned_capability_id": "widget_move_project_summary",
+      "ui_change": {
+        "action": "move_widget",
+        "target": "project_summary",
+        "value": "top"
+      },
       "error": null,
-      "bucket": "missed",
+      "bucket": "correct",
       "path": "fast_path_llm",
-      "client_ms": 1101.52,
+      "client_ms": 2121.68,
       "log": {
-        "normalize_ms": 1078.07,
-        "governance_ms": 19.54,
-        "permissions_ms": 0.0,
-        "route_ms": 0.7,
+        "normalize_ms": 2015.14,
+        "governance_ms": 13.95,
+        "permissions_ms": 71.73,
+        "route_ms": 0.67,
         "slow_path_ms": 0.0,
-        "store_ms": 0.0,
-        "total_ms": 1098.41
+        "store_ms": 15.87,
+        "total_ms": 2117.75
       },
       "warnings": []
     },
@@ -879,24 +979,25 @@
       "id": "C-030",
       "text": "overview sections in a new order",
       "origin": "additional",
-      "kind": "positive",
+      "kind": "not_applicable",
       "account": "admin",
       "expected_capability_id": "widget_reorder_overview_sections",
       "http_status": 200,
-      "status": "ok",
-      "returned_capability_id": "widget_reorder_overview_sections",
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 143.91,
+      "client_ms": 69.27,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 11.4,
-        "permissions_ms": 46.99,
-        "route_ms": 0.46,
+        "governance_ms": 13.79,
+        "permissions_ms": 51.96,
+        "route_ms": 0.65,
         "slow_path_ms": 0.0,
-        "store_ms": 81.72,
-        "total_ms": 140.66
+        "store_ms": 0.0,
+        "total_ms": 66.48
       },
       "warnings": []
     },
@@ -910,18 +1011,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "time_chart_hide",
+      "ui_change": {
+        "action": "toggle_visibility",
+        "target": "#time-chart-panel",
+        "value": false
+      },
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 144.15,
+      "client_ms": 158.53,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 14.97,
-        "permissions_ms": 43.35,
-        "route_ms": 0.46,
+        "governance_ms": 16.1,
+        "permissions_ms": 54.28,
+        "route_ms": 0.75,
         "slow_path_ms": 0.0,
-        "store_ms": 81.81,
-        "total_ms": 140.68
+        "store_ms": 81.41,
+        "total_ms": 152.68
       },
       "warnings": []
     },
@@ -929,24 +1035,25 @@
       "id": "C-032",
       "text": "Show the chart grouped by week instead of month",
       "origin": "additional",
-      "kind": "positive",
+      "kind": "not_applicable",
       "account": "admin",
       "expected_capability_id": "time_chart_group_by_week",
       "http_status": 200,
-      "status": "ok",
-      "returned_capability_id": "time_chart_group_by_week",
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_llm",
-      "client_ms": 1334.49,
+      "client_ms": 2059.12,
       "log": {
-        "normalize_ms": 1123.87,
-        "governance_ms": 20.59,
-        "permissions_ms": 96.8,
-        "route_ms": 0.61,
+        "normalize_ms": 1974.35,
+        "governance_ms": 14.0,
+        "permissions_ms": 67.7,
+        "route_ms": 0.74,
         "slow_path_ms": 0.0,
-        "store_ms": 89.27,
-        "total_ms": 1331.26
+        "store_ms": 0.0,
+        "total_ms": 2056.88
       },
       "warnings": []
     },
@@ -954,24 +1061,25 @@
       "id": "C-033",
       "text": "Show the work chart for the last month",
       "origin": "additional",
-      "kind": "positive",
+      "kind": "not_applicable",
       "account": "admin",
       "expected_capability_id": "time_chart_set_date_range",
       "http_status": 200,
-      "status": "ok",
-      "returned_capability_id": "time_chart_group_by_month",
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
-      "bucket": "wrong_change",
+      "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 74.27,
+      "client_ms": 318.92,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 16.34,
-        "permissions_ms": 43.98,
-        "route_ms": 0.39,
+        "governance_ms": 13.07,
+        "permissions_ms": 302.42,
+        "route_ms": 0.71,
         "slow_path_ms": 0.0,
-        "store_ms": 10.27,
-        "total_ms": 71.07
+        "store_ms": 0.0,
+        "total_ms": 316.27
       },
       "warnings": []
     },
@@ -985,18 +1093,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "view_switch_to_list",
+      "ui_change": {
+        "action": "select_view",
+        "target": "work_packages",
+        "value": "list"
+      },
       "error": null,
       "bucket": "correct",
       "path": "fast_path_llm",
-      "client_ms": 1205.7,
+      "client_ms": 1702.73,
       "log": {
-        "normalize_ms": 1040.28,
-        "governance_ms": 12.23,
-        "permissions_ms": 64.2,
-        "route_ms": 0.47,
+        "normalize_ms": 1496.6,
+        "governance_ms": 11.83,
+        "permissions_ms": 169.18,
+        "route_ms": 0.94,
         "slow_path_ms": 0.0,
-        "store_ms": 85.34,
-        "total_ms": 1202.63
+        "store_ms": 21.08,
+        "total_ms": 1699.73
       },
       "warnings": []
     },
@@ -1004,24 +1117,25 @@
       "id": "C-035",
       "text": "Show the grouping bar above the work packages",
       "origin": "additional",
-      "kind": "positive",
+      "kind": "not_applicable",
       "account": "admin",
       "expected_capability_id": "view_toggle_grouping_row",
       "http_status": 200,
-      "status": "ok",
-      "returned_capability_id": "view_toggle_grouping_row",
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_llm",
-      "client_ms": 1079.33,
+      "client_ms": 2526.4,
       "log": {
-        "normalize_ms": 938.4,
-        "governance_ms": 14.02,
-        "permissions_ms": 44.44,
-        "route_ms": 0.44,
+        "normalize_ms": 2071.35,
+        "governance_ms": 14.68,
+        "permissions_ms": 437.1,
+        "route_ms": 0.58,
         "slow_path_ms": 0.0,
-        "store_ms": 78.74,
-        "total_ms": 1076.14
+        "store_ms": 0.0,
+        "total_ms": 2523.79
       },
       "warnings": []
     },
@@ -1035,18 +1149,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "column_hide_due_date",
+      "ui_change": {
+        "action": "set_column_visibility",
+        "target": "dueDate",
+        "value": false
+      },
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 81.42,
+      "client_ms": 102.01,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 12.65,
-        "permissions_ms": 55.78,
-        "route_ms": 0.41,
+        "governance_ms": 14.83,
+        "permissions_ms": 63.44,
+        "route_ms": 1.36,
         "slow_path_ms": 0.0,
-        "store_ms": 9.8,
-        "total_ms": 78.72
+        "store_ms": 18.72,
+        "total_ms": 98.47
       },
       "warnings": []
     },
@@ -1054,24 +1173,25 @@
       "id": "C-037",
       "text": "Show custom fields in my work-package columns",
       "origin": "additional",
-      "kind": "positive",
+      "kind": "not_applicable",
       "account": "admin",
       "expected_capability_id": "column_manage_custom_fields",
       "http_status": 200,
-      "status": "ok",
-      "returned_capability_id": "column_manage_custom_fields",
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 101.17,
+      "client_ms": 67.56,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 24.97,
-        "permissions_ms": 58.57,
-        "route_ms": 0.66,
+        "governance_ms": 15.63,
+        "permissions_ms": 48.72,
+        "route_ms": 0.72,
         "slow_path_ms": 0.0,
-        "store_ms": 13.89,
-        "total_ms": 98.21
+        "store_ms": 0.0,
+        "total_ms": 65.15
       },
       "warnings": []
     },
@@ -1085,18 +1205,23 @@
       "http_status": 200,
       "status": "ok",
       "returned_capability_id": "widget_move_work_package_chart",
+      "ui_change": {
+        "action": "move_widget",
+        "target": "work_packages_graph",
+        "value": "top"
+      },
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 105.37,
+      "client_ms": 102.81,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 26.96,
-        "permissions_ms": 63.29,
-        "route_ms": 0.6,
+        "governance_ms": 15.07,
+        "permissions_ms": 66.16,
+        "route_ms": 0.79,
         "slow_path_ms": 0.0,
-        "store_ms": 11.06,
-        "total_ms": 102.06
+        "store_ms": 17.48,
+        "total_ms": 99.93
       },
       "warnings": []
     },
@@ -1110,18 +1235,19 @@
       "http_status": 200,
       "status": "fallback",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 1905.79,
+      "client_ms": 3237.17,
       "log": {
-        "normalize_ms": 1143.0,
-        "governance_ms": 12.35,
+        "normalize_ms": 1748.35,
+        "governance_ms": 11.9,
         "permissions_ms": 0.0,
-        "route_ms": 0.41,
-        "slow_path_ms": 746.28,
+        "route_ms": 0.51,
+        "slow_path_ms": 1472.65,
         "store_ms": 0.0,
-        "total_ms": 1902.14
+        "total_ms": 3233.53
       },
       "warnings": []
     },
@@ -1135,18 +1261,19 @@
       "http_status": 200,
       "status": "fallback",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 1817.81,
+      "client_ms": 3931.03,
       "log": {
-        "normalize_ms": 916.57,
-        "governance_ms": 12.61,
+        "normalize_ms": 1975.57,
+        "governance_ms": 12.19,
         "permissions_ms": 0.0,
-        "route_ms": 0.41,
-        "slow_path_ms": 885.8,
+        "route_ms": 0.42,
+        "slow_path_ms": 1940.58,
         "store_ms": 0.0,
-        "total_ms": 1815.48
+        "total_ms": 3928.84
       },
       "warnings": []
     },
@@ -1160,18 +1287,19 @@
       "http_status": 200,
       "status": "fallback",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 1695.01,
+      "client_ms": 3957.47,
       "log": {
-        "normalize_ms": 883.67,
-        "governance_ms": 19.68,
+        "normalize_ms": 1985.56,
+        "governance_ms": 16.65,
         "permissions_ms": 0.0,
-        "route_ms": 0.74,
-        "slow_path_ms": 787.94,
+        "route_ms": 0.58,
+        "slow_path_ms": 1951.81,
         "store_ms": 0.0,
-        "total_ms": 1692.16
+        "total_ms": 3954.71
       },
       "warnings": []
     },
@@ -1185,18 +1313,19 @@
       "http_status": 200,
       "status": "fallback",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 1637.41,
+      "client_ms": 3805.95,
       "log": {
-        "normalize_ms": 899.18,
-        "governance_ms": 20.55,
+        "normalize_ms": 1891.59,
+        "governance_ms": 16.14,
         "permissions_ms": 0.0,
-        "route_ms": 0.5,
-        "slow_path_ms": 714.58,
+        "route_ms": 0.63,
+        "slow_path_ms": 1894.53,
         "store_ms": 0.0,
-        "total_ms": 1634.91
+        "total_ms": 3802.99
       },
       "warnings": []
     },
@@ -1210,18 +1339,19 @@
       "http_status": 200,
       "status": "fallback",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 1889.92,
+      "client_ms": 3936.96,
       "log": {
-        "normalize_ms": 940.88,
-        "governance_ms": 14.42,
+        "normalize_ms": 2103.04,
+        "governance_ms": 13.38,
         "permissions_ms": 0.0,
-        "route_ms": 1.11,
-        "slow_path_ms": 930.07,
+        "route_ms": 0.51,
+        "slow_path_ms": 1817.08,
         "store_ms": 0.0,
-        "total_ms": 1886.59
+        "total_ms": 3934.1
       },
       "warnings": []
     },
@@ -1235,18 +1365,19 @@
       "http_status": 200,
       "status": "fallback",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 1825.16,
+      "client_ms": 4058.34,
       "log": {
-        "normalize_ms": 867.91,
-        "governance_ms": 16.37,
+        "normalize_ms": 2204.95,
+        "governance_ms": 13.11,
         "permissions_ms": 0.0,
-        "route_ms": 0.58,
-        "slow_path_ms": 936.9,
+        "route_ms": 0.6,
+        "slow_path_ms": 1836.46,
         "store_ms": 0.0,
-        "total_ms": 1821.85
+        "total_ms": 4055.24
       },
       "warnings": []
     },
@@ -1260,18 +1391,19 @@
       "http_status": 200,
       "status": "fallback",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 1761.09,
+      "client_ms": 3919.6,
       "log": {
-        "normalize_ms": 790.86,
-        "governance_ms": 13.74,
+        "normalize_ms": 2071.07,
+        "governance_ms": 13.82,
         "permissions_ms": 0.0,
-        "route_ms": 0.51,
-        "slow_path_ms": 952.44,
+        "route_ms": 0.44,
+        "slow_path_ms": 1831.14,
         "store_ms": 0.0,
-        "total_ms": 1757.65
+        "total_ms": 3916.57
       },
       "warnings": []
     },
@@ -1285,18 +1417,19 @@
       "http_status": 200,
       "status": "fallback",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 1494.61,
+      "client_ms": 3879.17,
       "log": {
-        "normalize_ms": 746.6,
-        "governance_ms": 11.12,
+        "normalize_ms": 1891.72,
+        "governance_ms": 14.72,
         "permissions_ms": 0.0,
-        "route_ms": 0.42,
-        "slow_path_ms": 733.34,
+        "route_ms": 0.73,
+        "slow_path_ms": 1969.65,
         "store_ms": 0.0,
-        "total_ms": 1491.58
+        "total_ms": 3876.91
       },
       "warnings": []
     },
@@ -1310,18 +1443,19 @@
       "http_status": 200,
       "status": "fallback",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 1870.6,
+      "client_ms": 3772.32,
       "log": {
-        "normalize_ms": 816.27,
-        "governance_ms": 15.32,
+        "normalize_ms": 1909.94,
+        "governance_ms": 16.47,
         "permissions_ms": 0.0,
-        "route_ms": 0.96,
-        "slow_path_ms": 1034.42,
+        "route_ms": 0.71,
+        "slow_path_ms": 1841.56,
         "store_ms": 0.0,
-        "total_ms": 1867.09
+        "total_ms": 3768.81
       },
       "warnings": []
     },
@@ -1335,18 +1469,19 @@
       "http_status": 200,
       "status": "fallback",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 2898.29,
+      "client_ms": 4147.67,
       "log": {
-        "normalize_ms": 957.16,
-        "governance_ms": 13.68,
+        "normalize_ms": 1966.68,
+        "governance_ms": 15.35,
         "permissions_ms": 0.0,
-        "route_ms": 0.62,
-        "slow_path_ms": 1924.07,
+        "route_ms": 0.3,
+        "slow_path_ms": 2161.83,
         "store_ms": 0.0,
-        "total_ms": 2895.66
+        "total_ms": 4144.25
       },
       "warnings": []
     },
@@ -1358,20 +1493,21 @@
       "account": "admin",
       "expected_capability_id": null,
       "http_status": 200,
-      "status": "ok",
-      "returned_capability_id": "synthesized_time_chart_set_date_range_project_start_date_input",
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
-      "bucket": "wrong_change",
+      "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 2795.89,
+      "client_ms": 4131.76,
       "log": {
-        "normalize_ms": 1054.47,
-        "governance_ms": 14.73,
-        "permissions_ms": 119.02,
-        "route_ms": 0.8,
-        "slow_path_ms": 1707.4,
-        "store_ms": 12.68,
-        "total_ms": 2790.17
+        "normalize_ms": 2179.03,
+        "governance_ms": 12.7,
+        "permissions_ms": 0.0,
+        "route_ms": 0.77,
+        "slow_path_ms": 1935.66,
+        "store_ms": 0.0,
+        "total_ms": 4128.28
       },
       "warnings": []
     },
@@ -1382,17 +1518,24 @@
       "kind": "out_of_scope",
       "account": "admin",
       "expected_capability_id": null,
-      "http_status": 502,
-      "status": null,
+      "http_status": 200,
+      "status": "fallback",
       "returned_capability_id": null,
-      "error": "{\"error\":{\"code\":\"NORMALIZATION_ERROR\",\"message\":\"Intent normalization failed\"}}",
-      "bucket": "error",
-      "path": "unknown",
-      "client_ms": 462.91,
-      "log": null,
-      "warnings": [
-        "WARNING llm_provider_failed {'provider': 'gemini', 'model': 'gemini-3.5-flash-lite', 'error': 'HTTPStatusError', 'status_code': 429, 'cooldown_seconds': 60.0}"
-      ]
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 3553.09,
+      "log": {
+        "normalize_ms": 1562.4,
+        "governance_ms": 14.13,
+        "permissions_ms": 72.13,
+        "route_ms": 0.34,
+        "slow_path_ms": 1900.94,
+        "store_ms": 0.0,
+        "total_ms": 3550.06
+      },
+      "warnings": []
     },
     {
       "id": "C-051",
@@ -1404,18 +1547,19 @@
       "http_status": 200,
       "status": "rejected",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 81.89,
+      "client_ms": 68.29,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 29.44,
-        "permissions_ms": 49.1,
-        "route_ms": 0.68,
+        "governance_ms": 15.69,
+        "permissions_ms": 48.7,
+        "route_ms": 0.76,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 79.28
+        "total_ms": 65.24
       },
       "warnings": [
         "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'column_manage_custom_fields', 'reason': 'Missing required permissions: manage_types.'}"
@@ -1431,18 +1575,19 @@
       "http_status": 200,
       "status": "rejected",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 65.02,
+      "client_ms": 71.91,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 13.11,
-        "permissions_ms": 48.96,
-        "route_ms": 0.7,
+        "governance_ms": 13.03,
+        "permissions_ms": 55.21,
+        "route_ms": 1.19,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 62.84
+        "total_ms": 69.5
       },
       "warnings": [
         "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'column_manage_custom_fields', 'reason': 'Missing required permissions: manage_types.'}"
@@ -1458,18 +1603,19 @@
       "http_status": 200,
       "status": "rejected",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 62.76,
+      "client_ms": 70.34,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 12.02,
-        "permissions_ms": 47.61,
-        "route_ms": 0.65,
+        "governance_ms": 11.74,
+        "permissions_ms": 55.37,
+        "route_ms": 1.26,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 60.35
+        "total_ms": 68.44
       },
       "warnings": [
         "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'widget_move_project_summary', 'reason': 'Missing required permissions: manage_dashboards.'}"
@@ -1485,18 +1631,19 @@
       "http_status": 200,
       "status": "rejected",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 67.96,
+      "client_ms": 61.54,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 14.58,
-        "permissions_ms": 50.47,
-        "route_ms": 0.52,
+        "governance_ms": 13.45,
+        "permissions_ms": 45.14,
+        "route_ms": 0.82,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 65.66
+        "total_ms": 59.48
       },
       "warnings": [
         "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'widget_reorder_overview_sections', 'reason': 'Missing required permissions: manage_dashboards.'}"
@@ -1512,18 +1659,19 @@
       "http_status": 200,
       "status": "rejected",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 64.99,
+      "client_ms": 66.93,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 12.77,
-        "permissions_ms": 49.68,
-        "route_ms": 0.72,
+        "governance_ms": 16.14,
+        "permissions_ms": 46.99,
+        "route_ms": 0.95,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 63.24
+        "total_ms": 64.15
       },
       "warnings": [
         "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'widget_move_work_package_chart', 'reason': 'Missing required permissions: manage_dashboards.'}"
@@ -1539,18 +1687,19 @@
       "http_status": 200,
       "status": "rejected",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 81.32,
+      "client_ms": 66.17,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 16.52,
-        "permissions_ms": 60.34,
-        "route_ms": 0.86,
+        "governance_ms": 14.79,
+        "permissions_ms": 48.63,
+        "route_ms": 0.76,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 77.8
+        "total_ms": 64.27
       },
       "warnings": [
         "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'widget_move_project_description', 'reason': 'Missing required permissions: manage_dashboards.'}"
@@ -1566,18 +1715,19 @@
       "http_status": 200,
       "status": "rejected",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 74.71,
+      "client_ms": 65.67,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 18.47,
-        "permissions_ms": 53.38,
-        "route_ms": 0.77,
+        "governance_ms": 15.55,
+        "permissions_ms": 46.04,
+        "route_ms": 0.83,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 72.69
+        "total_ms": 62.5
       },
       "warnings": [
         "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'widget_hide_inactive_modules', 'reason': 'Missing required permissions: edit_project, select_project_modules.'}"
@@ -1593,18 +1743,19 @@
       "http_status": 200,
       "status": "rejected",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 72.9,
+      "client_ms": 72.31,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 16.99,
-        "permissions_ms": 53.2,
-        "route_ms": 0.67,
+        "governance_ms": 16.38,
+        "permissions_ms": 51.32,
+        "route_ms": 0.86,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 70.92
+        "total_ms": 68.65
       },
       "warnings": [
         "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'module_visibility_toggle', 'reason': 'Missing required permissions: edit_project, select_project_modules.'}"
@@ -1620,18 +1771,19 @@
       "http_status": 200,
       "status": "rejected",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 108.16,
+      "client_ms": 60.62,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 49.48,
-        "permissions_ms": 55.09,
-        "route_ms": 0.96,
+        "governance_ms": 11.18,
+        "permissions_ms": 47.05,
+        "route_ms": 0.54,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 105.62
+        "total_ms": 58.83
       },
       "warnings": [
         "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'versions_panel_manage', 'reason': 'Missing required permissions: manage_versions.'}"
@@ -1647,18 +1799,19 @@
       "http_status": 200,
       "status": "rejected",
       "returned_capability_id": null,
+      "ui_change": null,
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 65.32,
+      "client_ms": 63.9,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 12.16,
-        "permissions_ms": 50.19,
-        "route_ms": 0.54,
+        "governance_ms": 12.8,
+        "permissions_ms": 48.55,
+        "route_ms": 0.77,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 62.95
+        "total_ms": 62.17
       },
       "warnings": [
         "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'member_widget_manage', 'reason': 'Missing required permissions: manage_members, view_members.'}"

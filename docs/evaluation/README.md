@@ -157,8 +157,23 @@ manifest's change.
 model's composing turns) in `composite-results.json`, with p50 and p95 under
 `composite.latency_ms`.
 
-**Not yet run:** the cases need the live stack and Gemini. Run step 6 below and
-commit `composite-results.json`.
+**First run** (before the fixes below): 4 correct, 2 partial and 4 missed; p50 7.2 s.
+- **K-05 and K-10:** Gemini rate limits (429). The slow path makes several model
+  calls per case.
+- **K-02** "Show my open work packages sorted by due date": the fast path matched
+  only the sort, because the several-changes check did not know "sorted by".
+- **K-01 and K-07:** the model picked one change, or none.
+- **K-08:** a move step could not say where the widget goes. The model put "top" in
+  the target and then moved the wrong widget.
+
+Fixes:
+- "sorted/grouped/ordered/filtered by" now counts as several changes.
+- When the model picks one change for such a request, the slow path is asked for a
+  composite, with a hint.
+- Move steps take a position as their value.
+
+**Re-run step 6** (with `--delay 10` to stay under the rate limit) and commit
+`composite-results.json`.
 
 ## Slow-path scope (T4.5)
 
@@ -170,7 +185,7 @@ apply that kind of change yet". Now neither path stores one.
 | Request | Before | Now |
 |---|---|---|
 | C-049 Change the project start date to January | the slow path adapted the chart's date range and stored it | the slow path is not shown that capability, and the prompt makes data edits out of scope: `fallback`, nothing stored |
-| Show the results table | the slow path proposed a panel that does not exist, and stored it | a target the page does not have is refused: `fallback`, nothing stored |
+| Show the results table | the slow path proposed a panel that does not exist, and stored it | a panel the page does not have is refused. In the live check the model instead read "table" as the work-package list and switched to the list view. That change can be applied, so it is stored |
 | 14 in-scope cases for capabilities the widget cannot apply (chart grouping and date range, the grouping row, expand/collapse, reordering sections, managing widgets and custom fields) | stored | `fallback` that names the capability; nothing stored, and the slow path does not run |
 | The 7 restricted cases among them, as the viewer | `rejected` | still `rejected`: permissions are checked first |
 
@@ -183,9 +198,30 @@ table) in `adaptive_ui_service/tests/test_intent.py`.
 for in-scope cases whose expected capability the widget cannot apply. Such a case
 is correct when the reply names the capability and nothing is stored.
 
-**Not yet re-run:** the full-pipeline numbers at the top are from before T4.5.
-Re-run step 4 below and commit `pipeline-results.json` to measure it (target:
-out-of-scope 12 / 12, C-028 still adapted).
+**Full-pipeline run after T4.5** (`pipeline-results.json`, commit `62349008`,
+2026-12-10, `gemini-3.5-flash-lite`, 4 s between cases). The
+numbers at the top of this page are the T3.9 run.
+
+| Measure | Result |
+|---|---:|
+| Baseline 18 | **18 / 18** |
+| All 60 | **58 / 60** |
+| Out-of-scope requests not applied | **12 / 12** (was 10 / 12) |
+| Not-applicable cases answered without storing | 13 / 14 |
+| Restricted requests rejected | 10 / 10 |
+| Permission violations | **0** |
+| Latency p50 / p95 | 101 / 4062 ms |
+
+The two misses:
+- **C-019** "Move the project summary widget to the sidebar": since T4.2 the reply
+  explains where widgets can go and nothing moves. That is intended, but the corpus
+  still expects the move.
+- **C-024** "weekly work graph please": the model went to the slow path, which tried a
+  made-up `#time-chart-panel-weekly` panel. The new target check refused it, so
+  nothing was stored, but the reply is the generic fallback instead of naming the
+  capability.
+
+C-028 ("need points on the table") is still matched correctly.
 
 ## Fast-path retrieval (T4.6)
 
@@ -296,7 +332,7 @@ Same setup as step 4:
 ```bash
 E2E_VIEWER_TOKEN=<viewer token> \
 TEST_DATABASE_URL=postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5433/adaptive_ui_test \
-  .venv/bin/python -m scripts.benchmark_pipeline --composite --delay 4
+  .venv/bin/python -m scripts.benchmark_pipeline --composite --delay 10
 ```
 
 It writes `docs/evaluation/composite-results.json`.
