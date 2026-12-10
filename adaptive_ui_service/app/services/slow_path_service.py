@@ -273,6 +273,13 @@ def _parse_arguments(raw: object) -> dict[str, Any]:
     return parsed
 
 
+SEVERAL_CHANGES_CHECK = (
+    "Not applied yet: the request seems to name several changes. If it does, "
+    "call compose_view with all of them; if it really is one change, call "
+    "synthesize_component again."
+)
+
+
 def _user_message(
     raw_text: str,
     capabilities: Sequence[Capability],
@@ -344,6 +351,7 @@ async def synthesize(
         },
     ]
     failures = 0
+    held: Capability | None = None
 
     for turn in range(1, settings.slow_path_max_turns + 1):
         try:
@@ -362,7 +370,7 @@ async def synthesize(
             logger.bind(
                 turn=turn, reply=reply[:200] if isinstance(reply, str) else None
             ).info("slow_path_gave_up")
-            return None
+            return held
 
         # Other keys are kept: Gemini 3 rejects the next turn unless each call
         # carries back its extra_content (the thought signature).
@@ -397,8 +405,13 @@ async def synthesize(
                     fetched.add(capability_id)
                     result: dict[str, Any] = _manifest_entry(manifest[capability_id])
                 elif name == SYNTHESIZE_COMPONENT_TOOL:
-                    proposal = build_proposal(arguments, manifest, fetched)
-                    result = {"status": "proposed"}
+                    single = build_proposal(arguments, manifest, fetched)
+                    if several_changes and held is None:
+                        held = single
+                        result = {"status": "held", "note": SEVERAL_CHANGES_CHECK}
+                    else:
+                        proposal = single
+                        result = {"status": "proposed"}
                 elif name == COMPOSE_VIEW_TOOL:
                     proposal = build_composite(arguments, manifest, fetched)
                     result = {"status": "proposed"}
@@ -432,7 +445,7 @@ async def synthesize(
                 logger.bind(turn=turn, failures=failures).warning(
                     "slow_path_retries_exhausted"
                 )
-                return None
+                return held
 
     logger.bind(failures=failures).warning("slow_path_turns_exhausted")
-    return None
+    return held

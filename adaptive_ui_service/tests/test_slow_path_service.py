@@ -586,3 +586,55 @@ def test_the_model_sees_what_each_capability_does(
     listed = message["capabilities"][0]
     assert listed["description"] == capabilities[0].description
     assert listed["category"] == capabilities[0].category
+
+
+HIDE_TYPE_AND_STATUS = (
+    "compose_view",
+    {
+        "name": "Type and status hidden",
+        "steps": [
+            {"capability_id": "column_hide_assignee", "target": "type"},
+            {"capability_id": "column_hide_assignee", "target": "status"},
+        ],
+    },
+)
+
+
+async def _synthesize_several(capabilities: list[Capability]) -> Capability | None:
+    return await slow_path_service.synthesize(
+        "hide the type and status columns",
+        capabilities,
+        [],
+        _settings(),
+        several_changes=True,
+    )
+
+
+@pytest.mark.asyncio
+async def test_one_change_for_several_is_held_until_the_model_composes(
+    model, capabilities: list[Capability]
+) -> None:
+    scripted = model(_turn(GET_ASSIGNEE), _turn(HIDE_TYPE), _turn(HIDE_TYPE_AND_STATUS))
+
+    proposal = await _synthesize_several(capabilities)
+
+    assert proposal is not None
+    assert proposal.ui_change["action"] == "composite"
+    held = json.loads(scripted.requests[2]["messages"][-1]["content"])
+    assert held["status"] == "held"
+
+
+@pytest.mark.parametrize(
+    "answer", [_turn(HIDE_TYPE), _text("It is one change.")], ids=["repeats", "stops"]
+)
+@pytest.mark.asyncio
+async def test_a_held_change_is_kept_when_the_model_does_not_compose(
+    model, capabilities: list[Capability], answer: dict[str, Any]
+) -> None:
+    scripted = model(_turn(GET_ASSIGNEE), _turn(HIDE_TYPE), answer)
+
+    proposal = await _synthesize_several(capabilities)
+
+    assert proposal is not None
+    assert proposal.capability_id == "synthesized_column_hide_assignee_type"
+    assert len(scripted.requests) == 3
