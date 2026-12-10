@@ -153,8 +153,10 @@ fixed order, before OpenProject permissions are requested:
 
 1. **Gate 1 — Schema validation:** `validate_diff` validates the payload against
    [`schemas/diff.json`](schemas/diff.json), using JSON Schema Draft 2020-12.
-   The object requires non-empty `action` and `target` strings, permits optional
-   `value` and positive `project_id` fields, and rejects additional properties.
+   The object requires a non-empty `action` string and a `target` that is an
+   identifier or a single id/class selector (`^[#.]?[A-Za-z][A-Za-z0-9_-]{0,63}$`,
+   so no selector lists or CSS). It permits an optional `value` (strings at most
+   64 characters) and a positive `project_id`, and rejects additional properties.
    A composite (T4.4) is `{"action": "composite", "target": "view", "value": [...]}`
    with 2 to 8 steps; each step must be a valid single change, and a step cannot be
    a composite.
@@ -393,9 +395,20 @@ client-supplied `user_id`, so a user can only read and write their own history.
 ### `POST /diffs`
 
 Stores an approved diff as a new version of the user's history in the project.
-Before writing, the diff runs through governance gates 1 (schema) and 2 (safety)
-again; the permission gate (3) is the responsibility of `POST /intent`, which
-produced the approved diff.
+The endpoint trusts nothing the client sends (T4.8). Before writing, the diff runs
+through the same gates as a chat request:
+
+1. schema (gate 1) and safety (gate 2);
+2. **offered change:** every step must be a change the assistant offers. Its
+   action belongs to a manifest capability the widget can apply, and its target is
+   a column id (`set_column_visibility`), a known widget (`move_widget`) or a
+   target the manifest already uses for that action. A `select_view` value must be
+   a view the widget knows. Otherwise the request fails with `DIFF_REJECTED`,
+   `"Proposed action rejected: not a change the assistant can make."`;
+3. permissions (gate 3): the user's OpenProject permissions in the project must
+   include every permission the manifest asks for the same action on the same
+   target, for every step. Otherwise the request fails with `DIFF_REJECTED`,
+   `"You do not have permission to perform this action."`.
 
 Request body:
 

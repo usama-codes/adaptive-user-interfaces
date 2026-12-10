@@ -43,15 +43,16 @@ from adaptive_ui_service.app.prompts.slow_path import (
     TOOLS,
 )
 from adaptive_ui_service.app.services import llm_providers
-from adaptive_ui_service.app.services.governance_service import COMPOSITE_ACTION
-from adaptive_ui_service.app.services.widget_placement import (
-    POSITION_PATTERN,
-    WIDGET_ALIASES,
+from adaptive_ui_service.app.services.change_scope import (
+    COLUMN_ID,
+    known_targets,
+    required_permissions,
 )
+from adaptive_ui_service.app.services.governance_service import COMPOSITE_ACTION
+from adaptive_ui_service.app.services.widget_placement import POSITION_PATTERN
 from adaptive_ui_service.app.services.widget_support import WIDGET_VIEWS, applies
 
 SAFE_TARGET = re.compile(r"^[#.]?[A-Za-z][\w-]{0,63}$")
-COLUMN_ID = re.compile(r"^[A-Za-z][\w-]{0,63}$")
 MAX_NAME_LENGTH = 120
 MAX_DESCRIPTION_LENGTH = 300
 CLOSEST_MATCHES = 5
@@ -68,19 +69,11 @@ def _manifest_entry(capability: Capability) -> dict[str, Any]:
 def _check_target(
     base: Capability, target: str, manifest: dict[str, Capability]
 ) -> None:
-    action = base.ui_change["action"]
-    if action == "set_column_visibility":
+    known = known_targets(base.ui_change["action"], manifest.values())
+    if known is None:
         if not COLUMN_ID.fullmatch(target):
             raise ProposalError("A column target is a column id such as 'type'.")
         return
-    if action == "move_widget":
-        known = set(WIDGET_ALIASES)
-    else:
-        known = {
-            capability.ui_change.get("target")
-            for capability in manifest.values()
-            if capability.ui_change.get("action") == action
-        }
     if target not in known:
         raise ProposalError(
             f"{target!r} is not something the page has. Use one of: "
@@ -179,7 +172,10 @@ def build_proposal(
         name=name.strip(),
         description=description.strip(),
         category=base.category,
-        required_permissions=list(base.required_permissions),
+        required_permissions=sorted(
+            set(base.required_permissions)
+            | required_permissions(ui_change, manifest.values())
+        ),
         ui_change=ui_change,
     )
 
