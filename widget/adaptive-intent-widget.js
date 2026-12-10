@@ -422,6 +422,95 @@
     return rules.join("\n");
   }
 
+  // Implicit signals (T4.7 spike): counted in this browser only, offered as a
+  // suggestion, and applied only after the user accepts it. See
+  // docs/spikes/spike-T4.7-implicit-signals.md.
+  const SIGNAL_WINDOW = 5;
+  const SIGNAL_MIN_VISITS = 3;
+  const SIGNAL_MIN_SHARE = 0.6;
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const SIGNAL_RETENTION_MS = 30 * DAY_MS;
+  const SIGNAL_SNOOZE_MS = 7 * DAY_MS;
+  const SIGNAL_POLL_MS = 2000;
+
+  function emptySignals() {
+    return { visits: [], hidden: {}, snoozed: {} };
+  }
+
+  function prunedSignals(signals, now) {
+    const visits = (Array.isArray(signals?.visits) ? signals.visits : [])
+      .filter((at) => Number.isFinite(at) && at >= now - SIGNAL_RETENTION_MS)
+      .slice(-SIGNAL_WINDOW * 4);
+    const hidden = {};
+    const snoozed = {};
+
+    Object.entries(signals?.hidden ?? {}).forEach(function ([column, times]) {
+      const kept = Array.isArray(times) ? times.filter((at) => visits.includes(at)) : [];
+      if (SAFE_NAME.test(column) && kept.length > 0) hidden[column] = kept;
+    });
+    Object.entries(signals?.snoozed ?? {}).forEach(function ([column, until]) {
+      if (SAFE_NAME.test(column) && until > now) snoozed[column] = until;
+    });
+
+    return { visits: visits, hidden: hidden, snoozed: snoozed };
+  }
+
+  function recordVisit(signals, visitId, hiddenColumns) {
+    if (!signals.visits.includes(visitId)) signals.visits.push(visitId);
+
+    hiddenColumns.forEach(function (column) {
+      const times = signals.hidden[column] ?? [];
+      if (!times.includes(visitId)) times.push(visitId);
+      signals.hidden[column] = times;
+    });
+  }
+
+  // Columns of the saved query that the user took out of the table. The
+  // widget only ever adds columns to query_props, so a missing one was removed
+  // by hand.
+  function columnsHiddenByHand(savedColumns, urlProps) {
+    if (!Array.isArray(urlProps?.c)) {
+      return [];
+    }
+
+    return savedColumns.filter(
+      (column) => SAFE_NAME.test(column) && !urlProps.c.includes(column)
+    );
+  }
+
+  function columnSuggestion(signals, assistantHidden) {
+    const recent = signals.visits.slice(-SIGNAL_WINDOW);
+    let best = null;
+
+    Object.entries(signals.hidden).forEach(function ([column, times]) {
+      if (signals.snoozed[column] || assistantHidden.has(column)) {
+        return;
+      }
+
+      const occurrences = times.filter((at) => recent.includes(at)).length;
+
+      if (
+        occurrences >= SIGNAL_MIN_VISITS &&
+        occurrences / recent.length >= SIGNAL_MIN_SHARE &&
+        (!best || occurrences > best.occurrences)
+      ) {
+        best = {
+          type: "column_hidden",
+          column: column,
+          occurrences: occurrences,
+          visits: recent.length,
+        };
+      }
+    });
+
+    return best;
+  }
+
+  function columnLabel(column) {
+    const words = column.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+
   function initializeWidget() {
     const root = document.getElementById("adaptive-intent-widget-root");
 
@@ -941,10 +1030,233 @@
       return `Done: ${description}${version}.${where}`;
     }
 
-    if (hasProject) {
-      restoreActiveChanges().catch(function (error) {
-        console.warn("Adaptive assistant could not restore your changes", error);
+    // The user id OpenProject signed, so two people sharing a browser never
+    // see each other's signals. Without it nothing is recorded.
+    const signalUser = /^\d+\./.test(userAssertion) ? userAssertion.split(".")[0] : null;
+    const signalKey = `aiw-signals:${signalUser}:${projectId}`;
+    const signalsOffKey = `aiw-signals-off:${signalUser}`;
+
+    function signalStorage() {
+      try {
+        return typeof localStorage !== "undefined" ? localStorage : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function signalsEnabled() {
+      const storage = signalStorage();
+
+      try {
+        return (
+          hasProject &&
+          signalUser !== null &&
+          root.dataset.implicitSignals !== "off" &&
+          storage !== null &&
+          storage.getItem(signalsOffKey) !== "true"
+        );
+      } catch {
+        return false;
+      }
+    }
+
+    function loadSignals() {
+      try {
+        return prunedSignals(
+          JSON.parse(signalStorage().getItem(signalKey) ?? "null") ?? emptySignals(),
+          Date.now()
+        );
+      } catch {
+        return emptySignals();
+      }
+    }
+
+    function saveSignals(signals) {
+      try {
+        signalStorage().setItem(signalKey, JSON.stringify(signals));
+      } catch {
+        // Storage full or blocked: the signal is simply not remembered.
+      }
+    }
+
+    function turnSignalsOff() {
+      try {
+        const storage = signalStorage();
+        storage.setItem(signalsOffKey, "true");
+
+        for (let index = storage.length - 1; index >= 0; index -= 1) {
+          const key = storage.key(index);
+          if (key?.startsWith(`aiw-signals:${signalUser}:`)) storage.removeItem(key);
+        }
+      } catch {
+        // Nothing stored that could be removed.
+      }
+    }
+
+    let visitId = null;
+    let savedColumns = null;
+    let suggestionCard = null;
+
+    function assistantHiddenColumns() {
+      const hidden = new Set();
+      buildUiState(appliedChanges).state.columns.forEach(function (visible, column) {
+        if (!visible) hidden.add(column);
       });
+      return hidden;
+    }
+
+    async function observeSignals() {
+      const pathname = typeof location !== "undefined" ? location.pathname : "";
+
+      if (!signalsEnabled() || !WORK_PACKAGE_LIST_PATH.test(pathname ?? "")) {
+        return;
+      }
+
+      const urlProps = urlQueryProps();
+
+      if (!urlProps) {
+        return;
+      }
+
+      savedColumns = savedColumns ?? (await savedQueryProps()).c;
+      const signals = loadSignals();
+      // One page load is one visit, however often the table changes during it.
+      visitId = visitId ?? Math.max(Date.now(), (signals.visits.at(-1) ?? 0) + 1);
+      recordVisit(signals, visitId, columnsHiddenByHand(savedColumns, urlProps));
+      saveSignals(signals);
+
+      const suggestion = columnSuggestion(signals, assistantHiddenColumns());
+      if (suggestion) offerSuggestion(suggestion);
+    }
+
+    function closeSuggestion() {
+      suggestionCard?.remove();
+      suggestionCard = null;
+      delete launcher.dataset.suggestion;
+      launcher.setAttribute("aria-label", "Open adaptive assistant");
+    }
+
+    function forgetColumn(column, snooze) {
+      const signals = loadSignals();
+      delete signals.hidden[column];
+      if (snooze) signals.snoozed[column] = Date.now() + SIGNAL_SNOOZE_MS;
+      saveSignals(signals);
+    }
+
+    async function acceptSuggestion(suggestion) {
+      const response = await sendWithSession(function (sessionId) {
+        return postJson("/suggestions/accept", {
+          session_id: sessionId,
+          signal: suggestion,
+        });
+      });
+
+      if (!response.ok) {
+        throw new Error("INTENT_REQUEST_FAILED");
+      }
+
+      return response.json();
+    }
+
+    function suggestionButton(className, label, onClick) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `aiw-suggestion-button ${className}`;
+      button.textContent = label;
+      button.addEventListener("click", onClick);
+      return button;
+    }
+
+    function offerSuggestion(suggestion) {
+      if (suggestionCard) {
+        return;
+      }
+
+      const label = columnLabel(suggestion.column);
+      const card = document.createElement("div");
+      card.className = "aiw-suggestion";
+      card.setAttribute("role", "group");
+      card.setAttribute("aria-label", "Suggestion");
+
+      const text = document.createElement("p");
+      text.className = "aiw-suggestion-text";
+      text.textContent =
+        `You hid the ${label} column on ${suggestion.occurrences} of your last ` +
+        `${suggestion.visits} visits. Hide it for you?`;
+
+      const accept = suggestionButton("aiw-suggestion-accept", "Hide it", async function () {
+        if (accept.disabled) return;
+        accept.disabled = true;
+        setBusy(true);
+
+        try {
+          const result = await acceptSuggestion(suggestion);
+          closeSuggestion();
+          forgetColumn(suggestion.column, result?.status !== "ok");
+          await displayIntentResult(result);
+        } catch (error) {
+          accept.disabled = false;
+          appendMessage(getUserFriendlyError(error), "assistant");
+        } finally {
+          setBusy(false);
+        }
+      });
+
+      const dismiss = suggestionButton("aiw-suggestion-dismiss", "Not now", function () {
+        closeSuggestion();
+        forgetColumn(suggestion.column, true);
+        appendMessage(`OK. I won't ask about the ${label} column for a week.`, "assistant");
+      });
+
+      const turnOff = suggestionButton("aiw-suggestion-off", "Stop suggestions", function () {
+        closeSuggestion();
+        turnSignalsOff();
+        appendMessage(
+          "Suggestions are off, and what I had noted about how you use this page is deleted.",
+          "assistant"
+        );
+      });
+
+      const actions = document.createElement("div");
+      actions.className = "aiw-suggestion-actions";
+      actions.append(accept, dismiss, turnOff);
+      card.append(text, actions);
+
+      suggestionCard = card;
+      messages.appendChild(card);
+      launcher.dataset.suggestion = "true";
+      launcher.setAttribute("aria-label", "Open adaptive assistant (1 suggestion)");
+    }
+
+    function watchSignals() {
+      observeSignals().catch(function (error) {
+        console.warn("Adaptive assistant could not read how the table is used", error);
+      });
+
+      if (typeof setInterval !== "function" || !signalsEnabled()) {
+        return;
+      }
+
+      let lastSearch = location.search;
+      const timer = setInterval(function () {
+        if (root.isConnected === false) {
+          clearInterval(timer);
+          return;
+        }
+
+        if (location.search !== lastSearch) {
+          lastSearch = location.search;
+          observeSignals().catch(function () {});
+        }
+      }, SIGNAL_POLL_MS);
+    }
+
+    if (hasProject) {
+      restoreActiveChanges()
+        .catch(function (error) {
+          console.warn("Adaptive assistant could not restore your changes", error);
+        })
+        .then(watchSignals);
     } else {
       // Turbo keeps <head> between visits, so drop a previous project's changes.
       document.getElementById(APPLIED_STYLE_ID)?.remove();

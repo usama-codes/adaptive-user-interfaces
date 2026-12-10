@@ -1,0 +1,220 @@
+# T4.7 — Spike: implicit intent signals
+
+**Owner:** `MuhammadArsll` · **Timebox:** 2 days · **Branch:** `spike/T4.7-implicit-signals`
+
+## Question
+
+The proposal promises two intent channels: the chat, and implicit signals from
+how people use the UI. Only the chat exists. This spike decides how the second
+channel works before we build it:
+
+1. Which signals can the widget capture without touching OpenProject core?
+2. How does a signal become an Intent JSON, and how confident must it be?
+3. How is the change offered and, once accepted, applied through the normal gates?
+4. What is stored, for how long, and how does a user turn it off?
+
+Acceptance criterion: **no change is ever applied without the user accepting it.**
+
+## Decision
+
+- **Capture in the widget, count in the browser.** The widget reads what the page
+  already exposes (the URL and OpenProject's own API with the user's session).
+  OpenProject core is not changed.
+- **Rules and counts, not the LLM.** A signal is already structured, so it maps
+  straight to one manifest capability. The model would add cost, latency and
+  nondeterminism, and it would need the user's behaviour sent to a provider.
+- **Suggest, never apply.** The widget shows a suggestion in the chat panel. Only
+  **Hide it** sends anything, and that goes to `POST /suggestions/accept`, which
+  runs the same governance, permission and widget-support checks as the chat
+  and then stores one version that Undo can revert.
+- **Private by default.** The counts stay in the browser's `localStorage`, scoped
+  to the signed user and project, for 30 days at most. One click deletes them and
+  turns the feature off.
+- **Start with one signal:** a column removed from the work-package table by
+  hand. It is the strongest and clearest signal, and it maps 1:1 to the 26
+  `column_hide_*` capabilities. The prototype implements it end to end.
+
+## 1. Signals we can capture
+
+All of these can be read by the widget alone. "Maps to" is the capability the
+signal could lead to; without one, a signal has nothing to suggest.
+
+| Signal | How the widget sees it | Strength | Maps to | Decision |
+|---|---|---|---|---|
+| **Same column removed by hand** | `query_props.c` in the URL vs. the columns of the saved/default query | Strong: a deliberate act, repeated | `column_hide_*` (26) | **Prototype** |
+| Same filter applied every visit | `query_props.f` vs. the saved query's filters | Strong | `set_query` capabilities (T4.3): "only my tasks", "only open", "overdue" | Sprint 5 |
+| Same sort / grouping every visit | `query_props.t` / `query_props.g` | Strong | `set_query` sort and group capabilities | Sprint 5 |
+| Column added by hand every visit | Columns in `query_props.c` that are not in the saved query | Strong | `column_toggle_*` / `column_show_*` | Sprint 5 (same code as the prototype, opposite direction) |
+| View switches (list → Gantt / board) | Path on each widget load (`/work_packages`, `/gantt`, `/boards`) | Medium | `select_view`, but it is a one-off navigation that is never replayed, so there is no lasting change to offer | Later: needs a "default view" change first |
+| Repeated navigation (overview → work packages, every visit) | Sequence of paths per visit | Weak: shows a habit, not a wish to change the page | Nothing in the manifest (no "landing page" change) | No |
+| Dwell time / ignored widgets | Page Visibility API, scroll position | Weak and noisy: a long time on a page can mean interest or confusion | Weak link to `toggle_visibility` | No: highest privacy cost, lowest value |
+
+How the strong signals work: when the user changes the table, OpenProject
+pushes the whole query into the URL as `query_props`
+(`frontend/src/app/features/work-packages/components/wp-list/wp-list-checksum.service.ts`,
+`maintainUrlQueryState`), with the column ids in `c`
+(`url-params-helper.ts`). The widget compares that with the query it already
+reads for T4.1 (`GET /api/v3/projects/{id}/queries/default` or
+`/api/v3/queries/{query_id}`). The widget only ever **adds** columns to
+`query_props`, so a saved column that is missing was removed by the user. Changes
+made by the assistant can never be counted as the user's.
+
+## 2. From signal to Intent JSON
+
+**Rules and counts.** Each signal type has a rule that names the capability and
+a threshold that decides whether to suggest it:
+
+- A **visit** is one page load of the list. Changing the table several times in
+  one visit counts once. That keeps "always" separate from "fiddled a lot today".
+- **Suggest when** the column was missing in **at least 3 of the last 5 visits**
+  and in **at least 60%** of them. A one-off change never triggers it. A weekly
+  user sees the suggestion in their third week, a daily user on their third day.
+- **Confidence** = `occurrences / visits`. It goes into the Intent's
+  `confidence`, which is built with the existing `intent_for_capability`, so the
+  intent has the same shape as a fast-path match:
+
+```json
+{
+  "action": "hide",
+  "target_capability_id": "column_hide_author",
+  "destination": null,
+  "confidence": 0.6,
+  "clarification_question": null
+}
+```
+
+**Where the threshold lives.** The threshold only decides whether the
+widget *asks*. The service does not trust the counts (any browser can send
+any numbers), and it does not need to. Accepting a suggestion is an explicit
+request from the user, just like typing "hide the author column", so the
+service's gates are what keep it safe. The service does check that the counts
+are consistent (`occurrences ≤ visits`) and logs the confidence for evaluation.
+
+**Why not the LLM.** We considered sending a usage summary to the model and
+letting it pick a capability. We rejected that:
+
+- The mapping is already exact. A model can only make it worse.
+- Every suggestion would cost a model call and around a second of latency.
+- The user's behaviour would leave the server for a third-party provider, which
+  is the main privacy cost we want to avoid.
+- Two runs could suggest different things, so the suggestions could not be tested.
+
+If later signals are harder to map (for example a mix of filters), the model
+can be asked to *word* a suggestion. It should still never choose the change.
+
+**Cost of mistakes.** A wrong suggestion costs the user one click ("Not now"), but
+a stream of them erodes trust in the assistant. So at most one suggestion is
+open at a time, "Not now" snoozes that column for a week, and a column the
+assistant already hides is never suggested again.
+
+## 3. Suggest vs. apply
+
+```
+observe (widget) ──► count (localStorage) ──► rule met? ──► suggestion card
+                                                               │
+                         ┌──────────────┬──────────────────────┼─────────────────┐
+                         ▼              ▼                      ▼                 │
+                     "Hide it"      "Not now"          "Stop suggestions"        │
+                         │          snooze 7 days      delete signals,           │
+                         │          (nothing sent)     opt out (nothing sent)    │
+                         ▼                                                       │
+        POST /suggestions/accept {column, occurrences, visits}                    │
+                         │                                                       │
+   manifest capability ─► schema ─► safety ─► RBAC ─► widget can apply ─► store   │
+                         │                                    (one version, Undo)
+                         ▼
+             same reply as /intent; widget applies it
+```
+
+How the acceptance criterion holds:
+
+1. **The widget never applies a change without a click.** Observing only reads and
+   counts. The only code that sends a change is the **Hide it** handler. Tests
+   check that three qualifying visits produce a card and no request to
+   `/intent` or `/suggestions/accept`, and that the table CSS is unchanged.
+2. **The service cannot be tricked into an arbitrary change.** The request
+   carries a column id and two counts, never a `ui_change` (extra fields are
+   rejected with `422`). The change comes from the manifest, as on the fast path.
+3. **Same gates, same store, same Undo.** `route_proposal` runs the schema,
+   safety and permission gates and the widget-support check. A rejection stores
+   nothing and the user sees the reason.
+
+## 4. Privacy
+
+| Question | Answer |
+|---|---|
+| What is stored? | Per user and project, in the browser's `localStorage` (`aiw-signals:<user_id>:<project_id>`): timestamps of up to 20 recent visits to the list, which of those visits each column was missing in, and snoozes. No work-package data, no table contents, no other URLs, no dwell times. |
+| Where? | Only in that browser. Nothing goes to the service or OpenProject until the user accepts. Then only the column id and two counts are sent. The service logs them with `channel: "implicit"` but keeps no signal history. |
+| For how long? | 30 days, rolling. Older visits are dropped on every visit. A snooze lasts 7 days. |
+| Shared computers | Keyed by the user id OpenProject signs into the page. Without a signed user, nothing is recorded. |
+| How is it turned off? | **Stop suggestions** on any suggestion deletes the user's signals for every project in that browser and records the opt-out. An administrator (or a later setting) can turn it off for everyone with `data-implicit-signals="off"` on the widget root. |
+| What's missing | A way to turn suggestions back on, a line in the welcome message saying the assistant notices repeated changes, and the opt-out following the user across browsers. All are in the Sprint 5 tasks. |
+
+Keeping the counts in the browser is a deliberate choice for this phase.
+Server-side storage would let suggestions follow the user across devices. It
+would also make us hold behavioural data, which needs a retention job, an export
+and deletion path, and an entry in the privacy notice. That isn't worth it until
+the user study shows people want the suggestions.
+
+## 5. Prototype
+
+What it does: remove the **Author** column from the work-package table by hand
+on three visits, and the chat launcher gets a dot. The panel shows:
+
+> You hid the Author column on 3 of your last 3 visits. Hide it for you?
+> **[Hide it]** [Not now] [Stop suggestions]
+
+**Hide it** stores and applies `column_hide_author` (`Done: Hide the Author
+column (version …).`), and Undo reverts it.
+
+| Part | File |
+|---|---|
+| Signal capture, rule, suggestion card, opt-out | `widget/adaptive-intent-widget.js` (search "Implicit signals") |
+| Card styles | `widget/adaptive-intent-widget.css` |
+| Signal model and capability lookup | `adaptive_ui_service/app/services/implicit_signals.py` |
+| `POST /suggestions/accept` | `adaptive_ui_service/app/routes/suggestions.py` |
+| Contract | `adaptive_ui_service/CONTRACTS.md` → "Implicit signals (T4.7 spike)" |
+| Tests | `widget/tests/adaptive-intent-widget.test.js` (10 tests), `adaptive_ui_service/tests/test_suggestions.py` (12 tests) |
+
+### Demo script (sprint review)
+
+1. Start OpenProject and the service as usual and sign in as a project member.
+   Open **Work packages** in a project whose default table shows Author.
+2. Remove the Author column with the table's column settings. **Don't save the
+   query.** The URL now has `query_props` without `author`.
+3. Repeat step 2 on two more visits (reload, or go to the overview and back,
+   then remove it again). On the third visit the launcher shows a dot.
+4. Open the chat: the suggestion is there. Press **Hide it**. The column is
+   hidden by the assistant and the reply names the version.
+5. Press **Undo** to show it is a normal change. Then show **Not now** and
+   **Stop suggestions** on a second run.
+
+To skip the three visits, seed the counts in the browser console (user 4,
+project 1; adjust to yours), then reload with Author removed:
+
+```js
+const t = Date.now() - 60000;
+localStorage.setItem("aiw-signals:4:1", JSON.stringify({
+  visits: [t, t + 1], hidden: { author: [t, t + 1] }, snoozed: {} }));
+```
+
+### Not verified yet
+
+The tests run the widget in a fake browser and the endpoint with mocked
+OpenProject permissions. The OpenProject frontend code confirms that `query_props`
+in the URL changes when columns are edited. The whole flow has **not** been run
+in a live OpenProject yet. Run the demo script once before the review.
+
+## Tasks for Sprint 5
+
+| # | Task | Effort |
+|---|---|---|
+| S5-a | **Filter, sort and group signals.** Count `query_props.f`, `t` and `g` against the saved query the same way, and map them to the T4.3 `set_query` capabilities. Extend `implicit_signals` with one signal model per type. | M |
+| S5-b | **Column-added signal.** The opposite direction of the prototype → `column_show_*`. | S |
+| S5-c | **Settings and transparency.** A toggle in the chat panel to turn suggestions back on, and one line in the welcome message. Add a plugin setting that renders `data-implicit-signals="off"` so an administrator can disable it. | S |
+| S5-d | **Measure it.** Log shown / accepted / not now / stop (counts only) and add acceptance rate to `docs/evaluation/`. Tune the 3-of-5 threshold from real data. | S |
+| S5-e | **Live end-to-end check.** A Playwright (or manual, scripted) run in OpenProject covering the demo script, including Undo. | S |
+| S5-f | **Decide on server-side storage.** Only if the user study asks for cross-device suggestions. It needs retention, deletion and a privacy-notice entry. | spike |
+
+Not planned: dwell time and navigation sequences (weak signal, high privacy
+cost), and view switches until a lasting "default view" change exists.
