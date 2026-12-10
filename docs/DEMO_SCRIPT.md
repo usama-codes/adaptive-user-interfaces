@@ -56,6 +56,10 @@ Passwords are not stored in the repo; the presenter brings them.
 | 10 | Viewer | Work packages | `Hide the Status column` **(no LLM)** | Column disappears for the viewer only | Permissions are per capability, and changes are per user |
 | 11 | Admin | Work packages | `asdf qwer` | "I couldn't understand that request. Try rephrasing." | Nonsense is never applied |
 | 12 | Admin | Work packages | `hide the type column` (optional; check it in the dry run) | Type column disappears (~2–3 s) | No capability hides Type; the slow path adapts "Hide the Assignee column" and the result still passes all three gates |
+| 13 | Admin | Work packages | `focus mode for my overdue tasks` (check it in the dry run) | The list reloads with only my overdue work packages, sorted by due date; the reply lists each change (~3–5 s) | No single capability does this; the slow path composes a view from several, and every step passes the gates |
+| 14 | Admin | Work packages | Click **Undo** | The whole view is reverted at once | A composite view is one version, so one Undo reverts all of it |
+| 15 | Admin | Demo project → Overview | `clean up the overview: hide the news and members widgets` (check it in the dry run) | Both widgets disappear | Composite views work on the overview too |
+| 16 | Viewer | Demo project → Overview | `put the description at the top and hide the news widget` (optional) | "You do not have permission to perform this action."; nothing changes | One step (the move) needs `manage_dashboards`, so the whole view is rejected |
 
 Finish by switching to the results tab (do not type this into the chat). It shows
 17/18 on the baseline, 55/60 overall and 0 permission violations, and every number
@@ -80,7 +84,7 @@ Reset both accounts with **Undo**, as in step 4 of the preparation.
 
 | Problem | What to do |
 |---|---|
-| Gemini rate limit (429) or outage, or no internet | Steps 2–5 and 7–10 do not call the model. Skip 6, 11 and 12, or show their screenshots. With a second provider set (preparation step 5), 6 and 11 usually still work |
+| Gemini rate limit (429) or outage, or no internet | Steps 2–5 and 7–10 do not call the model. Skip 6 and 11–16, or show their screenshots. With a second provider set (preparation step 5), 6 and 11 usually still work |
 | A step returns an error in the chat | Send the same phrase again once. If it fails again, move on and show the step's row in the results JSON |
 | Widget does not load | Hard-reload the page. If it still fails, run the same requests with curl from the backup terminal (see "API backup" below) |
 | A phrase gives an unexpected result | Click **Undo** and use the backup phrase: `Hide the Assignee column from the work package list` for column steps, `Show work packages as a board` for step 6 |

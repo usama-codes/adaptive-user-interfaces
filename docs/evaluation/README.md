@@ -124,6 +124,42 @@ Earlier runs on the same corpus:
 The variation comes from the language model and rate limits; direct fast-path
 cases never vary. The run above is the committed one.
 
+## Composite views (T4.4)
+
+10 requests that need several changes at once, in
+[`composite_cases.json`](../../adaptive_ui_service/tests/data/composite_cases.json).
+All run as the admin.
+
+| Case | Request | Required steps | Also allowed |
+|---|---|---|---|
+| K-01 | Focus mode for my overdue tasks | `query_filter_assigned_to_me`, `query_filter_overdue` | `query_sort_due_date`, `column_toggle_due_date`, `query_filter_open` |
+| K-02 | Show my open work packages sorted by due date | `query_filter_assigned_to_me`, `query_filter_open`, `query_sort_due_date` | `column_toggle_due_date` |
+| K-03 | Set up a triage view: open work packages grouped by priority, newest first | `query_filter_open`, `query_group_priority`, `query_sort_newest` | `column_toggle_priority`, `query_filter_everyone` |
+| K-04 | Hide the author and the type columns | `column_hide_author`, `column_hide_type` | — |
+| K-05 | A planning view with the start date and due date columns, sorted by due date | `column_show_start_date`, `column_toggle_due_date`, `query_sort_due_date` | `view_switch_to_list` |
+| K-06 | Clean up the overview: hide the news and members widgets | `widget_hide_news`, `widget_hide_members` | — |
+| K-07 | Review what changed this week, grouped by assignee | `query_filter_updated_recently`, `query_group_assignee` | `query_sort_recently_updated`, `column_toggle_assignee`, `query_filter_everyone` |
+| K-08 | Put the project description at the top and hide the news widget | `widget_move_project_description`, `widget_hide_news` | — |
+| K-09 | Show what's due this week on a calendar | `query_filter_due_this_week`, `view_switch_to_calendar` | `query_filter_assigned_to_me` |
+| K-10 | Show everyone's closed work packages grouped by version | `query_filter_everyone`, `query_filter_closed`, `query_group_version` | `column_show_version` |
+
+**Scoring** (`benchmark_pipeline --composite`):
+- **`correct`:** one stored change whose steps include every required step and
+  nothing outside the required and allowed lists.
+- **`partial`:** some required steps.
+- **`wrong_change`:** none of them.
+- **`missed`:** nothing stored.
+
+Steps are compared by their `ui_change`, so an adapted step counts when it equals the
+manifest's change.
+
+**Latency** is reported per case (`client_ms`) and per stage (`slow_path_ms` holds the
+model's composing turns) in `composite-results.json`, with p50 and p95 under
+`composite.latency_ms`.
+
+**Not yet run:** the cases need the live stack and Gemini. Run step 6 below and
+commit `composite-results.json`.
+
 ## Slow-path scope (T4.5)
 
 The widget applies five actions (`WIDGET_ACTIONS` in
@@ -252,3 +288,15 @@ No stack needed, only the index:
 .venv/bin/python -m scripts.build_index
 .venv/bin/python -m scripts.benchmark_fast_path --out docs/evaluation/fast-path-results.json
 ```
+
+### 6. Composite views
+
+Same setup as step 4:
+
+```bash
+E2E_VIEWER_TOKEN=<viewer token> \
+TEST_DATABASE_URL=postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5433/adaptive_ui_test \
+  .venv/bin/python -m scripts.benchmark_pipeline --composite --delay 4
+```
+
+It writes `docs/evaluation/composite-results.json`.
