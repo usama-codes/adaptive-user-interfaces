@@ -1,0 +1,49 @@
+/*-- copyright
+Adaptive UI for OpenProject
+Copyright (C) 2026 the Adaptive UI Team
+
+This program is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
+++*/
+
+#aiw-study-bar {
+  position: fixed;
+  left: 8px;
+  bottom: 8px;
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid #c4c4c4;
+  border-radius: 6px;
+  background: #fafafa;
+  font: 12px/1.4 system-ui, sans-serif;
+  color: #333;
+  opacity: 0.85;
+}
+
+#aiw-study-bar:hover,
+#aiw-study-bar:focus-within {
+  opacity: 1;
+}
+
+#aiw-study-bar input {
+  width: 4em;
+}
+
+#aiw-study-bar .aiw-study-button {
+  padding: 1px 8px;
+  border: 1px solid #999;
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+}
+
+#aiw-study-bar .aiw-study-done {
+  border-color: #2a7d2a;
+}
+
+#aiw-study-bar .aiw-study-failed {
+  border-color: #b03030;
+}

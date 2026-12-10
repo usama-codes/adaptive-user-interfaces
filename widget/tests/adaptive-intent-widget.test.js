@@ -110,9 +110,11 @@ function createWidget(
     headChildren = [],
     storage,
     implicitSignals,
+    dispatched,
   } = {}
 ) {
   const root = new FakeElement("div");
+  if (dispatched) root.dispatchEvent = (event) => dispatched.push(event);
   root.dataset.bffBaseUrl = "http://localhost:8000";
   if (projectId !== undefined) root.dataset.projectId = projectId;
   if (userAssertion !== undefined) root.dataset.userAssertion = userAssertion;
@@ -152,6 +154,7 @@ function createWidget(
     Turbo: { visit: (url) => visits.push(url) },
     console: { error() {}, warn: (...args) => warnings.push(args) },
     localStorage: storage,
+    CustomEvent: dispatched ? CustomEvent : undefined,
   });
 
   return {
@@ -227,6 +230,30 @@ test("ok response without a change displays name and description on one line", a
       "Work Over Time: Displays work trends over time."
     )
   );
+});
+
+test("each chat result is announced for the study recorder", async () => {
+  const dispatched = [];
+  let fail = false;
+  const widget = createWidget(
+    async (url) => {
+      if (url.endsWith("/session")) return sessionResponse();
+      if (fail) throw new TypeError("Failed to fetch");
+      return intentResponse("fallback", { message: "Try rephrasing." });
+    },
+    { dispatched }
+  );
+
+  await submit(widget, "asdf");
+  fail = true;
+  await submit(widget, "qwer");
+
+  const results = dispatched.filter((event) => event.type === "aiw:intent-result");
+  assert.deepEqual(
+    results.map((event) => event.detail.status),
+    ["fallback", "error"]
+  );
+  assert.ok(results.every((event) => event.bubbles));
 });
 
 test("fallback response displays the rephrasing message", async () => {
