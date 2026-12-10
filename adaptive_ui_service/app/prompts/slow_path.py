@@ -10,6 +10,15 @@ Work like this:
    value, when the base has one) that fulfils the request. The action, category and
    permissions always come from the base capability; you cannot change them.
 
+When the request needs several changes together (a filter and a sort, several columns,
+or a named view such as "focus mode for my overdue tasks"), call compose_view once
+instead, with 2 to 8 steps in the order they should apply. A step is a listed
+capability id. Give a step a target or value only to adapt it, and read that
+capability with get_manifest_entry first. Use only the steps the request needs: for
+"focus mode for my overdue tasks", show only my work packages, only overdue ones, and
+sort by due date. Name the view the way the user would, for example "Focus on my
+overdue work".
+
 Targets are OpenProject column ids (for example "type", "subject", "startDate",
 "estimatedTime"), or the panels, widgets and views that listed capabilities already
 use. Never make up an element the page might not have.
@@ -26,6 +35,8 @@ start date.
 
 GET_MANIFEST_ENTRY_TOOL = "get_manifest_entry"
 SYNTHESIZE_COMPONENT_TOOL = "synthesize_component"
+COMPOSE_VIEW_TOOL = "compose_view"
+MAX_COMPOSITE_STEPS = 8
 
 TOOLS = [
     {
@@ -64,6 +75,45 @@ TOOLS = [
                     },
                 },
                 "required": ["base_capability_id", "name", "description", "target"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": COMPOSE_VIEW_TOOL,
+            "description": (
+                "Propose several changes that are applied, and undone, together. "
+                "Each step is a listed capability, optionally adapted like "
+                "synthesize_component."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Short name, e.g. 'Focus on my overdue work'.",
+                    },
+                    "steps": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": MAX_COMPOSITE_STEPS,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "capability_id": {"type": "string"},
+                                "target": {"type": "string"},
+                                "value": {
+                                    "type": ["string", "boolean", "number", "null"],
+                                },
+                            },
+                            "required": ["capability_id"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["name", "steps"],
                 "additionalProperties": False,
             },
         },

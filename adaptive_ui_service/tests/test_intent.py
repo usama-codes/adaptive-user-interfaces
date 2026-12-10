@@ -796,6 +796,7 @@ def test_schema_file_is_loaded() -> None:
         "hide",
         "show",
         "reorder",
+        "compose",
         "unsupported",
         "clarify",
     ]
@@ -1207,3 +1208,140 @@ def test_out_of_scope_slow_path_requests_store_nothing(
     assert stored_diffs == []
     sent_back = json.loads(gemini.calls[-1].request.content)["messages"][-1]
     assert "error" in json.loads(sent_back["content"])
+
+
+# Composite views (T4.4)
+
+COMPOSE_INTENT = {
+    "action": "compose",
+    "target_capability_id": None,
+    "destination": None,
+    "confidence": 0.9,
+    "clarification_question": None,
+}
+
+
+def _compose_replies(*steps: dict) -> list[httpx.Response]:
+    return [
+        _gemini_tool_response(COMPOSE_INTENT),
+        _tool_calls_response(
+            ("compose_view", {"name": "My tidy view", "steps": list(steps)})
+        ),
+    ]
+
+
+@respx.mock
+def test_a_composite_view_is_stored_as_one_version(
+    pipeline_client,
+    capabilities: list[Capability],
+    monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
+) -> None:
+    client, store, retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    session = store.create_session(user_id=42, project_id=10)
+    retriever["results"] = [ScoredCapability(capability=capabilities[1], score=0.70)]
+    _mock_openproject_permissions(permissions=["view_work_packages"])
+    gemini = respx.post(GEMINI_URL).mock(
+        side_effect=_compose_replies(
+            {"capability_id": "column_show_status"},
+            {"capability_id": "view_switch_to_gantt"},
+        )
+    )
+
+    response = client.post(
+        "/intent",
+        json={
+            "session_id": session.session_id,
+            "raw_text": "show the status column and open the gantt chart",
+        },
+    )
+
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["intent"]["action"] == "compose"
+    assert body["message"] == "My tidy view"
+    assert body["capability"]["description"] == (
+        "Show the Status column; Show work packages as a Gantt chart"
+    )
+    assert body["ui_change"] == {
+        "action": "composite",
+        "target": "view",
+        "value": [capabilities[1].ui_change, capabilities[2].ui_change],
+    }
+    assert [diff["payload"] for diff in stored_diffs] == [body["ui_change"]]
+    assert gemini.call_count == 2
+
+
+@respx.mock
+def test_one_step_failing_a_gate_stores_nothing(
+    pipeline_client,
+    capabilities: list[Capability],
+    monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
+) -> None:
+    client, store, retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    session = store.create_session(user_id=42, project_id=10)
+    retriever["results"] = [ScoredCapability(capability=capabilities[1], score=0.70)]
+    # Moving a widget needs manage_dashboards, which this user lacks.
+    _mock_openproject_permissions(permissions=["view_work_packages"])
+    respx.post(GEMINI_URL).mock(
+        side_effect=_compose_replies(
+            {"capability_id": "column_show_status"},
+            {"capability_id": "widget_move_project_summary"},
+        )
+    )
+
+    response = client.post(
+        "/intent",
+        json={
+            "session_id": session.session_id,
+            "raw_text": "show status and put the summary first",
+        },
+    )
+
+    body = response.json()
+    assert body["status"] == "rejected"
+    assert body["message"] == "You do not have permission to perform this action."
+    assert body["version_id"] is None
+    assert stored_diffs == []
+
+
+@respx.mock
+def test_a_request_for_several_changes_does_not_skip_the_model(
+    pipeline_client,
+    capabilities: list[Capability],
+    monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
+) -> None:
+    client, store, _retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    session = store.create_session(user_id=42, project_id=10)
+    # Clear enough to skip the model if the request asked for one change.
+    _use_direct_matches([ScoredCapability(capability=capabilities[0], score=0.97)])
+    _mock_openproject_permissions(permissions=["view_work_packages"])
+    normalize, compose = _compose_replies(
+        {"capability_id": "column_hide_assignee"},
+        {"capability_id": "column_hide_assignee", "target": "type"},
+    )
+    read = _tool_calls_response(
+        ("get_manifest_entry", {"capability_id": "column_hide_assignee"})
+    )
+    gemini = respx.post(GEMINI_URL).mock(side_effect=[normalize, read, compose])
+
+    response = client.post(
+        "/intent",
+        json={
+            "session_id": session.session_id,
+            "raw_text": "hide the assignee and the type columns",
+        },
+    )
+
+    body = response.json()
+    assert gemini.called
+    assert body["status"] == "ok"
+    assert [step["target"] for step in body["ui_change"]["value"]] == [
+        "assignedTo",
+        "type",
+    ]

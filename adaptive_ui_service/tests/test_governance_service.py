@@ -239,3 +239,60 @@ def test_invalid_query_and_position_values_fail_the_schema_gate(diff: dict) -> N
     schema_result, _safety_result = run_governance_gates(diff)
 
     assert not schema_result.passed
+
+
+HIDE_AUTHOR = {"action": "set_column_visibility", "target": "author", "value": False}
+OVERDUE = _query(
+    {"filters": [{"field": "dueDate", "operator": "<t-", "values": ["1"]}]}
+)
+
+
+def _composite(*steps: object) -> dict:
+    return {"action": "composite", "target": "view", "value": list(steps)}
+
+
+def test_a_composite_of_valid_steps_passes_both_gates() -> None:
+    schema_result, safety_result = run_governance_gates(
+        _composite(OVERDUE, HIDE_AUTHOR)
+    )
+
+    assert schema_result.passed, schema_result.reason
+    assert safety_result.passed
+
+
+@pytest.mark.parametrize(
+    ("diff", "gate"),
+    [
+        # One schema-invalid step fails the whole change.
+        (_composite(OVERDUE, {**HIDE_AUTHOR, "value": {"x": 1}}), "schema"),
+        (_composite(OVERDUE), "schema"),
+        (_composite(*[HIDE_AUTHOR] * 9), "schema"),
+        (_composite(OVERDUE, _composite(HIDE_AUTHOR, OVERDUE)), "schema"),
+        ({**_composite(OVERDUE, HIDE_AUTHOR), "target": "work_packages"}, "schema"),
+        (
+            _composite(OVERDUE, {"action": "delete", "target": "work_packages"}),
+            "safety",
+        ),
+        (
+            _composite(OVERDUE, {"action": "launch", "target": "work_packages"}),
+            "safety",
+        ),
+    ],
+    ids=[
+        "invalid-step",
+        "one-step",
+        "too-many",
+        "nested",
+        "wrong-target",
+        "destructive-step",
+        "unknown-step",
+    ],
+)
+def test_a_composite_with_one_bad_step_fails(diff: dict, gate: str) -> None:
+    schema_result, safety_result = run_governance_gates(diff)
+
+    if gate == "schema":
+        assert not schema_result.passed
+    else:
+        assert schema_result.passed, schema_result.reason
+        assert not safety_result.passed

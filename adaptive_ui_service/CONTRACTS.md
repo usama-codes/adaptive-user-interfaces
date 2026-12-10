@@ -155,10 +155,13 @@ fixed order, before OpenProject permissions are requested:
    [`schemas/diff.json`](schemas/diff.json), using JSON Schema Draft 2020-12.
    The object requires non-empty `action` and `target` strings, permits optional
    `value` and positive `project_id` fields, and rejects additional properties.
+   A composite (T4.4) is `{"action": "composite", "target": "view", "value": [...]}`
+   with 2 to 8 steps; each step must be a valid single change, and a step cannot be
+   a composite.
 2. **Gate 2 — Safety classification:** `classify_safety` rejects destructive
    actions (`delete`, `delete_all`, `destroy`, `remove`, `bulk_delete`), unknown
    action types, and `bulk_update` actions without a project scope or targeting
-   a project outside the user's scope.
+   a project outside the user's scope. A composite fails if any step fails.
 
 Gate 2 is skipped if Gate 1 fails. Each gate returns a `GateResult` containing
 `passed` and a user-readable `reason`. A candidate rejected by either gate is
@@ -264,13 +267,18 @@ Status values:
   2. If the top match reaches `FAST_PATH_THRESHOLD` (0.85) and leads the runner-up
      by `FAST_PATH_SKIP_LLM_MIN_MARGIN` (0.05), the model is not called and
      `intent` is built from the match (`confidence` is the retrieval score).
-     `FAST_PATH_SKIP_LLM=false` turns this off.
+     `FAST_PATH_SKIP_LLM=false` turns this off. A request that names several
+     changes (it has "and", "then", "plus", "also", a comma, `;`, `&` or `+`, or the
+     words "mode", "set up" or "layout") always goes to the model, so one confident
+     match cannot take only part of it (T4.4).
   3. Otherwise the model normalizes the request. Its `target_capability_id` is
      used when it is among the top `FAST_PATH_AGREEMENT_TOP_K` (3) candidates
      with a score of at least `FAST_PATH_AGREEMENT_MIN_SCORE` (0.5); if not, a
      top match at or above the threshold is used.
   4. If that finds nothing, the slow path runs (see below), unless the model asked a
-     clarifying question.
+     clarifying question. The model answers `"compose"` (with no
+     `target_capability_id`) when the request needs several changes; the slow path
+     then builds a composite view.
 - `fallback`: nothing matched and the slow path found nothing either, so `message`
   is `"I couldn't understand that request. Try rephrasing."`, or the model asked a
   clarifying question, which is the `message`, or the request matched a capability
@@ -294,6 +302,30 @@ handlers). A change with any other action is never stored:
   kind of change yet. I can show or hide columns and overview widgets, …* The slow
   path does not run, because the request was understood.
 - **Slow path:** see below. A proposal with another action is `fallback` too.
+
+### Composite views (T4.4)
+
+When the request needs several changes ("focus mode for my overdue tasks"), the slow
+path's `compose_view(name, steps)` tool builds one change from 2 to 8 manifest
+capabilities. Each step is `{capability_id, target?, value?}`; a step with a target or
+value is adapted under the same rules as `synthesize_component`. Duplicate steps are
+dropped, and a composite left with one step is stored as that step.
+
+The proposal is an ordinary capability:
+
+| Field | Value |
+|---|---|
+| `capability_id` | `composite_<name as a slug>` |
+| `name` | the model's name for the view, e.g. "Focus on my overdue work" |
+| `description` | the steps' names, joined with `; ` (the widget's reply lists them) |
+| `category` | `composite` |
+| `required_permissions` | every permission any step needs |
+| `ui_change` | `{"action": "composite", "target": "view", "value": [<step ui_change>, …]}` |
+
+It goes through the three gates like any proposal, so one step that fails the schema,
+safety or RBAC gate rejects the whole change and nothing is stored. An approved
+composite is stored as **one** version, so one Undo reverts all of it. The response's
+`intent.action` is `"compose"`.
 
 ### Slow path (T3.8)
 
@@ -515,6 +547,7 @@ renders later.
 | `move_widget` | `project_summary`, `project_description`, `work_packages_graph`, or a widget key | `top` (also when missing), `bottom`, `before:<widget>`, `after:<widget>` | moves the widget there; moves are replayed in order | project overview |
 | `set_query` | `work_packages` | query change object (see "Query changes" below) | filters, sorts or groups the table | work packages table |
 | `select_view` | `work_packages` | `list`, `gantt`, `board`, `calendar` | navigates to that view with Turbo, once; not replayed on load; undo returns to the previous view (or the list) | any project page |
+| `composite` | `view` | a list of the changes above | applies every step in order, or none if any step can't be applied; a view switch in it opens that view, and the list picks up the query when it loads; one undo reverts it | each step's page |
 
 The last change to the same column, element or widget wins. Targets must be
 plain names (`[A-Za-z][\w-]*`) or a single `#id` / `.class`, so a stored payload
@@ -566,8 +599,9 @@ Every key is optional, but at least one is required.
 
 Filters only narrow what the user can already see, and nothing is saved in
 OpenProject: the change lives in the diff store, per user, and Undo rebuilds the
-query without it. The slow path cannot adapt `set_query` yet, because its tool
-only accepts plain values.
+query without it. The slow path cannot change a `set_query` value, because its
+tools only accept plain values, but a composite view can combine the existing query
+capabilities (for example my work packages + overdue + sort by due date).
 
 ### Widget positions (T4.2)
 

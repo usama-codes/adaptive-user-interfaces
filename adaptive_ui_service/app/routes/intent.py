@@ -118,7 +118,11 @@ async def receive_intent(
         candidates,
         project_scope,
     )
-    direct_match = fast_path_service.direct_match(safe_candidates)
+    direct_match = (
+        None
+        if router_service.names_several_changes(body.raw_text)
+        else fast_path_service.direct_match(safe_candidates)
+    )
     governance_ms = _elapsed_ms(governance_start)
 
     normalize_ms = 0.0

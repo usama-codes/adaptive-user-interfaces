@@ -22,7 +22,9 @@ EXECUTABLE_ACTIONS = frozenset({"move", "hide", "show", "reorder"})
 class Intent(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    action: Literal["move", "hide", "show", "reorder", "unsupported", "clarify"]
+    action: Literal[
+        "move", "hide", "show", "reorder", "compose", "unsupported", "clarify"
+    ]
     target_capability_id: str | None
     destination: str | None
     confidence: float = Field(ge=0, le=1)

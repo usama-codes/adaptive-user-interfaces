@@ -1,96 +1,142 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Adaptive UI Capability Diff",
-  "description": "A proposed UI change associated with a capability.",
-  "type": "object",
-  "required": [
-    "action",
-    "target"
-  ],
-  "properties": {
-    "action": {
-      "type": "string",
-      "minLength": 1
+  "description": "A proposed UI change associated with a capability: one change, or a composite of several applied and undone together.",
+  "if": {
+    "properties": {
+      "action": {
+        "const": "composite"
+      }
     },
-    "target": {
-      "type": "string",
-      "minLength": 1
+    "required": [
+      "action"
+    ]
+  },
+  "then": {
+    "$ref": "#/$defs/composite"
+  },
+  "else": {
+    "$ref": "#/$defs/change"
+  },
+  "$defs": {
+    "composite": {
+      "type": "object",
+      "required": [
+        "action",
+        "target",
+        "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "const": "composite"
+        },
+        "target": {
+          "const": "view"
+        },
+        "value": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/change"
+          }
+        }
+      }
     },
-    "value": {
-      "type": [
-        "string",
-        "boolean",
-        "number",
-        "null",
-        "object"
+    "change": {
+      "type": "object",
+      "required": [
+        "action",
+        "target"
+      ],
+      "properties": {
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "not": {
+            "const": "composite"
+          }
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": [
+            "string",
+            "boolean",
+            "number",
+            "null",
+            "object"
+          ]
+        },
+        "project_id": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "move_widget"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^(top|bottom|(before|after):[a-z][a-z_]*)$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "set_query"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "target": {
+                "const": "work_packages"
+              },
+              "value": {
+                "$ref": "#/$defs/query_change"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "value": {
+                "type": [
+                  "string",
+                  "boolean",
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
       ]
     },
-    "project_id": {
-      "type": "integer",
-      "minimum": 1
-    }
-  },
-  "additionalProperties": false,
-  "allOf": [
-    {
-      "if": {
-        "properties": {
-          "action": {
-            "const": "move_widget"
-          }
-        },
-        "required": [
-          "action"
-        ]
-      },
-      "then": {
-        "properties": {
-          "value": {
-            "type": "string",
-            "pattern": "^(top|bottom|(before|after):[a-z][a-z_]*)$"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "action": {
-            "const": "set_query"
-          }
-        },
-        "required": [
-          "action"
-        ]
-      },
-      "then": {
-        "required": [
-          "value"
-        ],
-        "properties": {
-          "target": {
-            "const": "work_packages"
-          },
-          "value": {
-            "$ref": "#/$defs/query_change"
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "value": {
-            "type": [
-              "string",
-              "boolean",
-              "number",
-              "null"
-            ]
-          }
-        }
-      }
-    }
-  ],
-  "$defs": {
     "query_change": {
       "type": "object",
       "additionalProperties": false,

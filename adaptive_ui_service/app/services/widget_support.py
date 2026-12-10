@@ -18,6 +18,8 @@ WIDGET_ACTIONS = frozenset(
         "move_widget",
         "set_query",
         "select_view",
+        # Several of the above, applied and undone together (T4.4).
+        "composite",
     }
 )
 
@@ -31,7 +33,19 @@ CAN_DO = (
 
 
 def applies(capability: Capability) -> bool:
-    return capability.ui_change.get("action") in WIDGET_ACTIONS
+    return change_applies(capability.ui_change)
+
+
+def change_applies(change: dict) -> bool:
+    if change.get("action") == "composite":
+        steps = change.get("value")
+        return isinstance(steps, list) and all(
+            isinstance(step, dict)
+            and step.get("action") != "composite"
+            and change_applies(step)
+            for step in steps
+        )
+    return change.get("action") in WIDGET_ACTIONS
 
 
 def not_applicable_message(capability: Capability) -> str:

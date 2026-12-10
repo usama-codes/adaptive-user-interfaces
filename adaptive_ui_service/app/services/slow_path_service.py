@@ -1,5 +1,9 @@
 """Slow path: a small agent loop for requests the fast path cannot match.
 
+For a request that needs several changes, the model calls `compose_view`
+instead: a composite of 2 to 8 manifest capabilities, each optionally adapted
+the same way, stored as one version so one Undo reverts it (T4.4).
+
 The model reads a manifest entry with `get_manifest_entry`, then proposes a new
 capability with `synthesize_component`. A proposal may only change the base
 capability's target and value: its action, category and required permissions are
@@ -25,12 +29,15 @@ from adaptive_ui_service.app.core.config import Settings
 from adaptive_ui_service.app.models.capability import Capability
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
 from adaptive_ui_service.app.prompts.slow_path import (
+    COMPOSE_VIEW_TOOL,
     GET_MANIFEST_ENTRY_TOOL,
+    MAX_COMPOSITE_STEPS,
     SYNTHESIZE_COMPONENT_TOOL,
     SYSTEM_PROMPT,
     TOOLS,
 )
 from adaptive_ui_service.app.services import llm_providers
+from adaptive_ui_service.app.services.governance_service import COMPOSITE_ACTION
 from adaptive_ui_service.app.services.widget_placement import WIDGET_ALIASES
 from adaptive_ui_service.app.services.widget_support import WIDGET_VIEWS, applies
 
@@ -78,9 +85,12 @@ def _check_value(base: Capability, value: Any) -> None:
         raise ProposalError(f"value must be one of: {', '.join(sorted(WIDGET_VIEWS))}.")
 
 
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")[:60]
+
+
 def _synthesized_id(base: Capability, target: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "_", target.lower()).strip("_")
-    return f"synthesized_{base.capability_id}_{slug}"
+    return f"synthesized_{base.capability_id}_{_slug(target)}"
 
 
 def build_proposal(
@@ -144,6 +154,78 @@ def build_proposal(
         category=base.category,
         required_permissions=list(base.required_permissions),
         ui_change=ui_change,
+    )
+
+
+def build_composite(
+    arguments: dict[str, Any],
+    manifest: dict[str, Capability],
+    fetched: set[str],
+) -> Capability:
+    """Turn compose_view arguments into one capability whose change is the list
+    of steps, or raise ProposalError. It needs every permission a step needs."""
+    name = arguments.get("name")
+    if not isinstance(name, str) or not 0 < len(name.strip()) <= MAX_NAME_LENGTH:
+        raise ProposalError(f"name must be 1 to {MAX_NAME_LENGTH} characters.")
+
+    raw_steps = arguments.get("steps")
+    if not isinstance(raw_steps, list) or not 2 <= len(raw_steps) <= (
+        MAX_COMPOSITE_STEPS
+    ):
+        raise ProposalError(
+            f"steps must be a list of 2 to {MAX_COMPOSITE_STEPS} changes."
+        )
+
+    steps: list[Capability] = []
+    for index, step in enumerate(raw_steps, start=1):
+        if not isinstance(step, dict):
+            raise ProposalError(f"Step {index} must be an object.")
+        capability_id = step.get("capability_id")
+        if capability_id not in manifest:
+            raise ProposalError(
+                f"Step {index}: unknown capability_id {capability_id!r}."
+            )
+        base = manifest[capability_id]
+        if "target" in step or step.get("value") is not None:
+            try:
+                capability = build_proposal(
+                    {
+                        "base_capability_id": capability_id,
+                        "name": base.name,
+                        "description": base.description,
+                        "target": step.get("target", base.ui_change["target"]),
+                        "value": step.get("value"),
+                    },
+                    manifest,
+                    fetched,
+                )
+            except ProposalError as error:
+                raise ProposalError(f"Step {index}: {error}") from error
+        elif not applies(base):
+            raise ProposalError(
+                f"Step {index}: {capability_id!r} is a change the page cannot apply."
+            )
+        else:
+            capability = base
+        if capability.ui_change not in (step.ui_change for step in steps):
+            steps.append(capability)
+
+    if len(steps) == 1:
+        return steps[0]
+
+    return Capability(
+        capability_id=f"composite_{_slug(name)}",
+        name=name.strip(),
+        description="; ".join(step.name for step in steps),
+        category="composite",
+        required_permissions=sorted(
+            {permission for step in steps for permission in step.required_permissions}
+        ),
+        ui_change={
+            "action": COMPOSITE_ACTION,
+            "target": "view",
+            "value": [step.ui_change for step in steps],
+        },
     )
 
 
@@ -269,6 +351,9 @@ async def synthesize(
                     result: dict[str, Any] = _manifest_entry(manifest[capability_id])
                 elif name == SYNTHESIZE_COMPONENT_TOOL:
                     proposal = build_proposal(arguments, manifest, fetched)
+                    result = {"status": "proposed"}
+                elif name == COMPOSE_VIEW_TOOL:
+                    proposal = build_composite(arguments, manifest, fetched)
                     result = {"status": "proposed"}
                 else:
                     raise ProposalError(f"Unknown tool {name!r}.")

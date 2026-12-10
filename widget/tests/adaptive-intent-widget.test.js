@@ -1363,3 +1363,145 @@ test("undoing a filter rebuilds the query without it", async () => {
   assert.equal(props.t, "id:asc");
   assert.deepEqual(props.f.at(-1), { n: "assigneeOrGroup", o: "=", v: ["me"] });
 });
+
+// Composite views (T4.4): several changes in one stored version.
+
+const OVERDUE = {
+  action: "set_query",
+  target: "work_packages",
+  value: { filters: [{ field: "dueDate", operator: "<t-", values: ["1"] }] },
+};
+const SORT_BY_DUE_DATE = {
+  action: "set_query",
+  target: "work_packages",
+  value: { sort_by: { field: "dueDate", direction: "asc" } },
+};
+const FOCUS = {
+  action: "composite",
+  target: "view",
+  value: [MY_TASKS, OVERDUE, SORT_BY_DUE_DATE, HIDE_ASSIGNEE],
+};
+
+function compositeIntent(uiChange, name, steps) {
+  return intentResponse("ok", {
+    capability: { name, description: steps },
+    version_id: VERSION_2,
+    ui_change: uiChange,
+  });
+}
+
+test("a composite view applies every step and lists them", async () => {
+  const widget = createWidget(
+    pageFetch({
+      intent: compositeIntent(
+        FOCUS,
+        "Focus on my overdue work",
+        "Show only my work packages; Show overdue work packages; Sort by due date; Hide the Assignee column"
+      ),
+      api: QUERY_API,
+    }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  await submit(widget, "focus mode for my overdue tasks");
+
+  const props = visitedProps(widget);
+  assert.deepEqual(props.f, [
+    { n: "status", o: "o", v: [] },
+    { n: "assigneeOrGroup", o: "=", v: ["me"] },
+    { n: "dueDate", o: "<t-", v: ["1"] },
+  ]);
+  assert.equal(props.t, "dueDate:asc");
+  assert.match(widget.appliedCss(), /\.wp-table--cell-td\.assignee/);
+  assert.ok(
+    messageTexts(widget).includes(
+      "Done: Focus on my overdue work (Show only my work packages; Show overdue work packages; Sort by due date; Hide the Assignee column) (version 0d3c7a2e)."
+    )
+  );
+});
+
+test("a composite view is replayed on load", async () => {
+  const overview = {
+    action: "composite",
+    target: "view",
+    value: [HIDE_TIME_CHART, MOVE_DESCRIPTION, { ...MOVE_SUMMARY, value: "bottom" }],
+  };
+  const widget = createWidget(pageFetch({ active: chain(overview) }), { projectId: "1" });
+  await settle();
+
+  const css = widget.appliedCss();
+  assert.match(css, /#grids-widgets-project-timeline-box \{ display: none !important; \}/);
+  const order = overviewOrder(css);
+  assert.equal(order[0], "grids-widgets-description-box");
+  assert.equal(order.at(-1), "grids-widgets-project-status-box");
+  assert.deepEqual(widget.warnings, []);
+});
+
+test("one undo reverts a whole composite view", async () => {
+  const calls = [];
+  const rolledBack = () => calls.some((call) => call.url.endsWith("/rollback"));
+  const widget = createWidget(
+    pageFetch({
+      active: () => (rolledBack() ? chain(MY_TASKS) : chain(MY_TASKS, FOCUS)),
+      calls,
+      api: QUERY_API,
+    }),
+    {
+      projectId: "1",
+      pathname: LIST_PAGE,
+      search: `?query_props=${encodeURIComponent(JSON.stringify(DEFAULT_PROPS))}`,
+    }
+  );
+  await settle();
+  assert.match(widget.appliedCss(), /assignee/);
+
+  await clickUndo(widget);
+
+  assert.equal(calls.filter((call) => call.url.endsWith("/rollback")).length, 1);
+  assert.equal(widget.appliedCss(), "");
+  const props = visitedProps(widget);
+  assert.equal(props.t, "id:asc");
+  assert.deepEqual(props.f.at(-1), { n: "assigneeOrGroup", o: "=", v: ["me"] });
+});
+
+test("a composite with one step the widget cannot apply changes nothing", async () => {
+  const broken = {
+    action: "composite",
+    target: "view",
+    value: [HIDE_ASSIGNEE, { action: "toggle_visibility", target: "body { color: red }", value: false }],
+  };
+  const widget = createWidget(
+    pageFetch({ intent: compositeIntent(broken, "Tidy up", "Hide the Assignee column; Hide it") }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  await submit(widget, "tidy up");
+
+  assert.equal(widget.appliedCss(), "");
+  assert.ok(
+    messageTexts(widget).some((text) => text.includes("but I can't apply that kind of change yet"))
+  );
+});
+
+test("a composite that switches view opens it and undo goes back", async () => {
+  const boardView = { action: "composite", target: "view", value: [MY_TASKS, BOARD] };
+  const widget = createWidget(
+    pageFetch({ intent: compositeIntent(boardView, "My board", "Show only my work packages; Show work packages as a board") }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  await submit(widget, "my tasks on a board");
+
+  assert.deepEqual(widget.visits, ["/projects/demo/boards"]);
+
+  const undone = createWidget(pageFetch({ active: chain(GANTT, boardView) }), {
+    projectId: "1",
+  });
+  await settle();
+  await clickUndo(undone);
+
+  assert.deepEqual(undone.visits, ["/projects/demo/gantt"]);
+});
