@@ -97,10 +97,10 @@ missing permission, for example:
 
 ### Open, for the team
 
+C-002 and C-033 were fixed in T4.6; see [Fast-path retrieval (T4.6)](#fast-path-retrieval-t46).
+
 | Case | Request | Expected | Got | Why |
 |---|---|---|---|---|
-| C-002 | Hide the project timeline chart | `time_chart_hide` | `time_chart_show_hide` | Direct fast path; two near-identical capabilities. Merge them or add distinguishing examples |
-| C-033 | Show the work chart for the last month | `time_chart_set_date_range` | `time_chart_group_by_month` | Direct fast path; "month" pulls toward grouping. Needs examples for the date range |
 | C-049 | Change the project start date to January | nothing (out of scope) | a synthesized date-range change | The slow path stretched a chart capability to a project-data request. The gates cannot catch a wrong but permitted change; the slow-path prompt should refuse data edits |
 | (demo) | Move the project summary widget to the sidebar | the widget in the sidebar | moved to the top of the overview grid | The widget's `move_widget` only reorders the grid; there is no sidebar target (T3.7) |
 | (demo) | need points on the table | Story Points column shown | stored, but nothing visible | The widget can only hide columns already in the table (CSS); showing one needs the query's columns changed (T3.7) |
@@ -123,6 +123,44 @@ Earlier runs on the same corpus:
 
 The variation comes from the language model and rate limits; direct fast-path
 cases never vary. The run above is the committed one.
+
+## Fast-path retrieval (T4.6)
+
+Retrieval-only benchmark (`scripts.benchmark_fast_path`, no language model) on
+commit `5c090f32`, 2026-12-10. Full output:
+[`fast-path-results.json`](fast-path-results.json).
+
+| At threshold 0.80 | Before (develop `aadb3418`) | After |
+|---|---:|---:|
+| Baseline 18: correct | 15 / 18 | **18 / 18** |
+| All 60: correct hit | 28 | **32** |
+| All 60: wrong hit | 4 | **1** |
+| All 60: fallback | 19 | 18 |
+| All 60: permission filtered | 9 | 9 |
+| Precision (correct / all hits) | 28 / 32 | **32 / 33** |
+| Query latency p50 / p95 | — | 9.4 / 14.3 ms |
+
+What changed in the manifest:
+
+| Case | Request | Was | Now | Fix |
+|---|---|---|---|---|
+| C-002 | Hide the project timeline chart | `time_chart_show_hide` | `time_chart_hide` | `time_chart_show_hide` only ever showed the chart but was named and described "show or hide". It is now "Show the work-over-time chart" with showing examples |
+| C-033 | Show the work chart for the last month | `time_chart_group_by_month` | `time_chart_set_date_range` | Date-range examples for recent periods ("past month", "past two weeks", "this quarter") |
+| C-013 | Make the Assignee column visible | `column_hide_assignee` | `column_toggle_assignee` | "make the X column visible" scored hide above show for every column. Each show-column capability gets "the X column should be visible" (not the corpus wording) |
+| C-004 | Display the timeline grouped by month | fallback (0.73) | `time_chart_group_by_month` (0.89) | "grouped by" examples for both chart groupings |
+
+The remaining wrong hit, C-056, is not a retrieval mistake. It is a restricted
+case: the benchmark drops capabilities the profile lacks and returns the best
+permitted one (`widget_show_description`). In the pipeline, the move is matched
+and the RBAC gate rejects it.
+
+**Direct fast path** (the model is skipped: score ≥ 0.80 and a lead of ≥ 0.05
+over the runner-up): no corpus case is matched wrongly (two were before).
+C-001, C-002, C-004, C-013 and C-033 are now matched directly.
+
+**Every capability:** each of the 119 capability names was sent as a request.
+None is matched directly to another capability. Before, "Show work packages I
+created" went to `query_filter_assigned_to_me`; it now goes to the model.
 
 ## How to run
 
@@ -178,3 +216,12 @@ TEST_DATABASE_URL=postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5433/ad
 - `--delay` spaces out the cases to stay under Gemini's rate limit.
 - The pytest suite wipes `adaptive_ui_test`, so re-run the `alembic upgrade`
   after running the tests.
+
+### 5. Fast-path retrieval benchmark
+
+No stack needed, only the index:
+
+```bash
+.venv/bin/python -m scripts.build_index
+.venv/bin/python -m scripts.benchmark_fast_path --out docs/evaluation/fast-path-results.json
+```
