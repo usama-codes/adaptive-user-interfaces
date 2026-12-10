@@ -1,3 +1,4 @@
+# Modified by the Adaptive UI Team (2026-10-22): the checkout keeps its credentials.
 name: RuboCop
 
 on:

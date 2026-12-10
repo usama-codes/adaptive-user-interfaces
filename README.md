@@ -1,10 +1,21 @@
-# OpenProject
+# Adaptive UI for OpenProject
+
+> This repository is a modified version of [OpenProject](https://github.com/opf/openproject),
+> made by the Adaptive UI Team for a university final-year project. It adds an assistant
+> that changes the interface from plain-language requests (`adaptive_ui_service/`,
+> `widget/`, `modules/adaptive_intent_widget/`). It is not affiliated with or endorsed by
+> OpenProject GmbH; "OpenProject" is their trademark. Like OpenProject, it is licensed
+> under the GNU GPL version 3. See [NOTICE.md](NOTICE.md) for what was added and changed.
+
+The rest of this README is OpenProject's own.
+
+## OpenProject
 
 ![GitHub release (latest by date)](https://img.shields.io/github/v/release/opf/openproject)
 ![GitHub commit activity](https://img.shields.io/github/commit-activity/m/opf/openproject)
 ![GitHub branch checks state](https://img.shields.io/github/checks-status/opf/openproject/dev)
 [![Github Tests](https://github.com/opf/openproject/actions/workflows/test-core.yml/badge.svg?branch=dev)](https://github.com/opf/openproject/actions/workflows/test-core.yml)
-[![Python CI](https://github.com/adaptive-software-interfaces/openproject/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/usama-codes/adaptive-user-interfaces/actions/workflows/ci.yml)
+[![Python CI](https://github.com/usama-codes/adaptive-user-interfaces/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/usama-codes/adaptive-user-interfaces/actions/workflows/ci.yml)
 
 **We empower teams to achieve great things together for the good of society.**
 

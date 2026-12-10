@@ -1,3 +1,9 @@
+# Adaptive UI for OpenProject
+# Copyright (C) 2026 the Adaptive UI Team
+#
+# This program is free software; you can redistribute it and/or modify it under
+# the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
+
 """Run the labelled corpus through the full /intent pipeline and score it.
 
 Unlike ``benchmark_fast_path`` (retrieval only), every case goes through the

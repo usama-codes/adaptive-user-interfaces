@@ -1,3 +1,4 @@
+# Modified by the Adaptive UI Team (2026-11-29): adds the openproject-adaptive_intent_widget module.
 group :development, :test do
   gem 'ladle'
 end

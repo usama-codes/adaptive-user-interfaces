@@ -26,6 +26,9 @@
 # See COPYRIGHT and LICENSE files for more details.
 #++
 
+# Modified by the Adaptive UI Team (2026-11-12): a role exposes its permissions, which
+# the adaptive UI service reads to filter changes by permission.
+
 module API
   module V3
     module Roles
