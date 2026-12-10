@@ -1,8 +1,8 @@
 [
   {
     "capability_id": "time_chart_show_hide",
-    "name": "Show or hide the work-over-time chart",
-    "description": "Show or hide the project timeline chart that visualizes work over time.",
+    "name": "Show the work-over-time chart",
+    "description": "Show the work-over-time chart on the project overview page again after it was hidden.",
     "category": "time_charts",
     "required_permissions": [
       "view_project",
@@ -14,9 +14,11 @@
       "value": true
     },
     "examples": [
-      "toggle the work over time chart",
-      "show or hide the timeline chart",
-      "turn the progress chart on or off"
+      "show the work over time chart",
+      "bring back the timeline chart",
+      "display the progress chart again",
+      "I want to see the time chart",
+      "unhide the work chart"
     ]
   },
   {
@@ -58,7 +60,9 @@
     "examples": [
       "group the chart by week",
       "show the time chart weekly",
-      "weekly view of work over time"
+      "weekly view of work over time",
+      "the chart grouped by week",
+      "timeline grouped into weeks"
     ]
   },
   {
@@ -78,13 +82,15 @@
     "examples": [
       "group the chart by month",
       "show the time chart monthly",
-      "monthly view of work over time"
+      "monthly view of work over time",
+      "the chart grouped by month",
+      "timeline grouped into months"
     ]
   },
   {
     "capability_id": "time_chart_set_date_range",
     "name": "Set the work-over-time chart date range",
-    "description": "Limit the work-over-time chart to the last 30 days.",
+    "description": "Limit the work-over-time chart to a recent period, such as the last 30 days or the past month.",
     "category": "time_charts",
     "required_permissions": [
       "view_project",
@@ -98,7 +104,13 @@
     "examples": [
       "show only the last 30 days in the chart",
       "limit the time chart to last month",
-      "chart date range last 30 days"
+      "chart date range last 30 days",
+      "the chart for the past month only",
+      "work chart for the past two weeks",
+      "show this quarter in the time chart",
+      "only recent weeks in the timeline chart",
+      "show the chart for the last few weeks",
+      "the work chart for last month only"
     ]
   },
   {
@@ -258,7 +270,8 @@
       "add the status column",
       "bring back the status column",
       "add status to the table",
-      "I want to see the status column"
+      "I want to see the status column",
+      "the status column should be visible"
     ]
   },
   {
@@ -281,7 +294,8 @@
       "bring back the assignee column",
       "show who is assigned",
       "add assignee to the table",
-      "I want to see the assignee column"
+      "I want to see the assignee column",
+      "the assignee column should be visible"
     ]
   },
   {
@@ -303,7 +317,8 @@
       "add the due date column",
       "bring back the deadline column",
       "add due date to the table",
-      "I want to see the due date column"
+      "I want to see the due date column",
+      "the due date column should be visible"
     ]
   },
   {
@@ -325,7 +340,8 @@
       "add the priority column",
       "bring back the priority column",
       "add priority to the table",
-      "I want to see the priority column"
+      "I want to see the priority column",
+      "the priority column should be visible"
     ]
   },
   {
@@ -349,7 +365,8 @@
       "add story points to the table",
       "I want to see the story points column",
       "need points on the table",
-      "show story points in the list"
+      "show story points in the list",
+      "the story points column should be visible"
     ]
   },
   {
@@ -681,7 +698,8 @@
       "restore the id column",
       "add the id column",
       "add id to the table",
-      "I want to see the id column"
+      "I want to see the id column",
+      "the id column should be visible"
     ]
   },
   {
@@ -725,7 +743,8 @@
       "restore the subject column",
       "add the subject column",
       "add subject to the table",
-      "I want to see the subject column"
+      "I want to see the subject column",
+      "the subject column should be visible"
     ]
   },
   {
@@ -770,7 +789,8 @@
       "restore the type column",
       "add the type column",
       "add type to the table",
-      "I want to see the type column"
+      "I want to see the type column",
+      "the type column should be visible"
     ]
   },
   {
@@ -814,7 +834,8 @@
       "restore the parent column",
       "add the parent column",
       "add parent to the table",
-      "I want to see the parent column"
+      "I want to see the parent column",
+      "the parent column should be visible"
     ]
   },
   {
@@ -859,7 +880,8 @@
       "restore the author column",
       "add the author column",
       "add author to the table",
-      "I want to see the author column"
+      "I want to see the author column",
+      "the author column should be visible"
     ]
   },
   {
@@ -904,7 +926,8 @@
       "restore the accountable column",
       "add the accountable column",
       "add accountable to the table",
-      "I want to see the accountable column"
+      "I want to see the accountable column",
+      "the accountable column should be visible"
     ]
   },
   {
@@ -948,7 +971,8 @@
       "restore the project column",
       "add the project column",
       "add project to the table",
-      "I want to see the project column"
+      "I want to see the project column",
+      "the project column should be visible"
     ]
   },
   {
@@ -992,7 +1016,8 @@
       "restore the category column",
       "add the category column",
       "add category to the table",
-      "I want to see the category column"
+      "I want to see the category column",
+      "the category column should be visible"
     ]
   },
   {
@@ -1037,7 +1062,8 @@
       "restore the version column",
       "add the version column",
       "add version to the table",
-      "I want to see the version column"
+      "I want to see the version column",
+      "the version column should be visible"
     ]
   },
   {
@@ -1082,7 +1108,8 @@
       "restore the start date column",
       "add the start date column",
       "add start date to the table",
-      "I want to see the start date column"
+      "I want to see the start date column",
+      "the start date column should be visible"
     ]
   },
   {
@@ -1127,7 +1154,8 @@
       "restore the work column",
       "add the work column",
       "add work to the table",
-      "I want to see the work column"
+      "I want to see the work column",
+      "the work column should be visible"
     ]
   },
   {
@@ -1172,7 +1200,8 @@
       "restore the remaining work column",
       "add the remaining work column",
       "add remaining work to the table",
-      "I want to see the remaining work column"
+      "I want to see the remaining work column",
+      "the remaining work column should be visible"
     ]
   },
   {
@@ -1217,7 +1246,8 @@
       "restore the spent time column",
       "add the spent time column",
       "add spent time to the table",
-      "I want to see the spent time column"
+      "I want to see the spent time column",
+      "the spent time column should be visible"
     ]
   },
   {
@@ -1262,7 +1292,8 @@
       "restore the % complete column",
       "add the % complete column",
       "add % complete to the table",
-      "I want to see the % complete column"
+      "I want to see the % complete column",
+      "the % complete column should be visible"
     ]
   },
   {
@@ -1306,7 +1337,8 @@
       "restore the duration column",
       "add the duration column",
       "add duration to the table",
-      "I want to see the duration column"
+      "I want to see the duration column",
+      "the duration column should be visible"
     ]
   },
   {
@@ -1350,7 +1382,8 @@
       "restore the created on column",
       "add the created on column",
       "add created on to the table",
-      "I want to see the created on column"
+      "I want to see the created on column",
+      "the created on column should be visible"
     ]
   },
   {
@@ -1395,7 +1428,8 @@
       "restore the updated on column",
       "add the updated on column",
       "add updated on to the table",
-      "I want to see the updated on column"
+      "I want to see the updated on column",
+      "the updated on column should be visible"
     ]
   },
   {
@@ -1439,7 +1473,8 @@
       "restore the budget column",
       "add the budget column",
       "add budget to the table",
-      "I want to see the budget column"
+      "I want to see the budget column",
+      "the budget column should be visible"
     ]
   },
   {
@@ -1483,7 +1518,8 @@
       "restore the labor costs column",
       "add the labor costs column",
       "add labor costs to the table",
-      "I want to see the labor costs column"
+      "I want to see the labor costs column",
+      "the labor costs column should be visible"
     ]
   },
   {
@@ -1527,7 +1563,8 @@
       "restore the unit costs column",
       "add the unit costs column",
       "add unit costs to the table",
-      "I want to see the unit costs column"
+      "I want to see the unit costs column",
+      "the unit costs column should be visible"
     ]
   },
   {
@@ -1571,7 +1608,8 @@
       "restore the overall costs column",
       "add the overall costs column",
       "add overall costs to the table",
-      "I want to see the overall costs column"
+      "I want to see the overall costs column",
+      "the overall costs column should be visible"
     ]
   },
   {
@@ -2139,7 +2177,7 @@
   {
     "capability_id": "query_filter_created_by_me",
     "name": "Show work packages I created",
-    "description": "Filter the work-package list to work packages I created.",
+    "description": "Filter the work-package list to work packages I created myself (where I am the author), whoever they are assigned to.",
     "category": "work_package_query",
     "required_permissions": [
       "view_work_packages"
@@ -2163,7 +2201,10 @@
       "what did I create",
       "work packages I created",
       "show items I reported",
-      "filter by me as author"
+      "filter by me as author",
+      "show the work packages I opened",
+      "tasks I wrote",
+      "things I authored"
     ]
   },
   {
