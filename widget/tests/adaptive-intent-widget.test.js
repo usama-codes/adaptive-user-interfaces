@@ -62,6 +62,10 @@ class FakeElement {
 
   focus() {}
 
+  remove() {
+    this.removed = true;
+  }
+
   findByClass(className) {
     if (this.className.split(" ").includes(className)) {
       return this;
@@ -104,12 +108,15 @@ function createWidget(
     pathname = "/projects/demo/overview",
     search = "",
     headChildren = [],
+    storage,
+    implicitSignals,
   } = {}
 ) {
   const root = new FakeElement("div");
   root.dataset.bffBaseUrl = "http://localhost:8000";
   if (projectId !== undefined) root.dataset.projectId = projectId;
   if (userAssertion !== undefined) root.dataset.userAssertion = userAssertion;
+  if (implicitSignals !== undefined) root.dataset.implicitSignals = implicitSignals;
 
   const head = new FakeElement("head");
   head.children.push(...headChildren);
@@ -144,10 +151,12 @@ function createWidget(
     URLSearchParams,
     Turbo: { visit: (url) => visits.push(url) },
     console: { error() {}, warn: (...args) => warnings.push(args) },
+    localStorage: storage,
   });
 
   return {
     root,
+    launcher: root.findByClass("aiw-launcher"),
     head,
     visits,
     warnings,
@@ -1512,4 +1521,248 @@ test("a composite that switches view opens it and undo goes back", async () => {
   await clickUndo(undone);
 
   assert.deepEqual(undone.visits, ["/projects/demo/gantt"]);
+});
+
+// Implicit signals (T4.7 spike)
+
+class FakeStorage {
+  constructor(entries = {}) {
+    this.items = new Map(Object.entries(entries));
+  }
+
+  get length() {
+    return this.items.size;
+  }
+
+  key(index) {
+    return [...this.items.keys()][index] ?? null;
+  }
+
+  getItem(key) {
+    return this.items.has(key) ? this.items.get(key) : null;
+  }
+
+  setItem(key, value) {
+    this.items.set(key, String(value));
+  }
+
+  removeItem(key) {
+    this.items.delete(key);
+  }
+}
+
+const SIGNED_USER = "31.4000000000.signature";
+const SIGNAL_KEY = "aiw-signals:31:7";
+const SIGNAL_DEFAULT_QUERY = {
+  _links: {
+    columns: ["id", "subject", "status", "author"].map((column) => ({
+      href: `/api/v3/queries/columns/${column}`,
+    })),
+  },
+};
+const HIDE_AUTHOR = { action: "set_column_visibility", target: "author", value: false };
+
+function tableWithColumns(columns) {
+  return `?query_props=${encodeURIComponent(JSON.stringify({ c: columns }))}`;
+}
+
+function signalFetch({ calls = [], active = chain(), accepted } = {}) {
+  const page = pageFetch({
+    calls,
+    active,
+    api: { "/api/v3/projects/7/queries/default": SIGNAL_DEFAULT_QUERY },
+  });
+
+  return async (url, options = {}) => {
+    if (url.endsWith("/suggestions/accept")) {
+      calls.push({ url, method: options.method, body: options.body });
+      return accepted;
+    }
+
+    return page(url, options);
+  };
+}
+
+async function visitTable(storage, { columns = ["id", "subject", "status"], ...options } = {}) {
+  const widget = createWidget(signalFetch(options), {
+    projectId: "7",
+    userAssertion: SIGNED_USER,
+    pathname: "/projects/demo/work_packages",
+    search: tableWithColumns(columns),
+    storage,
+  });
+  await settle();
+  return widget;
+}
+
+function openSuggestion(widget) {
+  const card = widget.root.findByClass("aiw-suggestion");
+  return card && !card.removed ? card : null;
+}
+
+async function click(widget, className) {
+  await widget.root.findByClass(className).listeners.click();
+}
+
+test("a column hidden by hand on three visits is offered, never applied", async () => {
+  const storage = new FakeStorage();
+  const calls = [];
+
+  assert.equal(openSuggestion(await visitTable(storage, { calls })), null);
+  assert.equal(openSuggestion(await visitTable(storage, { calls })), null);
+  const widget = await visitTable(storage, { calls });
+
+  const card = openSuggestion(widget);
+  assert.ok(card);
+  assert.equal(
+    card.findByClass("aiw-suggestion-text").textContent,
+    "You hid the Author column on 3 of your last 3 visits. Hide it for you?"
+  );
+  assert.equal(widget.launcher.dataset.suggestion, "true");
+  assert.equal(widget.root.findByClass("aiw-panel").hidden, true);
+  assert.ok(!widget.appliedCss().includes("author"));
+  assert.ok(calls.every((call) => !/\/(intent|suggestions\/accept)$/.test(call.url)));
+});
+
+test("signals stay in the browser and hold counts per visit, not table contents", async () => {
+  const storage = new FakeStorage();
+  const calls = [];
+
+  await visitTable(storage, { calls });
+
+  const stored = JSON.parse(storage.getItem(SIGNAL_KEY));
+  assert.deepEqual(Object.keys(stored), ["visits", "hidden", "snoozed"]);
+  assert.equal(stored.visits.length, 1);
+  assert.deepEqual(stored.hidden, { author: stored.visits });
+  assert.ok(calls.every((call) => !call.url.startsWith("http") || /\/(session|diffs\/active)/.test(call.url)));
+});
+
+test("a column hidden on only some visits is not offered", async () => {
+  const storage = new FakeStorage();
+  const all = ["id", "subject", "status", "author"];
+
+  await visitTable(storage);
+  await visitTable(storage, { columns: all });
+  await visitTable(storage, { columns: all });
+  await visitTable(storage);
+  const widget = await visitTable(storage, { columns: all });
+
+  assert.equal(openSuggestion(widget), null);
+});
+
+test("visits older than 30 days are forgotten", async () => {
+  const old = Date.now() - 40 * 24 * 60 * 60 * 1000;
+  const visits = [old, old + 1, old + 2];
+  const storage = new FakeStorage({
+    [SIGNAL_KEY]: JSON.stringify({ visits, hidden: { author: visits }, snoozed: {} }),
+  });
+
+  const widget = await visitTable(storage);
+
+  assert.equal(openSuggestion(widget), null);
+  assert.equal(JSON.parse(storage.getItem(SIGNAL_KEY)).visits.length, 1);
+});
+
+test("accepting sends the signal and applies the change the service approved", async () => {
+  const storage = new FakeStorage();
+  const calls = [];
+  const accepted = approvedIntent(HIDE_AUTHOR, "Hide the Author column");
+  await visitTable(storage);
+  await visitTable(storage);
+  const widget = await visitTable(storage, { calls, accepted });
+
+  await click(widget, "aiw-suggestion-accept");
+
+  const accept = calls.find((call) => call.url.endsWith("/suggestions/accept"));
+  assert.equal(accept.url, "http://localhost:8000/suggestions/accept");
+  assert.deepEqual(JSON.parse(accept.body), {
+    session_id: "session-123",
+    signal: { type: "column_hidden", column: "author", occurrences: 3, visits: 3 },
+  });
+  assert.match(widget.appliedCss(), /\.wp-table--cell-td\.author/);
+  assert.ok(messageTexts(widget).some((text) => text.startsWith("Done: Hide the Author column")));
+  assert.equal(openSuggestion(widget), null);
+  assert.equal(widget.launcher.dataset.suggestion, undefined);
+  assert.equal(JSON.parse(storage.getItem(SIGNAL_KEY)).hidden.author, undefined);
+});
+
+test("a column the assistant already hides is not offered again", async () => {
+  const storage = new FakeStorage();
+  const active = chain(HIDE_AUTHOR);
+
+  await visitTable(storage, { active });
+  await visitTable(storage, { active });
+  const widget = await visitTable(storage, { active });
+
+  assert.equal(openSuggestion(widget), null);
+});
+
+test("a rejected acceptance shows the reason and stores nothing in the page", async () => {
+  const storage = new FakeStorage();
+  const accepted = intentResponse("rejected", {
+    message: "You do not have permission to perform this action.",
+  });
+  await visitTable(storage);
+  await visitTable(storage);
+  const widget = await visitTable(storage, { accepted });
+
+  await click(widget, "aiw-suggestion-accept");
+
+  assert.ok(!widget.appliedCss().includes("author"));
+  assert.ok(
+    messageTexts(widget).includes("You do not have permission to perform this action.")
+  );
+  assert.ok(JSON.parse(storage.getItem(SIGNAL_KEY)).snoozed.author > Date.now());
+});
+
+test("not now closes the suggestion and does not ask again for a week", async () => {
+  const storage = new FakeStorage();
+  const calls = [];
+  await visitTable(storage);
+  await visitTable(storage);
+  const widget = await visitTable(storage, { calls });
+
+  await click(widget, "aiw-suggestion-dismiss");
+
+  assert.equal(openSuggestion(widget), null);
+  assert.ok(calls.every((call) => !call.url.endsWith("/suggestions/accept")));
+  assert.ok(messageTexts(widget).includes("OK. I won't ask about the Author column for a week."));
+  assert.equal(openSuggestion(await visitTable(storage)), null);
+  assert.equal(openSuggestion(await visitTable(storage)), null);
+  assert.equal(openSuggestion(await visitTable(storage)), null);
+});
+
+test("stop suggestions deletes what was recorded and records nothing more", async () => {
+  const storage = new FakeStorage({ "aiw-signals:31:8": "{}", "aiw-signals:12:7": "{}" });
+  await visitTable(storage);
+  await visitTable(storage);
+  const widget = await visitTable(storage);
+
+  await click(widget, "aiw-suggestion-off");
+
+  assert.equal(storage.getItem(SIGNAL_KEY), null);
+  assert.equal(storage.getItem("aiw-signals:31:8"), null);
+  assert.equal(storage.getItem("aiw-signals:12:7"), "{}");
+  assert.equal(storage.getItem("aiw-signals-off:31"), "true");
+
+  const calls = [];
+  await visitTable(storage, { calls });
+  assert.equal(storage.getItem(SIGNAL_KEY), null);
+  assert.ok(calls.every((call) => !call.url.startsWith("/api/v3/")));
+});
+
+test("nothing is recorded without a signed user or when the page turns signals off", async () => {
+  const storage = new FakeStorage();
+  const page = {
+    projectId: "7",
+    pathname: "/projects/demo/work_packages",
+    search: tableWithColumns(["id"]),
+    storage,
+  };
+
+  createWidget(signalFetch(), page);
+  createWidget(signalFetch(), { ...page, userAssertion: SIGNED_USER, implicitSignals: "off" });
+  await settle();
+
+  assert.equal(storage.length, 0);
 });

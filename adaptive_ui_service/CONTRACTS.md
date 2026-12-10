@@ -658,3 +658,61 @@ OpenProject; the change still lives only in the diff store, per user.
   changes, or the list reloads without `query_props` when nothing is left.
 - The same reload is not repeated within 10 seconds, so a page that drops
   `query_props` cannot cause a reload loop.
+
+## Implicit signals (T4.7 spike)
+
+The widget notices that a user keeps removing the same column from the
+work-package table and offers to hide it. It never applies anything itself: the
+user has to press **Hide it**, and that request goes through the same gates as a
+chat request. Decision and limits: `docs/spikes/spike-T4.7-implicit-signals.md`.
+
+### `POST /suggestions/accept`
+
+```json
+{
+  "session_id": "...",
+  "project_id": 10,
+  "signal": {
+    "type": "column_hidden",
+    "column": "author",
+    "occurrences": 3,
+    "visits": 5
+  }
+}
+```
+
+`project_id` is optional (the session's project is used); without either the
+answer is `422 PROJECT_REQUIRED`. The signal has no other fields, and none can
+carry a change: `column` must match `^[A-Za-z][\w-]*$`, and `occurrences` cannot
+exceed `visits` (both 1–1000). Anything else is `422 VALIDATION_ERROR`.
+
+- **Capability:** the manifest's `set_column_visibility` capability for that
+  column with `value: false`. OpenProject's `assignee` maps to `assignedTo`. A
+  column without one returns `fallback` with `"I can't make that change for
+  you."`, intent action `unsupported`, and no permission lookup.
+- **Intent:** built like a fast-path match (`intent_for_capability`), with
+  `confidence` = `occurrences / visits`.
+- **Gates:** `route_proposal` runs schema, safety and permission gates and checks
+  that the widget can apply the change. A rejection returns `rejected` with the
+  usual message and stores nothing.
+- **Response:** the same body as `POST /intent`, so the widget handles it the
+  same way. An approved change is stored as one version and Undo reverts it.
+- **Log:** `implicit_suggestion_accepted` with `channel: "implicit"`, the
+  capability, confidence and status.
+
+### Widget
+
+- **Where:** only on `/projects/{id}/work_packages` with `query_props` in the URL,
+  for a signed user (`data-user-assertion`), unless the root has
+  `data-implicit-signals="off"`.
+- **Signal:** columns of the user's saved or default query that are missing from
+  `query_props.c`. The widget only ever adds columns to `query_props`, so a missing
+  one was removed by hand. The URL is checked on load and every 2 seconds.
+- **Stored:** in `localStorage` under `aiw-signals:<user_id>:<project_id>`: the
+  times of up to 20 visits in the last 30 days, the visits each column was
+  missing in, and snoozes. Nothing is sent until the user accepts.
+- **Rule:** a column missing in at least 3 of the last 5 visits (and at least 60%
+  of them), not snoozed and not already hidden by the assistant. One suggestion
+  at a time, shown in the chat panel; the launcher gets a dot.
+- **Not now:** snoozes that column for 7 days. **Stop suggestions:** deletes the
+  user's signals for every project and sets `aiw-signals-off:<user_id>`.

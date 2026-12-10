@@ -140,6 +140,58 @@
   color: #172b4d;
 }
 
+#adaptive-intent-widget-root .aiw-launcher[data-suggestion="true"]::after {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: #ffd33d;
+  vertical-align: middle;
+}
+
+#adaptive-intent-widget-root .aiw-suggestion {
+  align-self: stretch;
+  padding: 10px 12px;
+  border: 1px solid #f1c40f;
+  border-radius: 12px;
+  background: #fffbe6;
+  font-size: 14px;
+}
+
+#adaptive-intent-widget-root .aiw-suggestion-text {
+  margin: 0 0 8px;
+  line-height: 1.45;
+}
+
+#adaptive-intent-widget-root .aiw-suggestion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#adaptive-intent-widget-root .aiw-suggestion-button {
+  padding: 4px 10px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #24292f;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#adaptive-intent-widget-root .aiw-suggestion-accept {
+  border-color: #1f6feb;
+  background: #1f6feb;
+  color: #ffffff;
+}
+
+#adaptive-intent-widget-root .aiw-suggestion-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 #adaptive-intent-widget-root .aiw-form {
   display: flex;
   gap: 8px;

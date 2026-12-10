@@ -22,6 +22,7 @@ from adaptive_ui_service.app.routes.diffs import router as diffs_router
 from adaptive_ui_service.app.routes.health import router as health_router
 from adaptive_ui_service.app.routes.intent import router as intent_router
 from adaptive_ui_service.app.routes.session import router as session_router
+from adaptive_ui_service.app.routes.suggestions import router as suggestions_router
 from adaptive_ui_service.app.services import fast_path_service
 
 __all__ = ["app", "create_app"]
@@ -98,6 +99,7 @@ def create_app() -> FastAPI:
     app.include_router(session_router)
     app.include_router(intent_router)
     app.include_router(diffs_router)
+    app.include_router(suggestions_router)
 
     return app
 
