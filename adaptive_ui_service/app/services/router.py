@@ -24,7 +24,8 @@ NON_EXECUTABLE_ACTIONS = frozenset({"clarify", "unsupported", "compose"})
 # Words that join several changes in one request. Such a request never skips
 # the model, so one confident match cannot take only part of it.
 _SEVERAL_CHANGES = re.compile(
-    r"\b(and|then|plus|also|as well as)\b|[,;&+]|\b(mode|set ?up|layout|workspace)\b",
+    r"\b(and|then|plus|also|as well as)\b|[,;&+]|\b(mode|set ?up|layout|workspace)\b"
+    r"|\b(sorted|grouped|ordered|filtered) by\b",
     re.IGNORECASE,
 )
 

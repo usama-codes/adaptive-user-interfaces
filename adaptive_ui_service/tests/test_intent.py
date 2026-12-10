@@ -1345,3 +1345,69 @@ def test_a_request_for_several_changes_does_not_skip_the_model(
         "assignedTo",
         "type",
     ]
+
+
+def _single_choice(capability_id: str) -> httpx.Response:
+    return _gemini_tool_response(
+        {
+            "action": "show",
+            "target_capability_id": capability_id,
+            "destination": None,
+            "confidence": 0.9,
+            "clarification_question": None,
+        }
+    )
+
+
+@respx.mock
+@pytest.mark.parametrize("composes", [True, False])
+def test_a_request_for_several_changes_can_still_become_a_composite(
+    pipeline_client,
+    capabilities: list[Capability],
+    monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
+    composes: bool,
+) -> None:
+    client, store, retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    session = store.create_session(user_id=42, project_id=10)
+    retriever["results"] = [ScoredCapability(capability=capabilities[1], score=0.70)]
+    _mock_openproject_permissions(permissions=["view_work_packages"])
+    # The model picks one change although the request names two.
+    slow_path_reply = (
+        _tool_calls_response(
+            (
+                "compose_view",
+                {
+                    "name": "Status in Gantt",
+                    "steps": [
+                        {"capability_id": "column_show_status"},
+                        {"capability_id": "view_switch_to_gantt"},
+                    ],
+                },
+            )
+        )
+        if composes
+        else httpx.Response(200, json={"choices": [{"message": {"content": "One."}}]})
+    )
+    gemini = respx.post(GEMINI_URL).mock(
+        side_effect=[_single_choice("column_show_status"), slow_path_reply]
+    )
+
+    body = client.post(
+        "/intent",
+        json={
+            "session_id": session.session_id,
+            "raw_text": "show the status column, in the gantt chart",
+        },
+    ).json()
+
+    assert body["status"] == "ok"
+    assert gemini.call_count == 2
+    if composes:
+        assert body["ui_change"]["action"] == "composite"
+    else:
+        assert body["ui_change"] == capabilities[1].ui_change
+    assert [diff["payload"] for diff in stored_diffs] == [body["ui_change"]]
+    hint = json.loads(gemini.calls[1].request.content)["messages"][1]["content"]
+    assert "compose_view" in hint

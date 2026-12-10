@@ -196,11 +196,32 @@ async def receive_intent(
     settings = config.get_settings()
     slow_path_ms = 0.0
     slow_path_used = False
-    if settings.slow_path_enabled and router_service.wants_slow_path(decision):
+    several_changes = router_service.names_several_changes(body.raw_text)
+    # The model often picks one change for a request that names several ("focus
+    # mode for my overdue tasks"), so such a request may still become a
+    # composite; any other proposal keeps the single change.
+    if (
+        settings.slow_path_enabled
+        and several_changes
+        and decision.status == "ok"
+        and decision.capability is not None
+        and decision.capability.ui_change.get("action") != "composite"
+    ):
         slow_path_used = True
         slow_path_start = time.perf_counter()
         proposal = await synthesize_slow_path(
-            body.raw_text, capabilities, candidates, settings
+            body.raw_text, capabilities, candidates, settings, several_changes=True
+        )
+        if proposal is not None and proposal.ui_change.get("action") == "composite":
+            decision = await run_in_threadpool(
+                router_service.route_proposal, intent, proposal, permission_set
+            )
+        slow_path_ms = _elapsed_ms(slow_path_start)
+    elif settings.slow_path_enabled and router_service.wants_slow_path(decision):
+        slow_path_used = True
+        slow_path_start = time.perf_counter()
+        proposal = await synthesize_slow_path(
+            body.raw_text, capabilities, candidates, settings, several_changes
         )
         if proposal is None:
             decision = router_service.RouteDecision(

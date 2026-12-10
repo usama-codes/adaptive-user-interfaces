@@ -14,7 +14,9 @@ When the request needs several changes together (a filter and a sort, several co
 or a named view such as "focus mode for my overdue tasks"), call compose_view once
 instead, with 2 to 8 steps in the order they should apply. A step is a listed
 capability id. Give a step a target or value only to adapt it, and read that
-capability with get_manifest_entry first. Use only the steps the request needs: for
+capability with get_manifest_entry first. A step's target is never a position: to put
+a widget somewhere, use that widget's move capability with value "top", "bottom",
+"before:<widget>" or "after:<widget>". Use only the steps the request needs: for
 "focus mode for my overdue tasks", show only my work packages, only overdue ones, and
 sort by due date. Name the view the way the user would, for example "Focus on my
 overdue work".

@@ -268,9 +268,11 @@ Status values:
      by `FAST_PATH_SKIP_LLM_MIN_MARGIN` (0.05), the model is not called and
      `intent` is built from the match (`confidence` is the retrieval score).
      `FAST_PATH_SKIP_LLM=false` turns this off. A request that names several
-     changes (it has "and", "then", "plus", "also", a comma, `;`, `&` or `+`, or the
-     words "mode", "set up" or "layout") always goes to the model, so one confident
-     match cannot take only part of it (T4.4).
+     changes (it has "and", "then", "plus", "also", a comma, `;`, `&` or `+`, the
+     words "mode", "set up" or "layout", or "sorted/grouped/ordered/filtered by")
+     always goes to the model, so one confident match cannot take only part of it
+     (T4.4). If the model still picks a single change for such a request, the slow
+     path is asked for a composite; only a composite replaces the single change.
   3. Otherwise the model normalizes the request. Its `target_capability_id` is
      used when it is among the top `FAST_PATH_AGREEMENT_TOP_K` (3) candidates
      with a score of at least `FAST_PATH_AGREEMENT_MIN_SCORE` (0.5); if not, a
@@ -308,7 +310,8 @@ handlers). A change with any other action is never stored:
 When the request needs several changes ("focus mode for my overdue tasks"), the slow
 path's `compose_view(name, steps)` tool builds one change from 2 to 8 manifest
 capabilities. Each step is `{capability_id, target?, value?}`; a step with a target or
-value is adapted under the same rules as `synthesize_component`. Duplicate steps are
+value is adapted under the same rules as `synthesize_component`. A widget move step
+takes its position as `value` (`top`, `bottom`, `before:<widget>`, `after:<widget>`). Duplicate steps are
 dropped, and a composite left with one step is stored as that step.
 
 The proposal is an ordinary capability:

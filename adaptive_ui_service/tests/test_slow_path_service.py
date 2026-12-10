@@ -522,3 +522,31 @@ async def test_the_model_can_compose_a_view(
     assert len(scripted.requests) == 1
     tools = {tool["function"]["name"] for tool in scripted.requests[0]["tools"]}
     assert "compose_view" in tools
+
+
+def test_a_move_in_a_composite_says_where_the_widget_goes(
+    capabilities: list[Capability],
+) -> None:
+    manifest = _composite_manifest(capabilities)
+    arguments = {
+        "name": "Summary last",
+        "steps": [
+            {"capability_id": "widget_move_project_summary", "value": "bottom"},
+            {"capability_id": "column_show_status"},
+        ],
+    }
+
+    proposal = slow_path_service.build_composite(
+        arguments, manifest, {"widget_move_project_summary"}
+    )
+
+    assert proposal.ui_change["value"][0] == {
+        "action": "move_widget",
+        "target": "project_summary",
+        "value": "bottom",
+    }
+    arguments["steps"][0]["value"] = "sidebar"
+    with pytest.raises(slow_path_service.ProposalError, match="top, bottom"):
+        slow_path_service.build_composite(
+            arguments, manifest, {"widget_move_project_summary"}
+        )

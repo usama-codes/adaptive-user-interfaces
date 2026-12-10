@@ -38,7 +38,10 @@ from adaptive_ui_service.app.prompts.slow_path import (
 )
 from adaptive_ui_service.app.services import llm_providers
 from adaptive_ui_service.app.services.governance_service import COMPOSITE_ACTION
-from adaptive_ui_service.app.services.widget_placement import WIDGET_ALIASES
+from adaptive_ui_service.app.services.widget_placement import (
+    POSITION_PATTERN,
+    WIDGET_ALIASES,
+)
 from adaptive_ui_service.app.services.widget_support import WIDGET_VIEWS, applies
 
 SAFE_TARGET = re.compile(r"^[#.]?[A-Za-z][\w-]{0,63}$")
@@ -141,6 +144,15 @@ def build_proposal(
             )
         _check_value(base, value)
         ui_change["value"] = value
+    elif base.ui_change["action"] == "move_widget" and arguments.get("value"):
+        # A move in a composite says where the widget goes; a single move gets
+        # its position from the request text (widget_placement).
+        position = arguments["value"]
+        if not isinstance(position, str) or not POSITION_PATTERN.match(position):
+            raise ProposalError(
+                "A move's value is top, bottom, before:<widget> or after:<widget>."
+            )
+        ui_change["value"] = position
     elif arguments.get("value") is not None:
         raise ProposalError("The base capability takes no value; leave it out.")
 
@@ -256,10 +268,22 @@ def _user_message(
     raw_text: str,
     capabilities: Sequence[Capability],
     candidates: Sequence[ScoredCapability],
+    several_changes: bool = False,
 ) -> str:
+    hint = (
+        {
+            "hint": (
+                "The request seems to ask for several changes; "
+                "if so, call compose_view."
+            )
+        }
+        if several_changes
+        else {}
+    )
     return json.dumps(
         {
             "request": raw_text,
+            **hint,
             "capabilities": [
                 {"id": capability.capability_id, "name": capability.name}
                 for capability in capabilities
@@ -281,6 +305,7 @@ async def synthesize(
     capabilities: Sequence[Capability],
     candidates: Sequence[ScoredCapability],
     settings: Settings,
+    several_changes: bool = False,
 ) -> Capability | None:
     """Run the agent loop. Returns a proposal, not yet governed, or None.
 
@@ -297,7 +322,12 @@ async def synthesize(
     fetched: set[str] = set()
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": _user_message(raw_text, capabilities, candidates)},
+        {
+            "role": "user",
+            "content": _user_message(
+                raw_text, capabilities, candidates, several_changes
+            ),
+        },
     ]
     failures = 0
 
@@ -314,7 +344,10 @@ async def synthesize(
         message = _first_message(payload)
         tool_calls = message.get("tool_calls") if message else None
         if not isinstance(tool_calls, list) or not tool_calls:
-            logger.bind(turn=turn).info("slow_path_gave_up")
+            reply = (message or {}).get("content")
+            logger.bind(
+                turn=turn, reply=reply[:200] if isinstance(reply, str) else None
+            ).info("slow_path_gave_up")
             return None
 
         # Other keys are kept: Gemini 3 rejects the next turn unless each call
