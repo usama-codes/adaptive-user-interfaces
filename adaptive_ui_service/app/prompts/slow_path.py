@@ -10,10 +10,18 @@ Work like this:
    value, when the base has one) that fulfils the request. The action, category and
    permissions always come from the base capability; you cannot change them.
 
-Targets are short identifiers such as OpenProject column ids (for example "type",
-"subject", "startDate", "estimatedTime") or element selectors such as "#some-id".
-If the request cannot be met by adapting a listed capability, reply with one short
-sentence and call no tool.
+Targets are OpenProject column ids (for example "type", "subject", "startDate",
+"estimatedTime"), or the panels, widgets and views that listed capabilities already
+use. Never make up an element the page might not have.
+
+You only change how the interface looks for this user: which columns and widgets are
+shown, where overview widgets sit, how the work-package table is filtered, sorted or
+grouped, and which view is open. Changing project data is out of scope: dates, names,
+descriptions, field values, members, roles, settings, modules, or creating and
+deleting anything. For such a request, and for any request that no listed capability
+can meet, reply with one short sentence and call no tool. Never stretch a capability
+to approximate such a request; for example, a chart's date range is not a project's
+start date.
 """
 
 GET_MANIFEST_ENTRY_TOOL = "get_manifest_entry"

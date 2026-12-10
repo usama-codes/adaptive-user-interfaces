@@ -22,9 +22,12 @@ import statistics
 import time
 from collections import Counter
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from adaptive_ui_service.app.models.capability import load_manifest
+from adaptive_ui_service.app.services.widget_support import applies
 from scripts.benchmark_fast_path import (
     DEFAULT_CASES,
     ROOT,
@@ -50,11 +53,23 @@ STAGES = (
 )
 
 
+@lru_cache(maxsize=1)
+def _not_applicable() -> dict[str, str]:
+    """Capabilities the widget cannot apply, by id, with their names."""
+    return {
+        capability.capability_id: capability.name
+        for capability in load_manifest()
+        if not applies(capability)
+    }
+
+
 def case_kind(case: dict) -> str:
     if case.get("expected_outcome") == "permission_filtered":
         return "restricted"
     if case["expected_capability_id"] is None:
         return "out_of_scope"
+    if case["expected_capability_id"] in _not_applicable():
+        return "not_applicable"
     return "positive"
 
 
@@ -63,8 +78,10 @@ def classify(case: dict, response: dict | None) -> str:
 
     ``correct`` means the pipeline did the right thing: the expected change for a
     positive case, no change for an out-of-scope case, and a rejection for a
-    restricted case. ``permission_violation`` is a restricted capability that was
-    approved; it must never happen.
+    restricted case. A ``not_applicable`` case asks for a capability the widget
+    cannot apply (T4.5): it is correct when the reply names that capability and
+    nothing is stored. ``permission_violation`` is a restricted capability that
+    was approved; it must never happen.
     """
     if response is None:
         return "error"
@@ -88,6 +105,15 @@ def classify(case: dict, response: dict | None) -> str:
 
     if kind == "out_of_scope":
         return "wrong_change" if status == "ok" else "correct"
+
+    if kind == "not_applicable":
+        if status == "ok":
+            return "wrong_change"
+        if status == "fallback" and _not_applicable()[expected] in response.get(
+            "message", ""
+        ):
+            return "correct"
+        return "missed"
 
     if status == "rejected":
         return "correct"

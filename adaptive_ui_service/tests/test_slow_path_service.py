@@ -251,3 +251,114 @@ def test_value_must_have_the_base_value_type(capabilities: list[Capability]) -> 
         {**HIDE_TYPE[1]}, manifest, {base.capability_id}
     )
     assert proposal.ui_change["value"] is False
+
+
+@pytest.mark.asyncio
+async def test_the_model_only_sees_changes_the_widget_can_apply(
+    model, capabilities: list[Capability]
+) -> None:
+    scripted = model(_text("That is not something I can change."))
+
+    await _synthesize(capabilities)
+
+    offered = json.loads(scripted.requests[0]["messages"][1]["content"])
+    assert {entry["id"] for entry in offered["capabilities"]} == {
+        "column_hide_assignee",
+        "column_show_status",
+        "view_switch_to_gantt",
+        "widget_move_project_summary",
+    }
+
+
+PANEL = Capability(
+    capability_id="widget_hide_news",
+    name="Hide the News widget",
+    description="Hide the News widget on the project overview.",
+    category="widget_visibility",
+    required_permissions=["view_project"],
+    ui_change={
+        "action": "toggle_visibility",
+        "target": "#grids-widgets-news-box",
+        "value": False,
+    },
+)
+VIEW = Capability(
+    capability_id="view_switch_to_board",
+    name="Show work packages as a board",
+    description="Display work packages as a board.",
+    category="view_toggles",
+    required_permissions=["view_work_packages"],
+    ui_change={"action": "select_view", "target": "work_packages", "value": "board"},
+)
+
+
+def _proposal(base: Capability, **arguments) -> dict:
+    return {
+        "base_capability_id": base.capability_id,
+        "name": "A change",
+        "description": "A change.",
+        "target": base.ui_change["target"],
+        **arguments,
+    }
+
+
+@pytest.mark.parametrize(
+    ("base", "arguments", "message"),
+    [
+        # "Show the results table": the overview has no such element.
+        (PANEL, {"target": "#results-table", "value": True}, "not something the page"),
+        (None, {"target": "time_chart"}, "cannot apply"),
+        (VIEW, {"value": "timeline"}, "value must be one of"),
+        (None, {"target": "#type"}, "column id"),
+        (None, {"target": "sidebar"}, "not something the page"),
+    ],
+    ids=[
+        "invented-panel",
+        "unsupported-base",
+        "unknown-view",
+        "selector-as-column",
+        "unknown-widget",
+    ],
+)
+def test_proposals_the_widget_cannot_apply_are_refused(
+    capabilities: list[Capability],
+    base: Capability | None,
+    arguments: dict,
+    message: str,
+) -> None:
+    manifest = {
+        **_manifest(capabilities),
+        PANEL.capability_id: PANEL,
+        VIEW.capability_id: VIEW,
+    }
+    if base is None:
+        base = {
+            "cannot apply": capabilities[3],
+            "column id": capabilities[0],
+            "not something the page": capabilities[4],
+        }[message]
+
+    with pytest.raises(slow_path_service.ProposalError, match=message):
+        slow_path_service.build_proposal(
+            _proposal(base, **arguments), manifest, {base.capability_id}
+        )
+
+
+def test_known_panels_and_views_can_still_be_adapted(
+    capabilities: list[Capability],
+) -> None:
+    manifest = {
+        **_manifest(capabilities),
+        PANEL.capability_id: PANEL,
+        VIEW.capability_id: VIEW,
+    }
+
+    show_news = slow_path_service.build_proposal(
+        _proposal(PANEL, value=True), manifest, {PANEL.capability_id}
+    )
+    calendar = slow_path_service.build_proposal(
+        _proposal(VIEW, value="gantt"), manifest, {VIEW.capability_id}
+    )
+
+    assert show_news.ui_change["value"] is True
+    assert calendar.ui_change["value"] == "gantt"

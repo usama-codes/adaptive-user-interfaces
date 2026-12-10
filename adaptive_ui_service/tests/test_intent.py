@@ -15,7 +15,7 @@ from adaptive_ui_service.app.core.config import Settings
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.core.session import SessionStore, get_session_store
 from adaptive_ui_service.app.main import app
-from adaptive_ui_service.app.models.capability import Capability
+from adaptive_ui_service.app.models.capability import Capability, load_manifest
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
 from adaptive_ui_service.app.services import (
     diff_store_service,
@@ -23,6 +23,7 @@ from adaptive_ui_service.app.services import (
     permissions_service,
 )
 from adaptive_ui_service.app.services.fast_path_service import FastPathService
+from adaptive_ui_service.app.services.widget_support import WIDGET_ACTIONS, applies
 
 OPENPROJECT_URL = "http://openproject.test"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
@@ -1091,3 +1092,118 @@ def test_widget_moves_store_where_the_widget_goes(
     else:
         assert body["ui_change"] == {**move_summary.ui_change, "value": stored_value}
         assert [diff["payload"] for diff in stored_diffs] == [body["ui_change"]]
+
+
+def _all_permissions(capabilities: list[Capability]) -> list[str]:
+    return sorted(
+        {permission for c in capabilities for permission in c.required_permissions}
+    )
+
+
+@respx.mock
+def test_no_stored_change_has_an_action_the_widget_cannot_apply(
+    pipeline_client,
+    monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
+) -> None:
+    client, store, _retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    manifest = load_manifest()
+    app.dependency_overrides[dependencies.get_capabilities] = lambda: manifest
+    _mock_openproject_permissions(permissions=_all_permissions(manifest))
+    gemini = respx.post(GEMINI_URL).mock(
+        return_value=httpx.Response(429, json={"error": "rate limited"})
+    )
+
+    unsupported = []
+    for capability in manifest:
+        session = store.create_session(user_id=1, project_id=10)
+        _use_direct_matches([ScoredCapability(capability=capability, score=0.99)])
+        body = client.post(
+            "/intent",
+            json={"session_id": session.session_id, "raw_text": capability.name},
+        ).json()
+        if not applies(capability):
+            unsupported.append(capability.capability_id)
+            assert body["status"] == "fallback"
+            assert body["version_id"] is None
+            assert "can't make that kind of change" in body["message"]
+
+    assert len(unsupported) == 12
+    assert len(stored_diffs) == len(manifest) - len(unsupported)
+    assert {diff["payload"]["action"] for diff in stored_diffs} <= WIDGET_ACTIONS
+    # Understood but not applicable: the slow path is not asked to approximate it.
+    assert not gemini.called
+
+
+def _slow_path_turns(*turns: httpx.Response) -> list[httpx.Response]:
+    text = httpx.Response(
+        200, json={"choices": [{"message": {"content": "I can't do that."}}]}
+    )
+    return [_gemini_tool_response(UNSUPPORTED_INTENT), *turns, text]
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    ("raw_text", "turns"),
+    [
+        # C-049: before T4.5 the chart's date range was stretched to this.
+        (
+            "Change the project start date to January",
+            [
+                _tool_calls_response(
+                    (
+                        "get_manifest_entry",
+                        {"capability_id": "time_chart_set_date_range"},
+                    )
+                )
+            ],
+        ),
+        # Before T4.5 this stored a change the widget could not apply.
+        (
+            "Show the results table",
+            [
+                _tool_calls_response(
+                    ("get_manifest_entry", {"capability_id": "widget_show_news"})
+                ),
+                _tool_calls_response(
+                    (
+                        "synthesize_component",
+                        {
+                            "base_capability_id": "widget_show_news",
+                            "name": "Show the results table",
+                            "description": "Show the results table.",
+                            "target": "#results-table",
+                        },
+                    )
+                ),
+            ],
+        ),
+    ],
+    ids=["C-049", "results-table"],
+)
+def test_out_of_scope_slow_path_requests_store_nothing(
+    pipeline_client,
+    monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
+    raw_text: str,
+    turns: list[httpx.Response],
+) -> None:
+    client, store, retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    manifest = load_manifest()
+    app.dependency_overrides[dependencies.get_capabilities] = lambda: manifest
+    session = store.create_session(user_id=1, project_id=10)
+    retriever["results"] = [ScoredCapability(capability=manifest[0], score=0.40)]
+    gemini = respx.post(GEMINI_URL).mock(side_effect=_slow_path_turns(*turns))
+
+    body = client.post(
+        "/intent", json={"session_id": session.session_id, "raw_text": raw_text}
+    ).json()
+
+    assert body["status"] == "fallback"
+    assert body["message"] == normalization_service.FALLBACK_MESSAGE
+    assert body["version_id"] is None
+    assert stored_diffs == []
+    sent_back = json.loads(gemini.calls[-1].request.content)["messages"][-1]
+    assert "error" in json.loads(sent_back["content"])

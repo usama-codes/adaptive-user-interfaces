@@ -33,10 +33,13 @@ own markup:
   updated in the last 7 days; sort by due date, last update, creation date or
   priority; group by assignee, status, type, priority or version, or ungroup.
 
-The other entries (chart grouping and date range, expanding hierarchies, managing
-widgets, modules, custom fields and versions) use actions the widget cannot apply
-yet. They are stored, and the widget replies that it cannot apply that kind of change.
-Anything outside the manifest goes to the slow path.
+The other 12 entries (chart grouping and date range, the grouping row, expanding and
+collapsing hierarchies, reordering overview sections, managing widgets, modules,
+custom fields and versions) use actions the widget cannot apply yet (T4.5). They stay
+in the manifest so retrieval still recognizes them, but neither path stores them: the
+reply names the capability and says the assistant can't make that kind of change yet
+(see "Changes the widget can apply" below). Anything outside the manifest goes to the
+slow path.
 
 ## Fast-path result (T2.5)
 
@@ -270,11 +273,27 @@ Status values:
      clarifying question.
 - `fallback`: nothing matched and the slow path found nothing either, so `message`
   is `"I couldn't understand that request. Try rephrasing."`, or the model asked a
-  clarifying question, which is the `message`. With `SLOW_PATH_ENABLED=false`, a
+  clarifying question, which is the `message`, or the request matched a capability
+  the widget cannot apply (see "Changes the widget can apply" below). With `SLOW_PATH_ENABLED=false`, a
   fast-path miss returns `"slow path not available yet"`. `capability` is `null`.
 - `rejected`: governance rejected the proposal (every candidate failed gate 1 or 2,
   or the confident match or a slow-path proposal failed a gate); `capability` is
   `null`, the forbidden capability is never exposed, and nothing is stored.
+
+### Changes the widget can apply (T4.5)
+
+The widget applies five actions: `set_column_visibility`, `toggle_visibility`,
+`move_widget`, `set_query` and `select_view` (`WIDGET_ACTIONS` in
+`app/services/widget_support.py`; a test keeps it in step with the widget's
+handlers). A change with any other action is never stored:
+
+- **Fast path:** a match with another action still goes through governance first, so
+  a user without the permission gets `rejected`. Otherwise the response is
+  `fallback`, and `message` names the capability and lists what the assistant can
+  do: *I recognized "Group the work-over-time chart by week", but I can't make that
+  kind of change yet. I can show or hide columns and overview widgets, …* The slow
+  path does not run, because the request was understood.
+- **Slow path:** see below. A proposal with another action is `fallback` too.
 
 ### Slow path (T3.8)
 
@@ -289,6 +308,25 @@ matches, and two tools:
   base's value type) can differ from the base: `action`, `category` and
   `required_permissions` are copied from it. The id is
   `synthesized_<base_id>_<target>`.
+
+What it may propose (T4.5):
+
+- **Capabilities:** the model is only shown capabilities the widget can apply, and a
+  base with another action is refused.
+- **Targets:** a column change may target any column id (`type`, `customField3`); the
+  widget only adds columns the project offers. Every other action may only target
+  what already exists:
+  - `toggle_visibility`, `set_query` and `select_view`: a target some manifest
+    capability with that action already uses;
+  - `move_widget`: a widget the overview has.
+
+  So it cannot invent an element such as a "results table". `select_view` values must
+  be `list`, `gantt`, `board` or `calendar`.
+- **Data edits:** the prompt says changing project data (dates, names, fields,
+  members, roles, settings, modules, creating or deleting anything) is out of scope,
+  and the model must call no tool rather than stretch a capability to approximate it.
+
+An out-of-scope request gets the standard `fallback` and nothing is stored.
 
 An invalid tool call is sent back to the model with the reason. The loop ends after
 `SLOW_PATH_MAX_RETRIES` (default `3`) retries, `SLOW_PATH_MAX_TURNS` (default `6`)
@@ -493,7 +531,8 @@ can never inject arbitrary CSS.
 - **Rejected or fallback requests:** the reason is shown and nothing changes.
 - **Unknown actions or unsafe targets:** ignored and reported with
   `console.warn`; for a new request the chat says the change was saved but
-  can't be applied yet.
+  can't be applied yet. Since T4.5 the service no longer stores unknown actions,
+  so this only happens with an unsafe target or an older stored chain.
 
 ### Query changes (T4.3)
 

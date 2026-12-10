@@ -11,6 +11,10 @@ from adaptive_ui_service.app.services.fast_path_service import FastPathService
 from adaptive_ui_service.app.services.governance_service import govern
 from adaptive_ui_service.app.services.normalization_service import FALLBACK_MESSAGE
 from adaptive_ui_service.app.services.permissions_service import PermissionSet
+from adaptive_ui_service.app.services.widget_support import (
+    applies,
+    not_applicable_message,
+)
 
 SLOW_PATH_PLACEHOLDER_MESSAGE = "slow path not available yet"
 NON_EXECUTABLE_ACTIONS = frozenset({"clarify", "unsupported"})
@@ -23,6 +27,9 @@ class RouteDecision(BaseModel):
     intent: dict
     capability: Capability | None = None
     message: str
+    # False when the request was understood but cannot be applied, so the
+    # slow path must not try to approximate it.
+    slow_path_allowed: bool = True
 
 
 def derive_query(intent: dict, query_text: str | None = None) -> str:
@@ -78,7 +85,11 @@ def wants_slow_path(decision: RouteDecision) -> bool:
     """A fallback the slow path may still handle: the fast path missed, or the
     request names something no capability covers. Requests that need a
     clarifying question are left alone."""
-    return decision.status == "fallback" and decision.intent.get("action") != "clarify"
+    return (
+        decision.status == "fallback"
+        and decision.slow_path_allowed
+        and decision.intent.get("action") != "clarify"
+    )
 
 
 def route_proposal(
@@ -91,11 +102,23 @@ def route_proposal(
     verdict = govern(proposal, permission_set)
     if not verdict.approved:
         return _rejected(intent, verdict.message)
+    if not applies(proposal):
+        return _not_applicable(intent, proposal)
     return RouteDecision(
         status="ok",
         intent=intent_for_capability(proposal, intent.get("confidence", 0.0)),
         capability=proposal,
         message=proposal.name,
+    )
+
+
+def _not_applicable(intent: dict, capability: Capability) -> RouteDecision:
+    return RouteDecision(
+        status="fallback",
+        intent=intent,
+        capability=None,
+        message=not_applicable_message(capability),
+        slow_path_allowed=False,
     )
 
 
@@ -146,6 +169,10 @@ def route(
         verdict = govern(matched, permission_set)
         if not verdict.approved:
             return _rejected(intent, verdict.message)
+        # Permissions are checked first, so a viewer still hears that the
+        # change is not theirs to make.
+        if not applies(matched):
+            return _not_applicable(intent, matched)
         return RouteDecision(
             status="ok",
             intent=intent,
