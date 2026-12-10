@@ -115,6 +115,15 @@ def build_proposal(
         raise ProposalError(f"{base_id!r} is a change the page cannot apply.")
 
     target = arguments.get("target")
+    if (
+        base.ui_change["action"] == "move_widget"
+        and isinstance(target, str)
+        and POSITION_PATTERN.match(target)
+        and not arguments.get("value")
+    ):
+        # Models often put "top" in target; the base already names the widget.
+        arguments = {**arguments, "target": base.ui_change["target"], "value": target}
+        target = arguments["target"]
     if not isinstance(target, str) or not SAFE_TARGET.fullmatch(target):
         raise ProposalError(
             "target must be an identifier such as 'type' or a selector such as "
@@ -273,8 +282,8 @@ def _user_message(
     hint = (
         {
             "hint": (
-                "The request seems to ask for several changes; "
-                "if so, call compose_view."
+                "The request seems to ask for several changes; if the listed "
+                "capabilities can make them, call compose_view with their ids."
             )
         }
         if several_changes
@@ -285,7 +294,12 @@ def _user_message(
             "request": raw_text,
             **hint,
             "capabilities": [
-                {"id": capability.capability_id, "name": capability.name}
+                {
+                    "id": capability.capability_id,
+                    "name": capability.name,
+                    "description": capability.description,
+                    "category": capability.category,
+                }
                 for capability in capabilities
             ],
             "closest_matches": [

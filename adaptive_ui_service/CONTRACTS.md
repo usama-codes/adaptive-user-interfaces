@@ -311,8 +311,9 @@ When the request needs several changes ("focus mode for my overdue tasks"), the 
 path's `compose_view(name, steps)` tool builds one change from 2 to 8 manifest
 capabilities. Each step is `{capability_id, target?, value?}`; a step with a target or
 value is adapted under the same rules as `synthesize_component`. A widget move step
-takes its position as `value` (`top`, `bottom`, `before:<widget>`, `after:<widget>`). Duplicate steps are
-dropped, and a composite left with one step is stored as that step.
+takes its position as `value` (`top`, `bottom`, `before:<widget>`, `after:<widget>`); a
+position sent as the target is moved into `value`. The model sees each capability's id,
+name, description and category. Duplicate steps are dropped, and a composite left with one step is stored as that step.
 
 The proposal is an ordinary capability:
 

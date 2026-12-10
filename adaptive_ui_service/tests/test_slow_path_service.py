@@ -550,3 +550,39 @@ def test_a_move_in_a_composite_says_where_the_widget_goes(
         slow_path_service.build_composite(
             arguments, manifest, {"widget_move_project_summary"}
         )
+
+
+@pytest.mark.parametrize("position", ["top", "after:news"])
+def test_a_position_given_as_a_moves_target_becomes_its_value(
+    capabilities: list[Capability], position: str
+) -> None:
+    manifest = _composite_manifest(capabilities)
+    arguments = {
+        "name": "Summary first",
+        "steps": [
+            {"capability_id": "widget_move_project_summary", "target": position},
+            {"capability_id": "column_show_status"},
+        ],
+    }
+
+    proposal = slow_path_service.build_composite(
+        arguments, manifest, {"widget_move_project_summary"}
+    )
+
+    assert proposal.ui_change["value"][0] == {
+        "action": "move_widget",
+        "target": "project_summary",
+        "value": position,
+    }
+
+
+def test_the_model_sees_what_each_capability_does(
+    capabilities: list[Capability],
+) -> None:
+    message = json.loads(
+        slow_path_service._user_message("newest first", capabilities[:1], [])
+    )
+
+    listed = message["capabilities"][0]
+    assert listed["description"] == capabilities[0].description
+    assert listed["category"] == capabilities[0].category
