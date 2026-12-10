@@ -182,6 +182,20 @@ def test_classify_composite_case(response: dict, bucket: str) -> None:
     assert classify(FOCUS_CASE, response) == bucket
 
 
+def test_a_move_step_counts_whatever_position_it_names() -> None:
+    case = {
+        "id": "K-8",
+        "required": ["widget_move_project_description", "widget_hide_news"],
+        "optional": [],
+        "expected_capability_id": None,
+    }
+    move_to_top = {**_MANIFEST["widget_move_project_description"], "value": "top"}
+
+    response = _composite_response(move_to_top, _MANIFEST["widget_hide_news"])
+
+    assert classify(case, response) == "correct"
+
+
 def test_the_composite_corpus_only_uses_changes_the_widget_can_apply() -> None:
     cases = load_composite_cases(COMPOSITE_CASES)
 

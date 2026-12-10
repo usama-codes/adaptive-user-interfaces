@@ -94,6 +94,9 @@ def load_composite_cases(path: Path) -> list[dict]:
 
 
 def _change_key(change: dict) -> str:
+    if change.get("action") == "move_widget":
+        # A move capability has no position; the request supplies it as value.
+        change = {key: value for key, value in change.items() if key != "value"}
     return json.dumps(change, sort_keys=True)
 
 
