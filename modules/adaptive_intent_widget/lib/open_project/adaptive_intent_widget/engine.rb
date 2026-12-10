@@ -23,6 +23,8 @@ module OpenProject::AdaptiveIntentWidget
       app.config.assets.precompile += %w(
         adaptive-intent-widget.js
         adaptive-intent-widget.css
+        study-recorder.js
+        study-recorder.css
       )
     end
 

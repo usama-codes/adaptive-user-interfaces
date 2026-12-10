@@ -289,6 +289,12 @@ C-001, C-002, C-004, C-013 and C-033 are now matched directly.
 None is matched directly to another capability. Before, "Show work packages I
 created" went to `query_filter_assigned_to_me`; it now goes to the model.
 
+## User study (T4.9)
+
+Objectives 1–4 (task time, clicks, success rate, SUS) are measured in a user
+study against plain OpenProject. The protocol, tasks and analysis plan are in
+[`user-study.md`](user-study.md), and the pilot in [`pilot-notes.md`](pilot-notes.md).
+
 ## Adversarial guardrails (T4.8)
 
 Objective 5 says no unsafe change reaches the user. The test corpus

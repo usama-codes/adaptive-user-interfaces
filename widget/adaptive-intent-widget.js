@@ -1275,6 +1275,21 @@
       }
     }
 
+    // Counted by widget/study-recorder.js in the study build.
+    function announceIntentResult(status) {
+      if (
+        typeof root.dispatchEvent === "function" &&
+        typeof CustomEvent === "function"
+      ) {
+        root.dispatchEvent(
+          new CustomEvent("aiw:intent-result", {
+            bubbles: true,
+            detail: { status: status },
+          })
+        );
+      }
+    }
+
     function displayUndoResult(result) {
       if (result.status === "nothing") {
         appendMessage("There's nothing to undo.", "assistant");
@@ -1404,7 +1419,9 @@
       try {
         const result = await submitIntent(message);
         await displayIntentResult(result);
+        announceIntentResult(typeof result?.status === "string" ? result.status : "invalid");
       } catch (error) {
+        announceIntentResult("error");
         appendMessage(getUserFriendlyError(error), "assistant");
         input.value = message;
       } finally {
