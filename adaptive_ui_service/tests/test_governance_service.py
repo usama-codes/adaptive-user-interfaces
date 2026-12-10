@@ -239,6 +239,10 @@ def test_valid_query_changes_pass_both_gates(value: dict) -> None:
         {"action": "set_query", "target": "boards", "value": {"group_by": "status"}},
         {"action": "set_column_visibility", "target": "status", "value": {"x": 1}},
         {"action": "move_widget", "target": "news", "value": "sidebar"},
+        {"action": "toggle_visibility", "target": ".x, body", "value": False},
+        {"action": "set_column_visibility", "target": "a} body {x", "value": False},
+        {"action": "toggle_visibility", "target": "#" + "a" * 65, "value": False},
+        {"action": "select_view", "target": "work_packages", "value": "a" * 65},
     ],
 )
 def test_invalid_query_and_position_values_fail_the_schema_gate(diff: dict) -> None:

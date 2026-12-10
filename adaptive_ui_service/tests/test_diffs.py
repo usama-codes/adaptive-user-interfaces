@@ -13,11 +13,17 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from adaptive_ui_service.app.core.database import create_sessionmaker
-from adaptive_ui_service.app.core.dependencies import get_db_session
+from adaptive_ui_service.app.core.dependencies import (
+    get_capabilities,
+    get_db_session,
+    get_openproject_client,
+)
 from adaptive_ui_service.app.core.session import SessionStore, get_session_store
 from adaptive_ui_service.app.db.models import AuditLog, Diff, Version
 from adaptive_ui_service.app.main import app
-from adaptive_ui_service.app.services import diff_store_service
+from adaptive_ui_service.app.models.capability import load_manifest
+from adaptive_ui_service.app.services import diff_store_service, permissions_service
+from adaptive_ui_service.app.services.permissions_service import PermissionSet
 from adaptive_ui_service.tests.postgres import requires_postgres
 
 pytestmark = [requires_postgres, pytest.mark.asyncio]
@@ -34,11 +40,26 @@ def session_store() -> SessionStore:
     return SessionStore()
 
 
+@pytest.fixture
+def permissions(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The permissions every user holds in every project; tests may change them."""
+    granted = ["view_project", "view_work_packages", "manage_dashboards"]
+
+    async def resolve_permissions(*, user_id, project_id, client):
+        return PermissionSet(
+            user_id=user_id, project_id=project_id, permissions=list(granted)
+        )
+
+    monkeypatch.setattr(permissions_service, "resolve_permissions", resolve_permissions)
+    return granted
+
+
 @pytest_asyncio.fixture
 async def client(
-    db_engine: AsyncEngine, session_store: SessionStore
+    db_engine: AsyncEngine, session_store: SessionStore, permissions: list[str]
 ) -> AsyncIterator[httpx.AsyncClient]:
     sessionmaker = create_sessionmaker(db_engine)
+    capabilities = load_manifest()
 
     async def test_db_session():
         async with sessionmaker() as db_session:
@@ -46,6 +67,8 @@ async def client(
 
     app.dependency_overrides[get_db_session] = test_db_session
     app.dependency_overrides[get_session_store] = lambda: session_store
+    app.dependency_overrides[get_capabilities] = lambda: capabilities
+    app.dependency_overrides[get_openproject_client] = lambda: None
     transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
@@ -138,6 +161,65 @@ async def test_rejected_diff_stores_nothing(
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "DIFF_REJECTED"
+    assert await all_rows(db_engine, Version) == []
+    assert await all_rows(db_engine, AuditLog) == []
+
+
+@pytest.mark.parametrize(
+    "diff",
+    [
+        {"action": "toggle_visibility", "target": "#main-menu", "value": False},
+        {"action": "toggle_visibility", "target": "body", "value": False},
+        {"action": "set_grouping", "target": "#time-chart-panel", "value": "month"},
+        {
+            "action": "bulk_update",
+            "target": "work_packages",
+            "value": "closed",
+            "project_id": PROJECT_ID,
+        },
+    ],
+    ids=["unknown-panel", "page-element", "widget-cannot-apply", "bulk-update"],
+)
+async def test_a_change_the_assistant_never_offers_is_refused(
+    client: httpx.AsyncClient, session_id: str, db_engine: AsyncEngine, diff: dict
+) -> None:
+    response = await post_diff(client, session_id, diff)
+
+    assert response.status_code == 422
+    assert "not a change the assistant can make" in response.json()["error"]["message"]
+    assert await all_rows(db_engine, Version) == []
+
+
+@pytest.mark.parametrize(
+    "diff",
+    [
+        {"action": "move_widget", "target": "members", "value": "top"},
+        {
+            "action": "composite",
+            "target": "view",
+            "value": [
+                {"action": "set_column_visibility", "target": "author", "value": False},
+                {"action": "move_widget", "target": "members", "value": "top"},
+            ],
+        },
+    ],
+    ids=["move", "move-in-composite"],
+)
+async def test_a_change_needs_the_permissions_the_chat_would_need(
+    client: httpx.AsyncClient,
+    session_id: str,
+    db_engine: AsyncEngine,
+    permissions: list[str],
+    diff: dict,
+) -> None:
+    permissions.remove("manage_dashboards")
+
+    response = await post_diff(client, session_id, diff)
+
+    assert response.status_code == 422
+    assert response.json()["error"]["message"] == (
+        "You do not have permission to perform this action."
+    )
     assert await all_rows(db_engine, Version) == []
     assert await all_rows(db_engine, AuditLog) == []
 

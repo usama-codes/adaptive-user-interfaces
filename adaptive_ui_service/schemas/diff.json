@@ -60,7 +60,8 @@
         },
         "target": {
           "type": "string",
-          "minLength": 1
+          "description": "An identifier or a single id/class selector; never a selector list or CSS.",
+          "pattern": "^[#.]?[A-Za-z][A-Za-z0-9_-]{0,63}$"
         },
         "value": {
           "type": [
@@ -69,7 +70,8 @@
             "number",
             "null",
             "object"
-          ]
+          ],
+          "maxLength": 64
         },
         "project_id": {
           "type": "integer",

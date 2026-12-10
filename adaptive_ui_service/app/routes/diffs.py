@@ -14,14 +14,25 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from adaptive_ui_service.app.core import exceptions
-from adaptive_ui_service.app.core.dependencies import get_db_session
+from adaptive_ui_service.app.core.dependencies import (
+    get_capabilities,
+    get_db_session,
+    get_openproject_client,
+)
+from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.core.session import (
     Session,
     SessionStore,
     get_session_store,
     require_session,
 )
-from adaptive_ui_service.app.services import diff_store_service, governance_service
+from adaptive_ui_service.app.models.capability import Capability
+from adaptive_ui_service.app.services import (
+    change_scope,
+    diff_store_service,
+    governance_service,
+    permissions_service,
+)
 
 router = APIRouter(prefix="/diffs", tags=["diffs"])
 
@@ -95,8 +106,12 @@ async def write_diff(
     body: DiffWriteRequest,
     request: Request,
     session_store: SessionStore = Depends(get_session_store),
+    openproject_client: OpenProjectClient = Depends(get_openproject_client),
+    capabilities: list[Capability] = Depends(get_capabilities),
     db: AsyncSession = Depends(get_db_session),
 ) -> DiffWriteResponse:
+    """Store a change written directly, after the same gates as a chat request:
+    schema, safety, a change the assistant offers, permissions."""
     session = require_session(session_store, body.session_id)
     request.state.session_id = body.session_id
     project_id = _resolve_project_id(session, body.project_id)
@@ -108,6 +123,18 @@ async def write_diff(
             raise exceptions.DiffRejectedError(
                 f"Proposed action rejected: {gate.reason}"
             )
+
+    capability = change_scope.capability_for_change(body.diff, capabilities)
+    if capability is None:
+        raise exceptions.DiffRejectedError(
+            f"Proposed action rejected: {change_scope.NOT_OFFERED_REASON}."
+        )
+    permission_set = await permissions_service.resolve_permissions(
+        user_id=session.user_id, project_id=project_id, client=openproject_client
+    )
+    verdict = governance_service.govern(capability, permission_set)
+    if not verdict.approved:
+        raise exceptions.DiffRejectedError(verdict.message)
 
     version = await diff_store_service.write_diff(
         db, user_id=session.user_id, project_id=project_id, payload=body.diff
