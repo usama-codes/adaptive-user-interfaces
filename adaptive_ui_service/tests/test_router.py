@@ -268,3 +268,53 @@ def test_route_prefers_the_model_choice_over_a_close_retrieval_hit(
 
     assert decision.status == "ok"
     assert decision.capability == capabilities[0]
+
+
+def test_a_change_the_widget_cannot_apply_is_explained_not_stored(
+    capabilities: list[Capability],
+) -> None:
+    group_by_month = capabilities[3]
+    retriever = StubRetriever([ScoredCapability(capability=group_by_month, score=0.95)])
+    fast_path = FastPathService(retriever=retriever, threshold=0.80, candidate_k=10)
+
+    decision = router.route(
+        {**VALID_INTENT, "target_capability_id": group_by_month.capability_id},
+        _viewer(),
+        fast_path,
+        query_text="group the chart by month",
+    )
+
+    assert decision.status == "fallback"
+    assert decision.capability is None
+    assert group_by_month.name in decision.message
+    assert "can't make that kind of change" in decision.message
+    assert not router.wants_slow_path(decision)
+
+
+def test_permissions_are_checked_before_saying_a_change_cannot_be_applied(
+    capabilities: list[Capability],
+) -> None:
+    manage_widget = Capability(
+        capability_id="member_widget_manage",
+        name="Manage the project members widget",
+        description="Manage the project members displayed in the members widget.",
+        category="widget_placement",
+        required_permissions=["manage_members"],
+        ui_change={"action": "manage_widget", "target": "members"},
+    )
+    retriever = StubRetriever([ScoredCapability(capability=manage_widget, score=0.95)])
+    fast_path = FastPathService(retriever=retriever, threshold=0.80, candidate_k=10)
+
+    decision = router.route(VALID_INTENT, _viewer(), fast_path, query_text="members")
+
+    assert decision.status == "rejected"
+    assert decision.message == PERMISSION_REJECTED_MESSAGE
+
+
+def test_a_slow_path_proposal_the_widget_cannot_apply_is_not_approved(
+    capabilities: list[Capability],
+) -> None:
+    decision = router.route_proposal(VALID_INTENT, capabilities[3], _viewer())
+
+    assert decision.status == "fallback"
+    assert decision.capability is None
