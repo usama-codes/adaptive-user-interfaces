@@ -5,6 +5,11 @@ capability with `synthesize_component`. A proposal may only change the base
 capability's target and value: its action, category and required permissions are
 copied from the base. The result is an ordinary `Capability`, which the caller
 sends through governance like any fast-path match.
+
+The model only sees capabilities the widget can apply, and a target must be
+something the widget can find: any column id, but only the panels, widgets and
+views the manifest or the overview already has. A proposal for anything else
+is refused, so the model cannot invent an element such as a "results table".
 """
 
 from __future__ import annotations
@@ -26,8 +31,11 @@ from adaptive_ui_service.app.prompts.slow_path import (
     TOOLS,
 )
 from adaptive_ui_service.app.services import llm_providers
+from adaptive_ui_service.app.services.widget_placement import WIDGET_ALIASES
+from adaptive_ui_service.app.services.widget_support import WIDGET_VIEWS, applies
 
 SAFE_TARGET = re.compile(r"^[#.]?[A-Za-z][\w-]{0,63}$")
+COLUMN_ID = re.compile(r"^[A-Za-z][\w-]{0,63}$")
 MAX_NAME_LENGTH = 120
 MAX_DESCRIPTION_LENGTH = 300
 CLOSEST_MATCHES = 5
@@ -39,6 +47,35 @@ class ProposalError(ValueError):
 
 def _manifest_entry(capability: Capability) -> dict[str, Any]:
     return capability.model_dump(mode="json", exclude={"examples"})
+
+
+def _check_target(
+    base: Capability, target: str, manifest: dict[str, Capability]
+) -> None:
+    action = base.ui_change["action"]
+    if action == "set_column_visibility":
+        if not COLUMN_ID.fullmatch(target):
+            raise ProposalError("A column target is a column id such as 'type'.")
+        return
+    if action == "move_widget":
+        known = set(WIDGET_ALIASES)
+    else:
+        known = {
+            capability.ui_change.get("target")
+            for capability in manifest.values()
+            if capability.ui_change.get("action") == action
+        }
+    if target not in known:
+        raise ProposalError(
+            f"{target!r} is not something the page has. Use one of: "
+            f"{', '.join(sorted(str(name) for name in known))}; if none fits, "
+            "call no tool."
+        )
+
+
+def _check_value(base: Capability, value: Any) -> None:
+    if base.ui_change["action"] == "select_view" and value not in WIDGET_VIEWS:
+        raise ProposalError(f"value must be one of: {', '.join(sorted(WIDGET_VIEWS))}.")
 
 
 def _synthesized_id(base: Capability, target: str) -> str:
@@ -61,6 +98,8 @@ def build_proposal(
             f"Call {GET_MANIFEST_ENTRY_TOOL} for {base_id!r} before using it."
         )
     base = manifest[base_id]
+    if not applies(base):
+        raise ProposalError(f"{base_id!r} is a change the page cannot apply.")
 
     target = arguments.get("target")
     if not isinstance(target, str) or not SAFE_TARGET.fullmatch(target):
@@ -68,6 +107,7 @@ def build_proposal(
             "target must be an identifier such as 'type' or a selector such as "
             "'#some-id' (letters, digits, '_' and '-')."
         )
+    _check_target(base, target, manifest)
 
     name = arguments.get("name")
     description = arguments.get("description")
@@ -89,6 +129,7 @@ def build_proposal(
                 f"value must be a {type(base.ui_change['value']).__name__}, "
                 "like the base capability's value."
             )
+        _check_value(base, value)
         ui_change["value"] = value
     elif arguments.get("value") is not None:
         raise ProposalError("The base capability takes no value; leave it out.")
@@ -166,6 +207,10 @@ async def synthesize(
     and makes at most `slow_path_max_turns` model calls. A reply without a tool
     call, or no provider answering, ends it at once.
     """
+    capabilities = [capability for capability in capabilities if applies(capability)]
+    candidates = [
+        candidate for candidate in candidates if applies(candidate.capability)
+    ]
     manifest = {capability.capability_id: capability for capability in capabilities}
     fetched: set[str] = set()
     messages: list[dict[str, Any]] = [
