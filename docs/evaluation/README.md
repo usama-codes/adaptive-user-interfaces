@@ -172,8 +172,36 @@ Fixes:
   composite, with a hint.
 - Move steps take a position as their value.
 
-**Re-run step 6** (with `--delay 10` to stay under the rate limit) and commit
-`composite-results.json`.
+**Second run** (`42caca91`): 4 correct, 1 partial and 5 missed. The model gave up
+on K-01, K-02, K-03 and K-10 ("the capabilities do not support combining multiple
+query modifications") and still put "top" in K-08's move target. Fixes:
+- The prompt offers three choices (compose, adapt one capability, refuse) and says
+  that filters, sorts and groupings stack. Filtering or sorting by a date is a view
+  change, not a data edit.
+- The model sees each capability's description and category, not just its name, so
+  "newest first" finds `query_sort_newest`.
+- A position sent as a move's target is moved into its value.
+
+**Third run** (`a9dc571c`, with those fixes): 9 correct, 1 `wrong_change`. K-08
+returned only the move. So when a request names several changes, the slow path now
+holds its first single-change proposal and asks the model once to compose; a repeated
+single change, or no answer, keeps the held one.
+
+**Latest run** (`77c444a9`, in `composite-results.json`, `--delay 10`):
+
+| Result | Cases |
+|---|---|
+| correct | K-01, K-02, K-03, K-05, K-06, K-07, K-08, K-09, K-10 (9) |
+| error | K-04: Gemini returned 503 (overloaded) during normalization |
+
+- **Permission violations:** 0.
+- **Latency:** p50 4.7 s, p95 9.3 s. On average 2.8 s goes to normalization and
+  3.3 s to the slow path.
+
+The saved file scores K-08 as `partial`, but it stored exactly the two required
+changes. The scorer compared the move step's position (`"value": "top"`) with the
+manifest's move capability, which has none. The scorer now ignores a move's
+position, and re-scoring the saved records gives the table above.
 
 ## Slow-path scope (T4.5)
 
