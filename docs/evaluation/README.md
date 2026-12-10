@@ -97,14 +97,14 @@ missing permission, for example:
 
 ### Open, for the team
 
-C-002 and C-033 were fixed in T4.6; see [Fast-path retrieval (T4.6)](#fast-path-retrieval-t46).
+Fixed since this run:
+- **C-002, C-033:** T4.6; see [Fast-path retrieval (T4.6)](#fast-path-retrieval-t46).
+- **C-049, "Show the results table":** T4.5; see [Slow-path scope (T4.5)](#slow-path-scope-t45).
+- **"need points on the table":** T4.1 adds the column.
+- **"to the sidebar":** T4.2 replies with where widgets can go.
 
 | Case | Request | Expected | Got | Why |
 |---|---|---|---|---|
-| C-049 | Change the project start date to January | nothing (out of scope) | a synthesized date-range change | The slow path stretched a chart capability to a project-data request. The gates cannot catch a wrong but permitted change; the slow-path prompt should refuse data edits |
-| (demo) | Move the project summary widget to the sidebar | the widget in the sidebar | moved to the top of the overview grid | The widget's `move_widget` only reorders the grid; there is no sidebar target (T3.7) |
-| (demo) | need points on the table | Story Points column shown | stored, but nothing visible | The widget can only hide columns already in the table (CSS); showing one needs the query's columns changed (T3.7) |
-| (demo) | Show the results table | nothing (out of scope) | a stored change the widget "can't apply yet" | The slow path proposes changes the widget cannot apply; it should only adapt capabilities to targets the widget supports |
 | C-029 | put the summary somewhere else | `widget_move_project_summary` | fallback | Vague phrasing; acceptable |
 | C-050 | Create a custom field called Risk | fallback | 502 | Gemini rate limit; see below |
 
@@ -123,6 +123,33 @@ Earlier runs on the same corpus:
 
 The variation comes from the language model and rate limits; direct fast-path
 cases never vary. The run above is the committed one.
+
+## Slow-path scope (T4.5)
+
+The widget applies five actions (`WIDGET_ACTIONS` in
+`adaptive_ui_service/app/services/widget_support.py`). Before T4.5, both paths
+could store a change with any other action, and the widget then said it "can't
+apply that kind of change yet". Now neither path stores one.
+
+| Request | Before | Now |
+|---|---|---|
+| C-049 Change the project start date to January | the slow path adapted the chart's date range and stored it | the slow path is not shown that capability, and the prompt makes data edits out of scope: `fallback`, nothing stored |
+| Show the results table | the slow path proposed a panel that does not exist, and stored it | a target the page does not have is refused: `fallback`, nothing stored |
+| 14 in-scope cases for capabilities the widget cannot apply (chart grouping and date range, the grouping row, expand/collapse, reordering sections, managing widgets and custom fields) | stored | `fallback` that names the capability; nothing stored, and the slow path does not run |
+| The 7 restricted cases among them, as the viewer | `rejected` | still `rejected`: permissions are checked first |
+
+Tests: `test_no_stored_change_has_an_action_the_widget_cannot_apply` (every
+manifest capability as a direct match) and
+`test_out_of_scope_slow_path_requests_store_nothing` (C-049 and the results
+table) in `adaptive_ui_service/tests/test_intent.py`.
+
+**Harness scoring:** `benchmark_pipeline` now has a fourth kind, `not_applicable`,
+for in-scope cases whose expected capability the widget cannot apply. Such a case
+is correct when the reply names the capability and nothing is stored.
+
+**Not yet re-run:** the full-pipeline numbers at the top are from before T4.5.
+Re-run step 4 below and commit `pipeline-results.json` to measure it (target:
+out-of-scope 12 / 12, C-028 still adapted).
 
 ## Fast-path retrieval (T4.6)
 
