@@ -28,6 +28,9 @@
 # See COPYRIGHT and LICENSE files for more details.
 #++
 
+# Modified by the Adaptive UI Team (2026-11-29): connect-src allows the adaptive UI
+# service set in ADAPTIVE_UI_BFF_URL, so the Adaptive Intent Widget can reach it.
+
 # Be sure to restart your server when you modify this file.
 
 # Define an application-wide content security policy.
