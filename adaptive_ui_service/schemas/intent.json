@@ -13,7 +13,7 @@
   "properties": {
     "action": {
       "type": "string",
-      "enum": ["move", "hide", "show", "reorder", "unsupported", "clarify"]
+      "enum": ["move", "hide", "show", "reorder", "compose", "unsupported", "clarify"]
     },
     "target_capability_id": {
       "type": ["string", "null"]

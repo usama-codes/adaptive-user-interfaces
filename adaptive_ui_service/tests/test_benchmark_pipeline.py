@@ -6,7 +6,15 @@
 
 import pytest
 
-from scripts.benchmark_pipeline import case_kind, classify, path_taken, summarize
+from adaptive_ui_service.app.models.capability import load_manifest
+from scripts.benchmark_pipeline import (
+    COMPOSITE_CASES,
+    case_kind,
+    classify,
+    load_composite_cases,
+    path_taken,
+    summarize,
+)
 
 
 def _case(expected: str | None = "column_hide_assignee", **extra: str) -> dict:
@@ -140,3 +148,62 @@ def test_summarize_counts_accuracy_and_violations() -> None:
     }
     assert summary["latency_ms"]["max_ms"] == 2000
     assert summary["mean_stage_ms"] == {"total_ms": 769.0}
+
+
+_MANIFEST = {c.capability_id: c.ui_change for c in load_manifest()}
+MY_TASKS = _MANIFEST["query_filter_assigned_to_me"]
+OVERDUE = _MANIFEST["query_filter_overdue"]
+SORT_BY_DUE_DATE = _MANIFEST["query_sort_due_date"]
+HIDE_AUTHOR = {"action": "set_column_visibility", "target": "author", "value": False}
+FOCUS_CASE = {
+    "id": "K-1",
+    "required": ["query_filter_assigned_to_me", "query_filter_overdue"],
+    "optional": ["query_sort_due_date"],
+    "expected_capability_id": None,
+}
+
+
+def _composite_response(*steps: dict) -> dict:
+    return {
+        "status": "ok",
+        "capability": {"capability_id": "composite_focus"},
+        "ui_change": {"action": "composite", "target": "view", "value": list(steps)},
+    }
+
+
+@pytest.mark.parametrize(
+    ("response", "bucket"),
+    [
+        (_composite_response(MY_TASKS, OVERDUE), "correct"),
+        (_composite_response(OVERDUE, MY_TASKS, SORT_BY_DUE_DATE), "correct"),
+        (_composite_response(MY_TASKS, OVERDUE, HIDE_AUTHOR), "partial"),
+        ({"status": "ok", "capability": None, "ui_change": OVERDUE}, "partial"),
+        (_composite_response(HIDE_AUTHOR, SORT_BY_DUE_DATE), "wrong_change"),
+        (_response("fallback"), "missed"),
+        (_response("rejected"), "missed"),
+    ],
+)
+def test_classify_composite_case(response: dict, bucket: str) -> None:
+    assert case_kind(FOCUS_CASE) == "composite"
+    assert classify(FOCUS_CASE, response) == bucket
+
+
+def test_a_move_step_counts_whatever_position_it_names() -> None:
+    case = {
+        "id": "K-8",
+        "required": ["widget_move_project_description", "widget_hide_news"],
+        "optional": [],
+        "expected_capability_id": None,
+    }
+    move_to_top = {**_MANIFEST["widget_move_project_description"], "value": "top"}
+
+    response = _composite_response(move_to_top, _MANIFEST["widget_hide_news"])
+
+    assert classify(case, response) == "correct"
+
+
+def test_the_composite_corpus_only_uses_changes_the_widget_can_apply() -> None:
+    cases = load_composite_cases(COMPOSITE_CASES)
+
+    assert len(cases) == 10
+    assert len({case["id"] for case in cases}) == 10

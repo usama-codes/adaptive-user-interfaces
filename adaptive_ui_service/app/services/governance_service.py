@@ -47,6 +47,9 @@ SUPPORTED_ACTIONS = frozenset(
     }
 )
 
+# Several changes stored as one version (T4.4); every step is gated.
+COMPOSITE_ACTION = "composite"
+
 DESTRUCTIVE_ACTIONS = frozenset(
     {
         "delete",
@@ -110,6 +113,13 @@ def classify_safety(
         )
 
     action = diff["action"]
+
+    if action == COMPOSITE_ACTION:
+        for step in diff["value"]:
+            result = classify_safety(step, project_scope=project_scope)
+            if not result.passed:
+                return result
+        return GateResult(passed=True, reason="Every step passed the safety checks.")
 
     if action in DESTRUCTIVE_ACTIONS:
         return GateResult(

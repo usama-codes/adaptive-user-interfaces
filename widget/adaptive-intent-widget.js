@@ -102,10 +102,18 @@
     );
   }
 
+  // A composite's steps, or the change itself.
+  function steps(change) {
+    return change?.action === "composite" && Array.isArray(change.value)
+      ? change.value
+      : [change];
+  }
+
   function changesQuery(change) {
-    return (
-      change?.action === "set_query" ||
-      (change?.action === "set_column_visibility" && change.value === true)
+    return steps(change).some(
+      (step) =>
+        step?.action === "set_query" ||
+        (step?.action === "set_column_visibility" && step.value === true)
     );
   }
 
@@ -277,10 +285,61 @@
 
       return { navigateTo: VIEW_PATHS[change.value] };
     },
+
+    // Several changes stored as one version, so one undo reverts them all.
+    // They are tried on a scratch state first: either every step applies or
+    // none does.
+    composite(state, change) {
+      const changes = change.value;
+
+      if (
+        change.target !== "view" ||
+        !Array.isArray(changes) ||
+        changes.length === 0 ||
+        !changes.every((step) => applyChanges(newUiState(), [step]).applied)
+      ) {
+        return null;
+      }
+
+      const results = applyChanges(state, changes).results;
+      const pages = [...new Set(results.map((result) => result.page).filter(Boolean))];
+      const navigation = results.filter((result) => result.navigateTo).pop();
+
+      return {
+        selector: results.find((result) => result.selector)?.selector ?? null,
+        page: pages.join(" and "),
+        query: results.some((result) => result.query),
+        navigateTo: navigation?.navigateTo,
+      };
+    },
   };
+
+  function newUiState() {
+    return {
+      columns: new Map(),
+      panels: new Map(),
+      widgetMoves: [],
+      query: { filters: new Map(), sortBy: undefined, groupBy: undefined },
+    };
+  }
+
+  function applyChange(state, change) {
+    const handler =
+      change && typeof change.action === "string"
+        ? CHANGE_HANDLERS[change.action]
+        : undefined;
+
+    return handler ? handler(state, change) : null;
+  }
+
+  function applyChanges(state, changes) {
+    const results = changes.map((change) => applyChange(state, change));
+    return { results: results, applied: results.every(Boolean) };
+  }
 
   function previousView(changes) {
     const lastSwitch = changes
+      .flatMap(steps)
       .filter(
         (change) =>
           change?.action === "select_view" &&
@@ -293,21 +352,12 @@
   }
 
   function buildUiState(changes) {
-    const state = {
-      columns: new Map(),
-      panels: new Map(),
-      widgetMoves: [],
-      query: { filters: new Map(), sortBy: undefined, groupBy: undefined },
-    };
+    const state = newUiState();
     const unsupported = [];
     let latest = null;
 
     for (const change of changes) {
-      const handler =
-        change && typeof change.action === "string"
-          ? CHANGE_HANDLERS[change.action]
-          : undefined;
-      latest = handler ? handler(state, change) : null;
+      latest = applyChange(state, change);
 
       if (!latest) {
         unsupported.push(change);
@@ -851,6 +901,14 @@
         return `Saved "${description}"${version}, but I can't apply that kind of change yet.`;
       }
 
+      // A composite that also switches view: the work packages table picks up
+      // its query when the list loads.
+      if (latest.navigateTo && latest.query) {
+        return navigateToView(latest.navigateTo)
+          ? `Done: ${description}${version}.`
+          : `Saved "${description}"${version}. Open a project to switch its view.`;
+      }
+
       if (latest.query) {
         let result;
 
@@ -952,9 +1010,15 @@
           return;
         }
 
+        // A composite's description lists its steps, so the reply says what changed.
+        const description =
+          data.ui_change?.action === "composite"
+            ? `${capability.name} (${capability.description})`
+            : capability.name;
+
         appendMessage(
           data.ui_change && typeof data.ui_change === "object"
-            ? await applyApprovedChange(data.ui_change, data.version_id, capability.name)
+            ? await applyApprovedChange(data.ui_change, data.version_id, description)
             : `${capability.name}: ${capability.description}`,
           "assistant"
         );
@@ -1062,7 +1126,7 @@
           appendMessage("Refresh the page to see the change.", "assistant");
         }
 
-        if (result.undoneChange?.action === "select_view") {
+        if (steps(result.undoneChange).some((step) => step?.action === "select_view")) {
           navigateToView(VIEW_PATHS[previousView(result.remainingChanges)]);
         }
       } catch (error) {

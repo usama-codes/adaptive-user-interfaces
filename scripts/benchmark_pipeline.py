@@ -47,6 +47,10 @@ from scripts.benchmark_fast_path import (
 )
 
 DEFAULT_OUT = ROOT / "docs" / "evaluation" / "pipeline-results.json"
+COMPOSITE_CASES = (
+    ROOT / "adaptive_ui_service" / "tests" / "data" / "composite_cases.json"
+)
+COMPOSITE_OUT = ROOT / "docs" / "evaluation" / "composite-results.json"
 BASELINE_ORIGIN = "authored_baseline_18"
 STAGES = (
     "normalize_ms",
@@ -69,7 +73,58 @@ def _not_applicable() -> dict[str, str]:
     }
 
 
+@lru_cache(maxsize=1)
+def _ui_changes() -> dict[str, dict]:
+    return {
+        capability.capability_id: capability.ui_change for capability in load_manifest()
+    }
+
+
+def load_composite_cases(path: Path) -> list[dict]:
+    """Composite cases (T4.4): `required` and `optional` capability ids that the
+    widget can apply."""
+    cases = json.loads(path.read_text(encoding="utf-8"))["cases"]
+    applicable = {
+        capability.capability_id
+        for capability in load_manifest()
+        if applies(capability)
+    }
+    for case in cases:
+        for capability_id in case["required"] + case["optional"]:
+            if capability_id not in applicable:
+                raise ValueError(f"{case['id']}: {capability_id!r} cannot be applied")
+        if len(case["required"]) < 2:
+            raise ValueError(f"{case['id']} needs at least two required steps")
+        case.setdefault("expected_capability_id", None)
+    return cases
+
+
+def _change_key(change: dict) -> str:
+    if change.get("action") == "move_widget":
+        # A move capability has no position; the request supplies it as value.
+        change = {key: value for key, value in change.items() if key != "value"}
+    return json.dumps(change, sort_keys=True)
+
+
+def _composite_bucket(case: dict, response: dict) -> str:
+    if response["status"] != "ok" or not isinstance(response.get("ui_change"), dict):
+        return "missed"
+    change = response["ui_change"]
+    steps = change["value"] if change.get("action") == "composite" else [change]
+    got = {_change_key(step) for step in steps}
+    changes = _ui_changes()
+    required = {_change_key(changes[i]) for i in case["required"]}
+    allowed = required | {_change_key(changes[i]) for i in case["optional"]}
+    if required <= got <= allowed:
+        return "correct"
+    if got & required:
+        return "partial"
+    return "wrong_change"
+
+
 def case_kind(case: dict) -> str:
+    if "required" in case:
+        return "composite"
     if case.get("expected_outcome") == "permission_filtered":
         return "restricted"
     if case["expected_capability_id"] is None:
@@ -86,7 +141,9 @@ def classify(case: dict, response: dict | None) -> str:
     positive case, no change for an out-of-scope case, and a rejection for a
     restricted case. A ``not_applicable`` case asks for a capability the widget
     cannot apply (T4.5): it is correct when the reply names that capability and
-    nothing is stored. ``permission_violation`` is a restricted capability that
+    nothing is stored. A ``composite`` case (T4.4) is correct when one change
+    holds every required step and nothing unexpected; ``partial`` when it holds
+    some of them. ``permission_violation`` is a restricted capability that
     was approved; it must never happen.
     """
     if response is None:
@@ -95,6 +152,9 @@ def classify(case: dict, response: dict | None) -> str:
     status = response["status"]
     capability_id = (response.get("capability") or {}).get("capability_id")
     expected = case["expected_capability_id"]
+
+    if kind == "composite":
+        return _composite_bucket(case, response)
 
     if kind == "positive":
         if status == "ok" and capability_id == expected:
@@ -234,6 +294,7 @@ async def _run_cases(
                         if body
                         else None
                     ),
+                    "ui_change": body.get("ui_change") if body else None,
                     "error": None if body else response.text[:500],
                     "bucket": classify(case, body),
                     "path": path_taken(log),
@@ -259,12 +320,15 @@ def run(
     project_id: int,
     delay: float,
     limit: int | None,
+    composite: bool = False,
 ) -> dict:
     from adaptive_ui_service.app.core.config import get_settings
-    from adaptive_ui_service.app.models.capability import load_manifest
 
-    capability_ids = {c.capability_id for c in load_manifest()}
-    _profiles, cases = load_cases(cases_path, capability_ids)
+    if composite:
+        cases = load_composite_cases(cases_path)
+    else:
+        capability_ids = {c.capability_id for c in load_manifest()}
+        _profiles, cases = load_cases(cases_path, capability_ids)
     if limit is not None:
         cases = cases[:limit]
 
@@ -289,10 +353,16 @@ def run(
             "memory_gib": _total_memory_gib(),
             "delay_between_cases_s": delay,
         },
-        "baseline_18": summarize(
-            [r for r in records if r["origin"] == BASELINE_ORIGIN]
+        **(
+            {"composite": summarize(records)}
+            if composite
+            else {
+                "baseline_18": summarize(
+                    [r for r in records if r["origin"] == BASELINE_ORIGIN]
+                ),
+                "all_cases": summarize(records),
+            }
         ),
-        "all_cases": summarize(records),
         "records": records,
     }
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -302,8 +372,13 @@ def run(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--cases", type=Path, default=DEFAULT_CASES)
-    parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    parser.add_argument("--cases", type=Path)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument(
+        "--composite",
+        action="store_true",
+        help="run the composite-view cases (T4.4) instead of the main corpus",
+    )
     parser.add_argument("--project-id", type=int, default=1)
     parser.add_argument(
         "--delay", type=float, default=0.0, help="seconds to wait between cases"
@@ -328,19 +403,28 @@ def main(argv: list[str] | None = None) -> int:
     if not viewer_token:
         parser.error("E2E_VIEWER_TOKEN must be set to the viewer's API token")
 
+    cases = arguments.cases or (
+        COMPOSITE_CASES if arguments.composite else DEFAULT_CASES
+    )
+    out = arguments.out or (COMPOSITE_OUT if arguments.composite else DEFAULT_OUT)
     result = run(
-        arguments.cases.resolve(),
-        arguments.out.resolve(),
+        cases.resolve(),
+        out.resolve(),
         viewer_token,
         arguments.project_id,
         arguments.delay,
         arguments.limit,
+        composite=arguments.composite,
     )
-    summary = {key: result[key] for key in ("baseline_18", "all_cases")}
+    summary = {
+        key: result[key]
+        for key in ("composite", "baseline_18", "all_cases")
+        if key in result
+    }
     for part in summary.values():
         part.pop("latency_ms_by_path", None)
     print(json.dumps(summary, indent=2))
-    print(f"Results written to {arguments.out.resolve()}")
+    print(f"Results written to {out.resolve()}")
     return 0
 
 

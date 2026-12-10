@@ -1,0 +1,599 @@
+{
+  "metadata": {
+    "run_at": "2026-12-10T02:39:05+00:00",
+    "commit": "77c444a929325b5437e50c1044bff5a3d321edaf",
+    "corpus": "adaptive_ui_service/tests/data/composite_cases.json",
+    "corpus_sha256": "a2f2b2854b29c78bffc688e4b7297d86c51fdfbed00dcf1a331b55280a996bb3",
+    "project_id": 1,
+    "fast_path_threshold": 0.8,
+    "fast_path_skip_llm": true,
+    "slow_path_enabled": true,
+    "llm_models": [
+      "gemini-3.5-flash-lite"
+    ],
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "python": "3.14.10",
+    "platform": "Linux-7.3.8-200.fc44.x86_64-x86_64-with-glibc2.43",
+    "cpu": "12th Gen Intel(R) Core(TM) i5-1235U",
+    "memory_gib": 7.47,
+    "delay_between_cases_s": 10.0
+  },
+  "composite": {
+    "cases": 10,
+    "accuracy": {
+      "numerator": 8,
+      "denominator": 10,
+      "value": 0.8
+    },
+    "counts": {
+      "correct": 8,
+      "error": 1,
+      "partial": 1
+    },
+    "by_kind": {
+      "composite": {
+        "correct": 8,
+        "error": 1,
+        "partial": 1
+      }
+    },
+    "permission_violations": 0,
+    "wrong_changes": 0,
+    "paths": {
+      "slow_path": 9,
+      "unknown": 1
+    },
+    "latency_ms": {
+      "min_ms": 1928.33,
+      "p50_ms": 4688.25,
+      "p95_ms": 9293.483499999998,
+      "max_ms": 9718.72
+    },
+    "latency_ms_by_path": {
+      "slow_path": {
+        "min_ms": 3444.44,
+        "p50_ms": 4894.16,
+        "p95_ms": 9340.732,
+        "max_ms": 9718.72
+      },
+      "unknown": {
+        "min_ms": 1928.33,
+        "p50_ms": 1928.33,
+        "p95_ms": 1928.33,
+        "max_ms": 1928.33
+      }
+    },
+    "mean_stage_ms": {
+      "normalize_ms": 2829.72,
+      "governance_ms": 31.13,
+      "permissions_ms": 95.28,
+      "route_ms": 0.54,
+      "slow_path_ms": 3290.24,
+      "store_ms": 44.08,
+      "total_ms": 6195.85
+    }
+  },
+  "records": [
+    {
+      "id": "K-01",
+      "text": "Focus mode for my overdue tasks",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_focus_on_my_overdue_tasks",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "filters": [
+                {
+                  "field": "assigneeOrGroup",
+                  "operator": "=",
+                  "values": [
+                    "me"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "filters": [
+                {
+                  "field": "dueDate",
+                  "operator": "<t-",
+                  "values": [
+                    "1"
+                  ]
+                },
+                {
+                  "field": "status",
+                  "operator": "o",
+                  "values": []
+                }
+              ]
+            }
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "sort_by": {
+                "field": "dueDate",
+                "direction": "asc"
+              }
+            }
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 4894.16,
+      "log": {
+        "normalize_ms": 2072.86,
+        "governance_ms": 160.73,
+        "permissions_ms": 61.86,
+        "route_ms": 0.84,
+        "slow_path_ms": 2585.86,
+        "store_ms": 66.61,
+        "total_ms": 4887.06
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-02",
+      "text": "Show my open work packages sorted by due date",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_my_open_work_packages_sorted_by_due_date",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "filters": [
+                {
+                  "field": "assigneeOrGroup",
+                  "operator": "=",
+                  "values": [
+                    "me"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "filters": [
+                {
+                  "field": "status",
+                  "operator": "o",
+                  "values": []
+                }
+              ]
+            }
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "sort_by": {
+                "field": "dueDate",
+                "direction": "asc"
+              }
+            }
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 4482.34,
+      "log": {
+        "normalize_ms": 2034.84,
+        "governance_ms": 24.72,
+        "permissions_ms": 67.43,
+        "route_ms": 0.51,
+        "slow_path_ms": 2399.13,
+        "store_ms": 19.98,
+        "total_ms": 4479.32
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-03",
+      "text": "Set up a triage view: open work packages grouped by priority, newest first",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_triage_view",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "filters": [
+                {
+                  "field": "status",
+                  "operator": "o",
+                  "values": []
+                }
+              ]
+            }
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "group_by": "priority"
+            }
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "sort_by": {
+                "field": "createdAt",
+                "direction": "desc"
+              }
+            }
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 3938.26,
+      "log": {
+        "normalize_ms": 1986.34,
+        "governance_ms": 15.6,
+        "permissions_ms": 59.17,
+        "route_ms": 0.66,
+        "slow_path_ms": 1918.07,
+        "store_ms": 14.63,
+        "total_ms": 3935.42
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-04",
+      "text": "Hide the author and the type columns",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 502,
+      "status": null,
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": "{\"error\":{\"code\":\"NORMALIZATION_ERROR\",\"message\":\"Intent normalization failed\"}}",
+      "bucket": "error",
+      "path": "unknown",
+      "client_ms": 1928.33,
+      "log": null,
+      "warnings": [
+        "WARNING llm_provider_failed {'provider': 'gemini', 'model': 'gemini-3.5-flash-lite', 'error': 'HTTPStatusError', 'status_code': 503, 'cooldown_seconds': 60.0}"
+      ]
+    },
+    {
+      "id": "K-05",
+      "text": "A planning view with the start date and due date columns, sorted by due date",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_planning_view_sorted_by_due_date",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_column_visibility",
+            "target": "startDate",
+            "value": true
+          },
+          {
+            "action": "set_column_visibility",
+            "target": "dueDate",
+            "value": true
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "sort_by": {
+                "field": "dueDate",
+                "direction": "asc"
+              }
+            }
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 9718.72,
+      "log": {
+        "normalize_ms": 1884.85,
+        "governance_ms": 13.47,
+        "permissions_ms": 79.9,
+        "route_ms": 0.44,
+        "slow_path_ms": 7727.99,
+        "store_ms": 87.74,
+        "total_ms": 9714.64
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-06",
+      "text": "Clean up the overview: hide the news and members widgets",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_hide_news_and_members_widgets",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "toggle_visibility",
+            "target": "#grids-widgets-news-box",
+            "value": false
+          },
+          {
+            "action": "toggle_visibility",
+            "target": "#grids-widgets-members-box",
+            "value": false
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 8773.75,
+      "log": {
+        "normalize_ms": 6614.28,
+        "governance_ms": 18.18,
+        "permissions_ms": 75.9,
+        "route_ms": 0.59,
+        "slow_path_ms": 2125.25,
+        "store_ms": 12.79,
+        "total_ms": 8771.24
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-07",
+      "text": "Review what changed this week, grouped by assignee",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_review_what_changed_this_week_grouped_by_assignee",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "filters": [
+                {
+                  "field": "updatedAt",
+                  "operator": ">t-",
+                  "values": [
+                    "7"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "group_by": "assignee"
+            }
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 4039.48,
+      "log": {
+        "normalize_ms": 1994.82,
+        "governance_ms": 11.63,
+        "permissions_ms": 277.88,
+        "route_ms": 0.55,
+        "slow_path_ms": 2014.3,
+        "store_ms": 15.24,
+        "total_ms": 4036.67
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-08",
+      "text": "Put the project description at the top and hide the news widget",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_put_project_description_at_the_top_and_hide_news",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "move_widget",
+            "target": "project_description",
+            "value": "top"
+          },
+          {
+            "action": "toggle_visibility",
+            "target": "#grids-widgets-news-box",
+            "value": false
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "partial",
+      "path": "slow_path",
+      "client_ms": 8702.59,
+      "log": {
+        "normalize_ms": 2553.54,
+        "governance_ms": 12.98,
+        "permissions_ms": 110.16,
+        "route_ms": 0.35,
+        "slow_path_ms": 6047.32,
+        "store_ms": 83.76,
+        "total_ms": 8698.1
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-09",
+      "text": "Show what's due this week on a calendar",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_due_this_week_on_calendar",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "filters": [
+                {
+                  "field": "dueDate",
+                  "operator": "w",
+                  "values": []
+                }
+              ]
+            }
+          },
+          {
+            "action": "select_view",
+            "target": "work_packages",
+            "value": "calendar"
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 3444.44,
+      "log": {
+        "normalize_ms": 1835.75,
+        "governance_ms": 11.34,
+        "permissions_ms": 66.08,
+        "route_ms": 0.62,
+        "slow_path_ms": 1509.82,
+        "store_ms": 82.65,
+        "total_ms": 3440.37
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-10",
+      "text": "Show everyone's closed work packages grouped by version",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_closed_work_packages_grouped_by_version",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "remove_filters": [
+                "assigneeOrGroup"
+              ]
+            }
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "filters": [
+                {
+                  "field": "status",
+                  "operator": "c",
+                  "values": []
+                }
+              ]
+            }
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "group_by": "version"
+            }
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 7802.05,
+      "log": {
+        "normalize_ms": 4490.17,
+        "governance_ms": 11.52,
+        "permissions_ms": 59.16,
+        "route_ms": 0.34,
+        "slow_path_ms": 3284.38,
+        "store_ms": 13.35,
+        "total_ms": 7799.86
+      },
+      "warnings": []
+    }
+  ]
+}

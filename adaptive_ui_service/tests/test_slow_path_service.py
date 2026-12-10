@@ -368,3 +368,279 @@ def test_known_panels_and_views_can_still_be_adapted(
 
     assert show_news.ui_change["value"] is True
     assert calendar.ui_change["value"] == "gantt"
+
+
+# Composite views (T4.4)
+
+MY_TASKS = Capability(
+    capability_id="query_filter_assigned_to_me",
+    name="Show only my work packages",
+    description="Filter the work-package list to work packages assigned to me.",
+    category="work_package_query",
+    required_permissions=["view_work_packages"],
+    ui_change={
+        "action": "set_query",
+        "target": "work_packages",
+        "value": {
+            "filters": [{"field": "assigneeOrGroup", "operator": "=", "values": ["me"]}]
+        },
+    },
+)
+
+
+def _composite_manifest(capabilities: list[Capability]) -> dict[str, Capability]:
+    return {
+        **_manifest(capabilities),
+        MY_TASKS.capability_id: MY_TASKS,
+        PANEL.capability_id: PANEL,
+    }
+
+
+def test_a_composite_combines_steps_into_one_change(
+    capabilities: list[Capability],
+) -> None:
+    proposal = slow_path_service.build_composite(
+        {
+            "name": "Focus on my work",
+            "steps": [
+                {"capability_id": "query_filter_assigned_to_me"},
+                {"capability_id": "column_hide_assignee", "target": "author"},
+                {"capability_id": "widget_move_project_summary"},
+            ],
+        },
+        _composite_manifest(capabilities),
+        {"column_hide_assignee"},
+    )
+
+    assert proposal.capability_id == "composite_focus_on_my_work"
+    assert proposal.name == "Focus on my work"
+    assert proposal.description == (
+        "Show only my work packages; Hide the Assignee column; "
+        "Move the project summary widget"
+    )
+    assert proposal.category == "composite"
+    # Every permission any step needs.
+    assert proposal.required_permissions == ["manage_dashboards", "view_work_packages"]
+    assert proposal.ui_change == {
+        "action": "composite",
+        "target": "view",
+        "value": [
+            MY_TASKS.ui_change,
+            {"action": "set_column_visibility", "target": "author"},
+            {"action": "move_widget", "target": "project_summary"},
+        ],
+    }
+
+
+def test_a_composite_of_one_distinct_step_is_that_step(
+    capabilities: list[Capability],
+) -> None:
+    proposal = slow_path_service.build_composite(
+        {
+            "name": "Mine",
+            "steps": [
+                {"capability_id": "query_filter_assigned_to_me"},
+                {"capability_id": "query_filter_assigned_to_me"},
+            ],
+        },
+        _composite_manifest(capabilities),
+        set(),
+    )
+
+    assert proposal == MY_TASKS
+
+
+@pytest.mark.parametrize(
+    ("steps", "message"),
+    [
+        ([{"capability_id": "column_hide_assignee"}], "2 to 8"),
+        ([{"capability_id": "column_hide_assignee"}] * 9, "2 to 8"),
+        (
+            [{"capability_id": "column_hide_assignee"}, {"capability_id": "nope"}],
+            "Step 2: unknown",
+        ),
+        (
+            [
+                {"capability_id": "column_hide_assignee"},
+                {"capability_id": "time_chart_group_by_month"},
+            ],
+            "Step 2: .* cannot apply",
+        ),
+        (
+            [
+                {"capability_id": "column_hide_assignee", "target": "type"},
+                {"capability_id": "column_show_status"},
+            ],
+            "Step 1: .*before using it",
+        ),
+        (
+            [
+                {"capability_id": "column_show_status"},
+                {"capability_id": "widget_hide_news", "target": "#results-table"},
+            ],
+            "Step 2: .*not something the page",
+        ),
+    ],
+    ids=[
+        "one-step",
+        "too-many",
+        "unknown",
+        "not-applicable",
+        "not-read",
+        "invented-target",
+    ],
+)
+def test_invalid_composites_explain_the_problem(
+    capabilities: list[Capability], steps: list[dict], message: str
+) -> None:
+    with pytest.raises(slow_path_service.ProposalError, match=message):
+        slow_path_service.build_composite(
+            {"name": "A view", "steps": steps},
+            _composite_manifest(capabilities),
+            {"widget_hide_news"},
+        )
+
+
+@pytest.mark.asyncio
+async def test_the_model_can_compose_a_view(
+    model, capabilities: list[Capability]
+) -> None:
+    scripted = model(
+        _turn(
+            (
+                "compose_view",
+                {
+                    "name": "Status and Gantt",
+                    "steps": [
+                        {"capability_id": "column_show_status"},
+                        {"capability_id": "view_switch_to_gantt"},
+                    ],
+                },
+            )
+        )
+    )
+
+    proposal = await _synthesize(capabilities)
+
+    assert proposal is not None
+    assert proposal.ui_change["action"] == "composite"
+    assert len(proposal.ui_change["value"]) == 2
+    assert len(scripted.requests) == 1
+    tools = {tool["function"]["name"] for tool in scripted.requests[0]["tools"]}
+    assert "compose_view" in tools
+
+
+def test_a_move_in_a_composite_says_where_the_widget_goes(
+    capabilities: list[Capability],
+) -> None:
+    manifest = _composite_manifest(capabilities)
+    arguments = {
+        "name": "Summary last",
+        "steps": [
+            {"capability_id": "widget_move_project_summary", "value": "bottom"},
+            {"capability_id": "column_show_status"},
+        ],
+    }
+
+    proposal = slow_path_service.build_composite(
+        arguments, manifest, {"widget_move_project_summary"}
+    )
+
+    assert proposal.ui_change["value"][0] == {
+        "action": "move_widget",
+        "target": "project_summary",
+        "value": "bottom",
+    }
+    arguments["steps"][0]["value"] = "sidebar"
+    with pytest.raises(slow_path_service.ProposalError, match="top, bottom"):
+        slow_path_service.build_composite(
+            arguments, manifest, {"widget_move_project_summary"}
+        )
+
+
+@pytest.mark.parametrize("position", ["top", "after:news"])
+def test_a_position_given_as_a_moves_target_becomes_its_value(
+    capabilities: list[Capability], position: str
+) -> None:
+    manifest = _composite_manifest(capabilities)
+    arguments = {
+        "name": "Summary first",
+        "steps": [
+            {"capability_id": "widget_move_project_summary", "target": position},
+            {"capability_id": "column_show_status"},
+        ],
+    }
+
+    proposal = slow_path_service.build_composite(
+        arguments, manifest, {"widget_move_project_summary"}
+    )
+
+    assert proposal.ui_change["value"][0] == {
+        "action": "move_widget",
+        "target": "project_summary",
+        "value": position,
+    }
+
+
+def test_the_model_sees_what_each_capability_does(
+    capabilities: list[Capability],
+) -> None:
+    message = json.loads(
+        slow_path_service._user_message("newest first", capabilities[:1], [])
+    )
+
+    listed = message["capabilities"][0]
+    assert listed["description"] == capabilities[0].description
+    assert listed["category"] == capabilities[0].category
+
+
+HIDE_TYPE_AND_STATUS = (
+    "compose_view",
+    {
+        "name": "Type and status hidden",
+        "steps": [
+            {"capability_id": "column_hide_assignee", "target": "type"},
+            {"capability_id": "column_hide_assignee", "target": "status"},
+        ],
+    },
+)
+
+
+async def _synthesize_several(capabilities: list[Capability]) -> Capability | None:
+    return await slow_path_service.synthesize(
+        "hide the type and status columns",
+        capabilities,
+        [],
+        _settings(),
+        several_changes=True,
+    )
+
+
+@pytest.mark.asyncio
+async def test_one_change_for_several_is_held_until_the_model_composes(
+    model, capabilities: list[Capability]
+) -> None:
+    scripted = model(_turn(GET_ASSIGNEE), _turn(HIDE_TYPE), _turn(HIDE_TYPE_AND_STATUS))
+
+    proposal = await _synthesize_several(capabilities)
+
+    assert proposal is not None
+    assert proposal.ui_change["action"] == "composite"
+    held = json.loads(scripted.requests[2]["messages"][-1]["content"])
+    assert held["status"] == "held"
+
+
+@pytest.mark.parametrize(
+    "answer", [_turn(HIDE_TYPE), _text("It is one change.")], ids=["repeats", "stops"]
+)
+@pytest.mark.asyncio
+async def test_a_held_change_is_kept_when_the_model_does_not_compose(
+    model, capabilities: list[Capability], answer: dict[str, Any]
+) -> None:
+    scripted = model(_turn(GET_ASSIGNEE), _turn(HIDE_TYPE), answer)
+
+    proposal = await _synthesize_several(capabilities)
+
+    assert proposal is not None
+    assert proposal.capability_id == "synthesized_column_hide_assignee_type"
+    assert len(scripted.requests) == 3

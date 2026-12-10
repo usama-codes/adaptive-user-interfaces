@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from typing import Literal
 
@@ -23,7 +24,20 @@ from adaptive_ui_service.app.services.widget_support import (
 )
 
 SLOW_PATH_PLACEHOLDER_MESSAGE = "slow path not available yet"
-NON_EXECUTABLE_ACTIONS = frozenset({"clarify", "unsupported"})
+# "compose": the request needs several changes, which only the slow path builds.
+NON_EXECUTABLE_ACTIONS = frozenset({"clarify", "unsupported", "compose"})
+
+# Words that join several changes in one request. Such a request never skips
+# the model, so one confident match cannot take only part of it.
+_SEVERAL_CHANGES = re.compile(
+    r"\b(and|then|plus|also|as well as)\b|[,;&+]|\b(mode|set ?up|layout|workspace)\b"
+    r"|\b(sorted|grouped|ordered|filtered) by\b",
+    re.IGNORECASE,
+)
+
+
+def names_several_changes(text: str) -> bool:
+    return _SEVERAL_CHANGES.search(text) is not None
 
 
 class RouteDecision(BaseModel):
@@ -57,6 +71,8 @@ def derive_query(intent: dict, query_text: str | None = None) -> str:
 def _intent_action(capability: Capability) -> str:
     action = str(capability.ui_change.get("action", ""))
     value = capability.ui_change.get("value")
+    if action == "composite":
+        return "compose"
     words = capability.capability_id.split("_")
     if value is False or action.startswith("hide"):
         return "hide"

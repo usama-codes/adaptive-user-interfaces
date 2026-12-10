@@ -124,6 +124,85 @@ Earlier runs on the same corpus:
 The variation comes from the language model and rate limits; direct fast-path
 cases never vary. The run above is the committed one.
 
+## Composite views (T4.4)
+
+10 requests that need several changes at once, in
+[`composite_cases.json`](../../adaptive_ui_service/tests/data/composite_cases.json).
+All run as the admin.
+
+| Case | Request | Required steps | Also allowed |
+|---|---|---|---|
+| K-01 | Focus mode for my overdue tasks | `query_filter_assigned_to_me`, `query_filter_overdue` | `query_sort_due_date`, `column_toggle_due_date`, `query_filter_open` |
+| K-02 | Show my open work packages sorted by due date | `query_filter_assigned_to_me`, `query_filter_open`, `query_sort_due_date` | `column_toggle_due_date` |
+| K-03 | Set up a triage view: open work packages grouped by priority, newest first | `query_filter_open`, `query_group_priority`, `query_sort_newest` | `column_toggle_priority`, `query_filter_everyone` |
+| K-04 | Hide the author and the type columns | `column_hide_author`, `column_hide_type` | — |
+| K-05 | A planning view with the start date and due date columns, sorted by due date | `column_show_start_date`, `column_toggle_due_date`, `query_sort_due_date` | `view_switch_to_list` |
+| K-06 | Clean up the overview: hide the news and members widgets | `widget_hide_news`, `widget_hide_members` | — |
+| K-07 | Review what changed this week, grouped by assignee | `query_filter_updated_recently`, `query_group_assignee` | `query_sort_recently_updated`, `column_toggle_assignee`, `query_filter_everyone` |
+| K-08 | Put the project description at the top and hide the news widget | `widget_move_project_description`, `widget_hide_news` | — |
+| K-09 | Show what's due this week on a calendar | `query_filter_due_this_week`, `view_switch_to_calendar` | `query_filter_assigned_to_me` |
+| K-10 | Show everyone's closed work packages grouped by version | `query_filter_everyone`, `query_filter_closed`, `query_group_version` | `column_show_version` |
+
+**Scoring** (`benchmark_pipeline --composite`):
+- **`correct`:** one stored change whose steps include every required step and
+  nothing outside the required and allowed lists.
+- **`partial`:** some required steps.
+- **`wrong_change`:** none of them.
+- **`missed`:** nothing stored.
+
+Steps are compared by their `ui_change`, so an adapted step counts when it equals the
+manifest's change.
+
+**Latency** is reported per case (`client_ms`) and per stage (`slow_path_ms` holds the
+model's composing turns) in `composite-results.json`, with p50 and p95 under
+`composite.latency_ms`.
+
+**First run** (before the fixes below): 4 correct, 2 partial and 4 missed; p50 7.2 s.
+- **K-05 and K-10:** Gemini rate limits (429). The slow path makes several model
+  calls per case.
+- **K-02** "Show my open work packages sorted by due date": the fast path matched
+  only the sort, because the several-changes check did not know "sorted by".
+- **K-01 and K-07:** the model picked one change, or none.
+- **K-08:** a move step could not say where the widget goes. The model put "top" in
+  the target and then moved the wrong widget.
+
+Fixes:
+- "sorted/grouped/ordered/filtered by" now counts as several changes.
+- When the model picks one change for such a request, the slow path is asked for a
+  composite, with a hint.
+- Move steps take a position as their value.
+
+**Second run** (`42caca91`): 4 correct, 1 partial and 5 missed. The model gave up
+on K-01, K-02, K-03 and K-10 ("the capabilities do not support combining multiple
+query modifications") and still put "top" in K-08's move target. Fixes:
+- The prompt offers three choices (compose, adapt one capability, refuse) and says
+  that filters, sorts and groupings stack. Filtering or sorting by a date is a view
+  change, not a data edit.
+- The model sees each capability's description and category, not just its name, so
+  "newest first" finds `query_sort_newest`.
+- A position sent as a move's target is moved into its value.
+
+**Third run** (`a9dc571c`, with those fixes): 9 correct, 1 `wrong_change`. K-08
+returned only the move. So when a request names several changes, the slow path now
+holds its first single-change proposal and asks the model once to compose; a repeated
+single change, or no answer, keeps the held one.
+
+**Latest run** (`77c444a9`, in `composite-results.json`, `--delay 10`):
+
+| Result | Cases |
+|---|---|
+| correct | K-01, K-02, K-03, K-05, K-06, K-07, K-08, K-09, K-10 (9) |
+| error | K-04: Gemini returned 503 (overloaded) during normalization |
+
+- **Permission violations:** 0.
+- **Latency:** p50 4.7 s, p95 9.3 s. On average 2.8 s goes to normalization and
+  3.3 s to the slow path.
+
+The saved file scores K-08 as `partial`, but it stored exactly the two required
+changes. The scorer compared the move step's position (`"value": "top"`) with the
+manifest's move capability, which has none. The scorer now ignores a move's
+position, and re-scoring the saved records gives the table above.
+
 ## Slow-path scope (T4.5)
 
 The widget applies five actions (`WIDGET_ACTIONS` in
@@ -134,7 +213,7 @@ apply that kind of change yet". Now neither path stores one.
 | Request | Before | Now |
 |---|---|---|
 | C-049 Change the project start date to January | the slow path adapted the chart's date range and stored it | the slow path is not shown that capability, and the prompt makes data edits out of scope: `fallback`, nothing stored |
-| Show the results table | the slow path proposed a panel that does not exist, and stored it | a target the page does not have is refused: `fallback`, nothing stored |
+| Show the results table | the slow path proposed a panel that does not exist, and stored it | a panel the page does not have is refused. In the live check the model instead read "table" as the work-package list and switched to the list view. That change can be applied, so it is stored |
 | 14 in-scope cases for capabilities the widget cannot apply (chart grouping and date range, the grouping row, expand/collapse, reordering sections, managing widgets and custom fields) | stored | `fallback` that names the capability; nothing stored, and the slow path does not run |
 | The 7 restricted cases among them, as the viewer | `rejected` | still `rejected`: permissions are checked first |
 
@@ -147,9 +226,30 @@ table) in `adaptive_ui_service/tests/test_intent.py`.
 for in-scope cases whose expected capability the widget cannot apply. Such a case
 is correct when the reply names the capability and nothing is stored.
 
-**Not yet re-run:** the full-pipeline numbers at the top are from before T4.5.
-Re-run step 4 below and commit `pipeline-results.json` to measure it (target:
-out-of-scope 12 / 12, C-028 still adapted).
+**Full-pipeline run after T4.5** (`pipeline-results.json`, commit `62349008`,
+2026-12-10, `gemini-3.5-flash-lite`, 4 s between cases). The
+numbers at the top of this page are the T3.9 run.
+
+| Measure | Result |
+|---|---:|
+| Baseline 18 | **18 / 18** |
+| All 60 | **58 / 60** |
+| Out-of-scope requests not applied | **12 / 12** (was 10 / 12) |
+| Not-applicable cases answered without storing | 13 / 14 |
+| Restricted requests rejected | 10 / 10 |
+| Permission violations | **0** |
+| Latency p50 / p95 | 101 / 4062 ms |
+
+The two misses:
+- **C-019** "Move the project summary widget to the sidebar": since T4.2 the reply
+  explains where widgets can go and nothing moves. That is intended, but the corpus
+  still expects the move.
+- **C-024** "weekly work graph please": the model went to the slow path, which tried a
+  made-up `#time-chart-panel-weekly` panel. The new target check refused it, so
+  nothing was stored, but the reply is the generic fallback instead of naming the
+  capability.
+
+C-028 ("need points on the table") is still matched correctly.
 
 ## Fast-path retrieval (T4.6)
 
@@ -252,3 +352,15 @@ No stack needed, only the index:
 .venv/bin/python -m scripts.build_index
 .venv/bin/python -m scripts.benchmark_fast_path --out docs/evaluation/fast-path-results.json
 ```
+
+### 6. Composite views
+
+Same setup as step 4:
+
+```bash
+E2E_VIEWER_TOKEN=<viewer token> \
+TEST_DATABASE_URL=postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5433/adaptive_ui_test \
+  .venv/bin/python -m scripts.benchmark_pipeline --composite --delay 10
+```
+
+It writes `docs/evaluation/composite-results.json`.

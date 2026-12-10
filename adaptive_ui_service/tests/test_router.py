@@ -4,6 +4,8 @@
 # This program is free software; you can redistribute it and/or modify it under
 # the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
 
+import pytest
+
 from adaptive_ui_service.app.models.capability import Capability
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
 from adaptive_ui_service.app.services import router
@@ -324,3 +326,50 @@ def test_a_slow_path_proposal_the_widget_cannot_apply_is_not_approved(
 
     assert decision.status == "fallback"
     assert decision.capability is None
+
+
+def test_a_compose_intent_goes_to_the_slow_path(capabilities: list[Capability]) -> None:
+    retriever = StubRetriever(
+        [ScoredCapability(capability=capabilities[0], score=0.95)]
+    )
+    fast_path = FastPathService(retriever=retriever, threshold=0.80, candidate_k=10)
+    compose = {**VALID_INTENT, "action": "compose", "target_capability_id": None}
+
+    decision = router.route(compose, _viewer(), fast_path, query_text="focus mode")
+
+    assert decision.status == "fallback"
+    assert router.wants_slow_path(decision)
+
+
+@pytest.mark.parametrize(
+    ("text", "several"),
+    [
+        ("show my overdue work packages sorted by due date, newest first", True),
+        ("hide the author and the type columns", True),
+        ("focus mode for my overdue tasks", True),
+        ("set up a planning view", True),
+        ("Hide the Status column", False),
+        ("Switch work packages to Gantt view", False),
+        ("show my open work packages sorted by due date", True),
+        # Costs one model call; the model still picks the single grouping.
+        ("Display the timeline grouped by month", True),
+        ("Group the work chart by week", False),
+        ("Move the project summary widget to the bottom", False),
+    ],
+)
+def test_requests_that_name_several_changes(text: str, several: bool) -> None:
+    assert router.names_several_changes(text) is several
+
+
+def test_a_composite_intent_is_named_compose(capabilities: list[Capability]) -> None:
+    composite = capabilities[0].model_copy(
+        update={
+            "ui_change": {
+                "action": "composite",
+                "target": "view",
+                "value": [capabilities[0].ui_change, capabilities[1].ui_change],
+            }
+        }
+    )
+
+    assert router.intent_for_capability(composite, 0.9)["action"] == "compose"
