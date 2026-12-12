@@ -1,0 +1,60 @@
+# Dependency review configuration.
+#
+# frontend/package-lock.json is OpenProject's own lockfile, first tracked in
+# T5.1 (#95). These advisories were already in upstream OpenProject's frontend
+# packages when it was added, so they are allowed. Any other advisory still
+# fails the check. Upgrading the packages and emptying this list is tracked in #96.
+allow-ghsas:
+  # @angular/router
+  - GHSA-57xq-rjx2-v5xh  # high
+  - GHSA-62vg-58rm-qff7  # high
+  # @modelcontextprotocol/server
+  - GHSA-46jr-4wx8-v453  # high
+  - GHSA-f897-62hf-6gxq  # high
+  - GHSA-jm63-cq47-j5jp  # high
+  - GHSA-rvq5-wwqv-78pq  # moderate
+  # @vitest/browser
+  - GHSA-p458-7748-mcp3  # moderate
+  # @vitest/mocker
+  - GHSA-qxg6-89mg-rqv8  # moderate
+  - GHSA-xp26-3454-mjgp  # moderate
+  # @vitest/ui
+  - GHSA-p458-7748-mcp3  # moderate
+  # cross-spawn
+  - GHSA-ghv9-86vm-4v8m  # critical
+  - GHSA-m6qr-m48x-3xhh  # high
+  - GHSA-w3gc-668g-rf8f  # high
+  # css-what
+  - GHSA-2xp8-p559-r942  # moderate
+  - GHSA-4x64-245j-54h4  # moderate
+  - GHSA-9j36-46c5-8qff  # moderate
+  # fast-uri
+  - GHSA-333x-w4r6-6crp  # low
+  - GHSA-w74x-v6f9-j3xg  # moderate
+  - GHSA-wjr9-j795-jxcr  # moderate
+  - GHSA-xhq7-xmqj-769h  # low
+  # follow-redirects
+  - GHSA-8r9p-f939-6h3c  # high
+  - GHSA-mrwp-f3q8-3g9p  # high
+  - GHSA-q3jh-wrc6-jgq8  # high
+  # glob
+  - GHSA-3g3m-2fjr-6pw4  # moderate
+  - GHSA-c6wh-w8c3-cv3g  # moderate
+  - GHSA-qxr8-q827-836c  # moderate
+  # i18next
+  - GHSA-6jcc-5g8w-32mx  # moderate
+  # image-size
+  - GHSA-w3rx-r6r6-pgpr  # high
+  # minimatch
+  - GHSA-c859-jr93-m5j4  # moderate
+  - GHSA-g3hv-75wg-m249  # moderate
+  # qs
+  - GHSA-6pq8-jhm2-2vcw  # moderate
+  # vite
+  - GHSA-587h-7wmj-h5pm  # high
+  - GHSA-698v-4r3x-3vcv  # moderate
+  - GHSA-9jrq-w75r-8gcw  # low
+  - GHSA-r825-w8mm-5pxw  # moderate
+  - GHSA-rq7h-c2jc-7f22  # moderate
+  # ws
+  - GHSA-37g9-w4hg-h9qr  # high
