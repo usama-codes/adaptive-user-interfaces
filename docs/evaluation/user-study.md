@@ -156,6 +156,13 @@ It holds **no page content and no chat text**.
 Restart OpenProject with the other value between a participant's two
 conditions. Export and then clear after every session.
 
+`scripts/check_study_records.py` checks the exports of a session before they
+are used. It reports a missing or repeated task, a condition that wasn't
+exported, the same task set in both conditions, assistant activity in the plain
+condition and a task marked done after the 4-minute limit. It also prints the
+per-task table and the SUS scores. Recruitment, ids and the session schedule
+are in [recruitment.md](recruitment.md).
+
 ## 5. SUS questionnaire
 
 After each condition the participant rates each statement from 1 (strongly
