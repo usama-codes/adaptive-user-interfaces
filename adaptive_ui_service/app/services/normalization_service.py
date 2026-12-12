@@ -22,6 +22,7 @@ from adaptive_ui_service.app.services import llm_providers
 SCHEMA_PATH = Path(__file__).resolve().parents[2] / "schemas" / "intent.json"
 TOOL_NAME = "normalize_intent"
 FALLBACK_MESSAGE = "I couldn't understand that request. Try rephrasing."
+BUSY_MESSAGE = "The assistant is busy right now. Try again in a moment."
 EXECUTABLE_ACTIONS = frozenset({"move", "hide", "show", "reorder"})
 
 
@@ -191,6 +192,17 @@ def _fallback_intent(
     return fallback
 
 
+def busy_intent() -> dict:
+    """The intent returned when no language-model provider answered."""
+    return {
+        "action": "unsupported",
+        "target_capability_id": None,
+        "destination": None,
+        "confidence": 0.0,
+        "clarification_question": None,
+    }
+
+
 def _has_text(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
@@ -272,8 +284,7 @@ async def normalize_intent(raw_text: str, user_context: dict) -> dict:
                 user_content=user_content,
                 tools=tools,
                 validator=validator,
-                max_retries=settings.intent_validation_max_retries,
-                default_timeout=settings.gemini_timeout,
+                settings=settings,
             )
         except (httpx.HTTPError, ValueError, exceptions.NormalizationError) as error:
             last_error = error
@@ -290,7 +301,9 @@ async def normalize_intent(raw_text: str, user_context: dict) -> dict:
             confidence_threshold=settings.intent_confidence_threshold,
         )
 
-    raise exceptions.NormalizationError() from last_error
+    raise llm_providers.LlmUnavailableError(
+        "No language-model provider answered"
+    ) from last_error
 
 
 async def _normalize_with_provider(
@@ -299,8 +312,7 @@ async def _normalize_with_provider(
     user_content: str,
     tools: list[dict],
     validator: Draft202012Validator,
-    max_retries: int,
-    default_timeout: float,
+    settings: config.Settings,
 ) -> dict:
     """Ask one provider for a schema-valid intent.
 
@@ -316,8 +328,10 @@ async def _normalize_with_provider(
         "type": "function",
         "function": {"name": TOOL_NAME},
     }
-    headers = {"Authorization": f"Bearer {provider.api_key.get_secret_value()}"}
-    timeout = provider.timeout if provider.timeout is not None else default_timeout
+    timeout = (
+        provider.timeout if provider.timeout is not None else settings.gemini_timeout
+    )
+    max_retries = settings.intent_validation_max_retries
 
     async with httpx.AsyncClient(timeout=timeout) as client:
         for retry_count in range(max_retries + 1):
@@ -327,12 +341,9 @@ async def _normalize_with_provider(
                 "tools": tools,
                 "tool_choice": tool_choice,
             }
-            response = await client.post(
-                provider.endpoint,
-                headers=headers,
-                json=request_body,
+            response = await llm_providers.post_chat(
+                client, provider, request_body, settings
             )
-            response.raise_for_status()
             payload = response.json()
 
             arguments = _extract_tool_arguments(payload)

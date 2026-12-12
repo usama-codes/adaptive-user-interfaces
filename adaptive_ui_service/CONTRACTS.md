@@ -301,6 +301,13 @@ Status values:
   clarifying question, which is the `message`, or the request matched a capability
   the widget cannot apply (see "Changes the widget can apply" below). With `SLOW_PATH_ENABLED=false`, a
   fast-path miss returns `"slow path not available yet"`. `capability` is `null`.
+  When no language-model provider answers, even after retries and fallback
+  providers (T5.4), the response is `fallback` with `message`
+  `"The assistant is busy right now. Try again in a moment."` and `intent`
+  `{"action": "unsupported", "target_capability_id": null, "destination": null,
+  "confidence": 0.0, "clarification_question": null}`. Nothing is stored. If the
+  fast path already found a single change and only the composite check on the slow
+  path is busy, that single change is kept.
 - `rejected`: governance rejected the proposal (every candidate failed gate 1 or 2,
   or the confident match or a slow-path proposal failed a gate); `capability` is
   `null`, the forbidden capability is never exposed, and nothing is stored.
@@ -382,21 +389,25 @@ An out-of-scope request gets the standard `fallback` and nothing is stored.
 
 An invalid tool call is sent back to the model with the reason. The loop ends after
 `SLOW_PATH_MAX_RETRIES` (default `3`) retries, `SLOW_PATH_MAX_TURNS` (default `6`)
-model calls, a reply without a tool call, or no provider answering; then the response
-is the standard `fallback`. A proposal goes through all three governance gates like a
+model calls, or a reply without a tool call; then the response is the standard
+`fallback`. When no provider answers, the loop returns the proposal it holds, if
+any, or else the response says the assistant is busy, as above. A proposal goes through all three governance gates like a
 fast-path match, so it can be `rejected`, and the response has the same structure as a
-fast-path response. The model calls use the provider fallback described under
-normalization.
+fast-path response. The model calls use the retries and provider fallback described under
+normalization in the root `CONTRACTS.md`.
 
 Stage errors flow through the global error handler: `SESSION_NOT_FOUND` (`401`),
 `OPENPROJECT_AUTH_ERROR` (`401`), `VALIDATION_ERROR` / `INTENT_VALIDATION_ERROR` (`422`),
 `PROJECT_REQUIRED` (`422`, an approved change but no project to store it in),
-`OPENPROJECT_API_ERROR` / `NORMALIZATION_ERROR` (`502`), `DIFF_WRITE_CONFLICT`
+`OPENPROJECT_API_ERROR` / `NORMALIZATION_ERROR` (`502`; normalization only raises it
+when no provider is configured), `DIFF_WRITE_CONFLICT`
 (`409`, another change for the same project was stored at the same time; retry),
 and `INTERNAL_ERROR` (`500`).
 Per-stage latencies (`session_ms`, `normalize_ms`, `governance_ms`,
-`permissions_ms`, `route_ms`, `store_ms`, `total_ms`) and the stored
-`version_id` are logged via `loguru`.
+`permissions_ms`, `route_ms`, `store_ms`, `total_ms`), the stored
+`version_id`, the providers that answered (`llm_providers`, one per model call) and
+the retries they took (`llm_retries`) are logged via `loguru` in
+`intent_pipeline_completed`, or in `intent_assistant_busy` when no provider answered.
 
 ## Diff store (T3.4)
 

@@ -199,7 +199,7 @@ async def test_timeouts_and_server_errors_fall_through_to_the_last_provider(
 
 @pytest.mark.asyncio
 @respx.mock
-async def test_all_providers_failing_is_a_normalization_error(use_settings) -> None:
+async def test_all_providers_failing_means_no_provider_answered(use_settings) -> None:
     use_settings()
     respx.post(GEMINI_URL).mock(return_value=httpx.Response(429))
     respx.post(GROQ_URL).mock(return_value=httpx.Response(403))
@@ -207,7 +207,7 @@ async def test_all_providers_failing_is_a_normalization_error(use_settings) -> N
         return_value=httpx.Response(200, json={"choices": []})
     )
 
-    with pytest.raises(exceptions.NormalizationError):
+    with pytest.raises(llm_providers.LlmUnavailableError):
         await _normalize()
 
 
@@ -216,12 +216,12 @@ async def test_all_providers_failing_is_a_normalization_error(use_settings) -> N
 async def test_when_all_providers_rest_the_first_to_recover_is_tried(
     use_settings,
 ) -> None:
-    use_settings(llm_providers=[])
+    use_settings(llm_providers=[], llm_max_retries=0)
     gemini = respx.post(GEMINI_URL).mock(
         side_effect=[httpx.Response(429), _ok()],
     )
 
-    with pytest.raises(exceptions.NormalizationError):
+    with pytest.raises(llm_providers.LlmUnavailableError):
         await _normalize()
     assert await _normalize() == INTENT
     assert gemini.call_count == 2
@@ -276,3 +276,143 @@ def test_cooldown_for_http_errors(response: httpx.Response, expected) -> None:
     error = httpx.HTTPStatusError("failed", request=request, response=response)
 
     assert llm_providers.cooldown_for(error, 60.0) == expected
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_rate_limit_then_success_retries_the_same_provider(
+    use_settings, llm_backoff_sleeps: list[float]
+) -> None:
+    settings = use_settings()
+    usage = llm_providers.start_request(settings)
+    gemini = respx.post(GEMINI_URL).mock(side_effect=[httpx.Response(429), _ok()])
+    groq = respx.post(GROQ_URL).mock(return_value=_ok())
+
+    assert await _normalize() == INTENT
+
+    assert gemini.call_count == 2
+    assert not groq.called
+    assert len(llm_backoff_sleeps) == 1
+    assert usage.providers == ["gemini"]
+    assert usage.retries == 1
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_unavailable_is_retried_like_a_rate_limit(use_settings) -> None:
+    use_settings()
+    gemini = respx.post(GEMINI_URL).mock(
+        side_effect=[httpx.Response(503), httpx.Response(503), _ok()]
+    )
+
+    assert await _normalize() == INTENT
+    assert gemini.call_count == 3
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_second_provider_answers_after_the_first_runs_out_of_retries(
+    use_settings,
+) -> None:
+    settings = use_settings(llm_max_retries=2)
+    usage = llm_providers.start_request(settings)
+    gemini = respx.post(GEMINI_URL).mock(return_value=httpx.Response(429))
+    groq = respx.post(GROQ_URL).mock(return_value=_ok())
+
+    assert await _normalize() == INTENT
+
+    assert gemini.call_count == 3
+    assert groq.call_count == 1
+    assert usage.providers == ["groq"]
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_every_provider_down_raises_after_retrying_each(use_settings) -> None:
+    use_settings(llm_max_retries=1)
+    routes = [
+        respx.post(url).mock(return_value=httpx.Response(503))
+        for url in (GEMINI_URL, GROQ_URL, OPENROUTER_URL)
+    ]
+
+    with pytest.raises(llm_providers.LlmUnavailableError):
+        await _normalize()
+    assert [route.call_count for route in routes] == [2, 2, 2]
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_errors_other_than_429_and_503_are_not_retried(use_settings) -> None:
+    use_settings()
+    gemini = respx.post(GEMINI_URL).mock(return_value=httpx.Response(500))
+    respx.post(GROQ_URL).mock(return_value=_ok())
+
+    await _normalize()
+
+    assert gemini.call_count == 1
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_backoff_doubles_with_jitter_up_to_the_cap(
+    use_settings, llm_backoff_sleeps: list[float]
+) -> None:
+    use_settings(
+        llm_providers=[],
+        llm_max_retries=4,
+        llm_retry_base_seconds=1,
+        llm_retry_max_delay_seconds=4,
+        llm_retry_budget_seconds=60,
+    )
+    respx.post(GEMINI_URL).mock(return_value=httpx.Response(429))
+
+    with pytest.raises(llm_providers.LlmUnavailableError):
+        await _normalize()
+
+    ceilings = [1, 2, 4, 4]
+    assert len(llm_backoff_sleeps) == len(ceilings)
+    for delay, ceiling in zip(llm_backoff_sleeps, ceilings, strict=True):
+        assert ceiling / 2 <= delay <= ceiling
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_retry_after_is_honoured_when_it_fits(
+    use_settings, llm_backoff_sleeps: list[float]
+) -> None:
+    use_settings()
+    respx.post(GEMINI_URL).mock(
+        side_effect=[httpx.Response(429, headers={"Retry-After": "2"}), _ok()]
+    )
+
+    assert await _normalize() == INTENT
+    assert llm_backoff_sleeps == [2.0]
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_retries_stop_when_the_request_budget_is_spent(
+    use_settings, llm_backoff_sleeps: list[float]
+) -> None:
+    settings = use_settings(llm_retry_base_seconds=1, llm_retry_budget_seconds=0.1)
+    llm_providers.start_request(settings)
+    gemini = respx.post(GEMINI_URL).mock(return_value=httpx.Response(429))
+    groq = respx.post(GROQ_URL).mock(return_value=_ok())
+
+    assert await _normalize() == INTENT
+
+    assert gemini.call_count == 1
+    assert groq.call_count == 1
+    assert llm_backoff_sleeps == []
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_the_slow_path_client_retries_too(use_settings) -> None:
+    settings = use_settings(llm_providers=[])
+    gemini = respx.post(GEMINI_URL).mock(
+        side_effect=[httpx.Response(429), httpx.Response(200, json={"id": "x"})]
+    )
+
+    assert await llm_providers.complete_chat(settings, {"messages": []}) == {"id": "x"}
+    assert gemini.call_count == 2
