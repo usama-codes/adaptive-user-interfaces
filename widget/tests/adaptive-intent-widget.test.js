@@ -1612,14 +1612,21 @@ const SIGNAL_DEFAULT_QUERY = {
 const HIDE_AUTHOR = { action: "set_column_visibility", target: "author", value: false };
 
 function tableWithColumns(columns) {
-  return `?query_props=${encodeURIComponent(JSON.stringify({ c: columns }))}`;
+  return tableWithProps({ c: columns });
+}
+
+function tableWithProps(props) {
+  return `?query_props=${encodeURIComponent(JSON.stringify(props))}`;
 }
 
 function signalFetch({ calls = [], active = chain(), accepted } = {}) {
   const page = pageFetch({
     calls,
     active,
-    api: { "/api/v3/projects/7/queries/default": SIGNAL_DEFAULT_QUERY },
+    api: {
+      "/api/v3/projects/7/queries/default": SIGNAL_DEFAULT_QUERY,
+      "/api/v3/queries/form": QUERY_FORM,
+    },
   });
 
   return async (url, options = {}) => {
@@ -1632,12 +1639,15 @@ function signalFetch({ calls = [], active = chain(), accepted } = {}) {
   };
 }
 
-async function visitTable(storage, { columns = ["id", "subject", "status"], ...options } = {}) {
+async function visitTable(
+  storage,
+  { columns = ["id", "subject", "status"], props, ...options } = {}
+) {
   const widget = createWidget(signalFetch(options), {
     projectId: "7",
     userAssertion: SIGNED_USER,
     pathname: "/projects/demo/work_packages",
-    search: tableWithColumns(columns),
+    search: tableWithProps(props ?? { c: columns }),
     storage,
   });
   await settle();
@@ -1680,9 +1690,9 @@ test("signals stay in the browser and hold counts per visit, not table contents"
   await visitTable(storage, { calls });
 
   const stored = JSON.parse(storage.getItem(SIGNAL_KEY));
-  assert.deepEqual(Object.keys(stored), ["visits", "hidden", "snoozed"]);
+  assert.deepEqual(Object.keys(stored), ["visits", "seen", "snoozed"]);
   assert.equal(stored.visits.length, 1);
-  assert.deepEqual(stored.hidden, { author: stored.visits });
+  assert.deepEqual(stored.seen, { "column_hidden:author": stored.visits });
   assert.ok(calls.every((call) => !call.url.startsWith("http") || /\/(session|diffs\/active)/.test(call.url)));
 });
 
@@ -1732,7 +1742,7 @@ test("accepting sends the signal and applies the change the service approved", a
   assert.ok(messageTexts(widget).some((text) => text.startsWith("Done: Hide the Author column")));
   assert.equal(openSuggestion(widget), null);
   assert.equal(widget.launcher.dataset.suggestion, undefined);
-  assert.equal(JSON.parse(storage.getItem(SIGNAL_KEY)).hidden.author, undefined);
+  assert.equal(JSON.parse(storage.getItem(SIGNAL_KEY)).seen["column_hidden:author"], undefined);
 });
 
 test("a column the assistant already hides is not offered again", async () => {
@@ -1761,7 +1771,7 @@ test("a rejected acceptance shows the reason and stores nothing in the page", as
   assert.ok(
     messageTexts(widget).includes("You do not have permission to perform this action.")
   );
-  assert.ok(JSON.parse(storage.getItem(SIGNAL_KEY)).snoozed.author > Date.now());
+  assert.ok(JSON.parse(storage.getItem(SIGNAL_KEY)).snoozed["column_hidden:author"] > Date.now());
 });
 
 test("not now closes the suggestion and does not ask again for a week", async () => {
@@ -1814,6 +1824,166 @@ test("nothing is recorded without a signed user or when the page turns signals o
   await settle();
 
   assert.equal(storage.length, 0);
+});
+
+// More implicit signals (T5.2)
+
+const SIGNAL_COLUMNS = ["id", "subject", "status", "author"];
+const ASSIGNED_TO_ME = { n: "assigneeOrGroup", o: "=", v: ["me"] };
+
+function tableProps(extra = {}) {
+  return { c: SIGNAL_COLUMNS, f: [], t: "", g: "", ...extra };
+}
+
+test("filtering to assigned to me on 3 of 5 visits is offered, never applied", async () => {
+  const storage = new FakeStorage();
+  const calls = [];
+  const mine = { props: tableProps({ f: [ASSIGNED_TO_ME] }), calls };
+  const everyone = { props: tableProps(), calls };
+
+  await visitTable(storage, mine);
+  await visitTable(storage, everyone);
+  assert.equal(openSuggestion(await visitTable(storage, mine)), null);
+  await visitTable(storage, everyone);
+  const widget = await visitTable(storage, mine);
+
+  assert.equal(
+    openSuggestion(widget).findByClass("aiw-suggestion-text").textContent,
+    "You filtered the table to only work assigned to you on 3 of your last 5 visits. " +
+      "Show only work assigned to you every time?"
+  );
+  assert.equal(widget.root.findByClass("aiw-suggestion-accept").textContent, "Yes, every time");
+  assert.deepEqual(widget.visits, []);
+  assert.ok(calls.every((call) => !/\/(intent|suggestions\/accept)$/.test(call.url)));
+});
+
+test("accepting a filter suggestion stores and applies the set_query change", async () => {
+  const storage = new FakeStorage();
+  const calls = [];
+  const props = tableProps({ f: [ASSIGNED_TO_ME] });
+  const accepted = approvedIntent(MY_TASKS, "Show only my work packages");
+  await visitTable(storage, { props });
+  await visitTable(storage, { props });
+  const widget = await visitTable(storage, { props, calls, accepted });
+
+  await click(widget, "aiw-suggestion-accept");
+
+  const accept = calls.find((call) => call.url.endsWith("/suggestions/accept"));
+  assert.deepEqual(JSON.parse(accept.body).signal, {
+    type: "filter_applied",
+    field: "assigneeOrGroup",
+    operator: "=",
+    values: ["me"],
+    occurrences: 3,
+    visits: 3,
+  });
+  assert.ok(messageTexts(widget).some((text) => text.startsWith("Done: Show only my work packages")));
+  assert.equal(JSON.parse(storage.getItem(SIGNAL_KEY)).seen["filter:assigneeOrGroup:=:me"], undefined);
+});
+
+test("a column added by hand is offered as a show suggestion", async () => {
+  const storage = new FakeStorage();
+  const calls = [];
+  const columns = [...SIGNAL_COLUMNS, "storyPoints"];
+  const accepted = approvedIntent(
+    { action: "set_column_visibility", target: "storyPoints", value: true },
+    "Show the Story Points column"
+  );
+  await visitTable(storage, { columns });
+  await visitTable(storage, { columns });
+  const widget = await visitTable(storage, { columns, calls, accepted });
+
+  assert.equal(
+    openSuggestion(widget).findByClass("aiw-suggestion-text").textContent,
+    "You added the Story points column on 3 of your last 3 visits. Show it for you?"
+  );
+  assert.equal(widget.root.findByClass("aiw-suggestion-accept").textContent, "Show it");
+
+  await click(widget, "aiw-suggestion-accept");
+
+  const accept = calls.find((call) => call.url.endsWith("/suggestions/accept"));
+  assert.deepEqual(JSON.parse(accept.body).signal, {
+    type: "column_shown",
+    column: "storyPoints",
+    occurrences: 3,
+    visits: 3,
+  });
+});
+
+test("a sort order and a grouping chosen by hand are offered", async () => {
+  const sorted = new FakeStorage();
+  const bySort = { props: tableProps({ t: "dueDate:asc,id:asc" }) };
+  await visitTable(sorted, bySort);
+  await visitTable(sorted, bySort);
+  const sortWidget = await visitTable(sorted, bySort);
+
+  assert.equal(
+    openSuggestion(sortWidget).findByClass("aiw-suggestion-text").textContent,
+    "You sorted the table by due date on 3 of your last 3 visits. Sort it that way every time?"
+  );
+
+  const grouped = new FakeStorage();
+  const byStatus = { props: tableProps({ g: "status" }) };
+  await visitTable(grouped, byStatus);
+  await visitTable(grouped, byStatus);
+  const groupWidget = await visitTable(grouped, byStatus);
+
+  assert.equal(
+    openSuggestion(groupWidget).findByClass("aiw-suggestion-text").textContent,
+    "You grouped the table by status on 3 of your last 3 visits. Group it that way every time?"
+  );
+});
+
+test("not now on a query suggestion snoozes that change only", async () => {
+  const storage = new FakeStorage();
+  const props = tableProps({ g: "status" });
+  await visitTable(storage, { props });
+  await visitTable(storage, { props });
+  const widget = await visitTable(storage, { props });
+
+  await click(widget, "aiw-suggestion-dismiss");
+
+  assert.ok(messageTexts(widget).includes("OK. I won't ask about that grouping for a week."));
+  const stored = JSON.parse(storage.getItem(SIGNAL_KEY));
+  assert.ok(stored.snoozed["group:status"] > Date.now());
+  assert.deepEqual(Object.keys(stored.snoozed), ["group:status"]);
+});
+
+test("query changes the assistant made are not counted as the user's", async () => {
+  const storage = new FakeStorage();
+  const showStoryPoints = { action: "set_column_visibility", target: "storyPoints", value: true };
+  const active = chain(MY_TASKS, showStoryPoints);
+  const props = tableProps({ c: [...SIGNAL_COLUMNS, "storyPoints"], f: [ASSIGNED_TO_ME] });
+
+  await visitTable(storage, { props, active });
+  await visitTable(storage, { props, active });
+  const widget = await visitTable(storage, { props, active });
+
+  assert.equal(openSuggestion(widget), null);
+  assert.deepEqual(JSON.parse(storage.getItem(SIGNAL_KEY)).seen, {});
+});
+
+test("query changes no capability covers are not recorded", async () => {
+  const storage = new FakeStorage();
+  const props = tableProps({ f: [{ n: "type", o: "=", v: ["1"] }], t: "subject:asc", g: "category" });
+
+  await visitTable(storage, { props });
+
+  assert.deepEqual(JSON.parse(storage.getItem(SIGNAL_KEY)).seen, {});
+});
+
+test("columns counted by the T4.7 prototype keep counting", async () => {
+  const now = Date.now() - 60000;
+  const storage = new FakeStorage({
+    [SIGNAL_KEY]: JSON.stringify({ visits: [now, now + 1], hidden: { author: [now, now + 1] }, snoozed: {} }),
+  });
+
+  const widget = await visitTable(storage);
+
+  assert.equal(
+    openSuggestion(widget).findByClass("aiw-suggestion-text").textContent,
+    "You hid the Author column on 3 of your last 3 visits. Hide it for you?"
+  );
 });
 
 // Time chart and grouped tables (T5.1)
