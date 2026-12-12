@@ -7,13 +7,19 @@
 """Language-model providers for normalization and the slow path, tried in order.
 
 Every provider speaks the OpenAI-compatible chat completions API and must support
-forced tool calls (Gemini, Groq, OpenRouter and others do). When one is rate
-limited, out of quota or down, it rests for a while and the next one is used.
+forced tool calls (Gemini, Groq, OpenRouter and others do). A 429 or 503 is
+retried on the same provider with backoff while the request's retry budget
+lasts. When a provider is still rate limited, out of quota or down, it rests for
+a while and the next one is used.
 """
 
 from __future__ import annotations
 
+import asyncio
+import random
 import time
+from contextvars import ContextVar
+from dataclasses import dataclass, field
 from email.utils import parsedate_to_datetime
 from typing import Any
 
@@ -27,6 +33,45 @@ from adaptive_ui_service.app.models.llm_provider import LlmProvider
 # A rejected key or exhausted quota will not recover within a minute.
 AUTH_FAILURE_COOLDOWN_SECONDS = 600.0
 MAX_COOLDOWN_SECONDS = 3600.0
+RETRYABLE_STATUS_CODES = frozenset({429, 503})
+_sleep = asyncio.sleep
+
+
+@dataclass
+class LlmUsage:
+    """The model calls of one request: who answered, how many retries it took,
+    and until when a retry may still end."""
+
+    deadline: float
+    answers: list[tuple[str, int]] = field(default_factory=list)
+
+    @property
+    def providers(self) -> list[str]:
+        return [name for name, _retries in self.answers]
+
+    @property
+    def retries(self) -> int:
+        return sum(retries for _name, retries in self.answers)
+
+    def remaining_seconds(self) -> float:
+        return max(self.deadline - time.monotonic(), 0.0)
+
+
+_usage: ContextVar[LlmUsage | None] = ContextVar("llm_usage", default=None)
+
+
+def start_request(settings: Settings) -> LlmUsage:
+    """Give the current request a fresh retry budget and usage record."""
+    usage = LlmUsage(deadline=time.monotonic() + settings.llm_retry_budget_seconds)
+    _usage.set(usage)
+    return usage
+
+
+def _current_usage(settings: Settings) -> LlmUsage:
+    usage = _usage.get()
+    if usage is None:
+        return LlmUsage(deadline=time.monotonic() + settings.llm_retry_budget_seconds)
+    return usage
 
 
 def configured_providers(settings: Settings) -> list[LlmProvider]:
@@ -116,6 +161,66 @@ def cooldown_for(error: Exception, default_seconds: float) -> float | None:
     return None
 
 
+def _backoff_seconds(
+    response: httpx.Response, attempt: int, settings: Settings
+) -> float:
+    retry_after = _retry_after_seconds(response)
+    if retry_after is not None:
+        return retry_after
+    ceiling = min(
+        settings.llm_retry_max_delay_seconds,
+        settings.llm_retry_base_seconds * 2**attempt,
+    )
+    return ceiling / 2 + random.uniform(0, ceiling / 2)
+
+
+async def post_chat(
+    client: httpx.AsyncClient,
+    provider: LlmProvider,
+    body: dict[str, Any],
+    settings: Settings,
+) -> httpx.Response:
+    """POST one chat completion to `provider` and return its 2xx response.
+
+    A 429 or 503 is retried up to `llm_max_retries` times, waiting with
+    exponential backoff and jitter, or the provider's Retry-After, as long as
+    the wait is at most llm_retry_max_delay_seconds and ends within the
+    request's retry budget.
+    Any other error, or a retryable one that cannot wait, is raised.
+    """
+    usage = _current_usage(settings)
+    retries = 0
+    while True:
+        response = await client.post(
+            provider.endpoint,
+            headers={"Authorization": f"Bearer {provider.api_key.get_secret_value()}"},
+            json={**body, "model": provider.model},
+        )
+        if response.status_code in RETRYABLE_STATUS_CODES:
+            delay = _backoff_seconds(response, retries, settings)
+            if (
+                retries < settings.llm_max_retries
+                and delay <= settings.llm_retry_max_delay_seconds
+                and delay <= usage.remaining_seconds()
+            ):
+                retries += 1
+                logger.bind(
+                    provider=provider.name,
+                    model=provider.model,
+                    status_code=response.status_code,
+                    retry=retries,
+                    delay_seconds=round(delay, 3),
+                ).info("llm_provider_retry")
+                await _sleep(delay)
+                continue
+        response.raise_for_status()
+        usage.answers.append((provider.name, retries))
+        logger.bind(provider=provider.name, model=provider.model, retries=retries).info(
+            "llm_provider_answered"
+        )
+        return response
+
+
 class LlmUnavailableError(Exception):
     """Every configured provider failed or none is configured."""
 
@@ -153,16 +258,7 @@ async def complete_chat(settings: Settings, body: dict[str, Any]) -> dict[str, A
         )
         try:
             async with httpx.AsyncClient(timeout=timeout) as client:
-                response = await client.post(
-                    provider.endpoint,
-                    headers={
-                        "Authorization": (
-                            f"Bearer {provider.api_key.get_secret_value()}"
-                        )
-                    },
-                    json={**body, "model": provider.model},
-                )
-                response.raise_for_status()
+                response = await post_chat(client, provider, body, settings)
                 payload = response.json()
             if not isinstance(payload, dict):
                 raise ValueError("Chat completion response is not an object")

@@ -187,12 +187,13 @@ async def test_reply_without_a_tool_call_gives_up(
 
 
 @pytest.mark.asyncio
-async def test_no_provider_answering_gives_up(
+async def test_no_provider_answering_is_raised(
     model, capabilities: list[Capability]
 ) -> None:
     model(llm_providers.LlmUnavailableError("down"))
 
-    assert await _synthesize(capabilities) is None
+    with pytest.raises(llm_providers.LlmUnavailableError):
+        await _synthesize(capabilities)
 
 
 def _manifest(capabilities: list[Capability]) -> dict[str, Capability]:

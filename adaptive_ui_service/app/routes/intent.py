@@ -26,6 +26,7 @@ from adaptive_ui_service.app.models.retrieval import ScoredCapability
 from adaptive_ui_service.app.services import (
     diff_store_service,
     governance_service,
+    llm_providers,
     normalization_service,
     permissions_service,
 )
@@ -68,6 +69,25 @@ def _elapsed_ms(start_time: float) -> float:
     return round((time.perf_counter() - start_time) * 1000, 2)
 
 
+def _assistant_busy(
+    body: IntentRequest, user_id: int, llm_usage: llm_providers.LlmUsage, stage: str
+) -> IntentResponse:
+    """Every language-model provider failed: say so and store nothing."""
+    logger.bind(
+        session_id=body.session_id,
+        user_id=user_id,
+        stage=stage,
+        llm_providers=llm_usage.providers,
+        llm_retries=llm_usage.retries,
+    ).warning("intent_assistant_busy")
+    return IntentResponse(
+        status="fallback",
+        intent=normalization_service.busy_intent(),
+        capability=None,
+        message=normalization_service.BUSY_MESSAGE,
+    )
+
+
 def _build_user_context(capabilities: list[Capability]) -> dict[str, Any]:
     destinations = set(DEFAULT_DESTINATIONS) | set(widget_destinations())
     for capability in capabilities:
@@ -101,6 +121,8 @@ async def receive_intent(
     db: AsyncSession = Depends(dependencies.get_db_session),
 ) -> IntentResponse:
     pipeline_start = time.perf_counter()
+    settings = config.get_settings()
+    llm_usage = llm_providers.start_request(settings)
 
     session_start = time.perf_counter()
     session = require_session(session_store, body.session_id)
@@ -137,9 +159,12 @@ async def receive_intent(
     else:
         normalize_start = time.perf_counter()
         user_context = _build_user_context(capabilities)
-        intent = await normalization_service.normalize_intent(
-            body.raw_text, user_context
-        )
+        try:
+            intent = await normalization_service.normalize_intent(
+                body.raw_text, user_context
+            )
+        except llm_providers.LlmUnavailableError:
+            return _assistant_busy(body, session.user_id, llm_usage, "normalization")
         normalize_ms = _elapsed_ms(normalize_start)
 
     permission_set = PermissionSet(
@@ -199,7 +224,6 @@ async def receive_intent(
 
     # Slow path: adapt an existing capability when the fast path missed. Its
     # proposal goes through the same governance gates before anything is stored.
-    settings = config.get_settings()
     slow_path_ms = 0.0
     slow_path_used = False
     several_changes = router_service.names_several_changes(body.raw_text)
@@ -215,9 +239,13 @@ async def receive_intent(
     ):
         slow_path_used = True
         slow_path_start = time.perf_counter()
-        proposal = await synthesize_slow_path(
-            body.raw_text, capabilities, candidates, settings, several_changes=True
-        )
+        try:
+            proposal = await synthesize_slow_path(
+                body.raw_text, capabilities, candidates, settings, several_changes=True
+            )
+        except llm_providers.LlmUnavailableError:
+            # The single change the fast path found still stands.
+            proposal = None
         if proposal is not None and proposal.ui_change.get("action") == "composite":
             decision = await run_in_threadpool(
                 router_service.route_proposal, intent, proposal, permission_set
@@ -226,9 +254,12 @@ async def receive_intent(
     elif settings.slow_path_enabled and router_service.wants_slow_path(decision):
         slow_path_used = True
         slow_path_start = time.perf_counter()
-        proposal = await synthesize_slow_path(
-            body.raw_text, capabilities, candidates, settings, several_changes
-        )
+        try:
+            proposal = await synthesize_slow_path(
+                body.raw_text, capabilities, candidates, settings, several_changes
+            )
+        except llm_providers.LlmUnavailableError:
+            return _assistant_busy(body, session.user_id, llm_usage, "slow_path")
         if proposal is None:
             decision = router_service.RouteDecision(
                 status="fallback",
@@ -272,6 +303,8 @@ async def receive_intent(
         status=decision.status,
         llm_skipped=direct_match is not None,
         slow_path_used=slow_path_used,
+        llm_providers=llm_usage.providers,
+        llm_retries=llm_usage.retries,
         session_ms=session_ms,
         normalize_ms=normalize_ms,
         governance_ms=governance_ms,

@@ -38,22 +38,36 @@ Low-confidence (`confidence < INTENT_CONFIDENCE_THRESHOLD`, default `0.5`) or
 unresolvable intents return a schema-valid fallback intent with
 `target_capability_id` and `destination` set to `null` and `clarification_question` set
 to `"I couldn't understand that request. Try rephrasing."`. Missing Gemini
-configuration, provider failures, absent function calls, or references outside the
-supplied context raise `NormalizationError`. The API key is read from `GEMINI_API_KEY`;
+configuration or references outside the supplied context raise `NormalizationError`;
+provider failures and absent function calls raise `LlmUnavailableError` (below). The API key is read from `GEMINI_API_KEY`;
 model, base URL, timeout, confidence threshold, and retry cap are configurable with
 `GEMINI_MODEL`, `GEMINI_BASE_URL`, `GEMINI_TIMEOUT`, `INTENT_CONFIDENCE_THRESHOLD`, and
 `INTENT_VALIDATION_MAX_RETRIES`.
 
+Retries: every model call (normalization and slow path) that gets `429` or `503` is
+retried on the same provider up to `LLM_MAX_RETRIES` times (default `2`). The wait is
+the provider's `Retry-After`, or exponential backoff with jitter: between half and all
+of `LLM_RETRY_BASE_SECONDS * 2^attempt` (default `0.5`), capped at
+`LLM_RETRY_MAX_DELAY_SECONDS` (default `4`). A wait longer than that cap is not taken.
+A retry is only made when its wait ends within `LLM_RETRY_BUDGET_SECONDS` (default
+`15`) of the start of the `POST /intent` request, shared by all of its model calls;
+after that, a `429` or `503` moves straight on to the next provider.
+Other errors are not retried. Each answer logs `llm_provider_answered` with the
+`provider`, `model` and `retries`; each retry logs `llm_provider_retry`.
+
 Fallback providers: `LLM_PROVIDERS` is a JSON list of OpenAI-compatible providers
 (`name`, `base_url`, `api_key`, `model`, optional `timeout`) tried in order after
-`GEMINI_*`. Each model must support forced tool calls. A provider that answers `429`
+`GEMINI_*`, once a provider has failed after its retries. Each model must support
+forced tool calls. A provider that still answers `429`
 rests for its `Retry-After` (or `LLM_COOLDOWN_SECONDS`, default `60`); `401`, `402`
 and `403` rest for at least 10 minutes; `5xx`, timeouts and connection errors rest for
 `LLM_COOLDOWN_SECONDS`. Other `4xx` answers and responses without the tool call move on
 to the next provider without resting. When every provider is resting, the one that
 recovers first is tried. Output that fails schema validation does not move on: it
 raises `IntentValidationError` as above. Only when every provider fails is
-`NormalizationError` raised. Keys are never logged.
+`LlmUnavailableError` raised; `POST /intent` turns it into a `fallback` saying the
+assistant is busy (see the service `CONTRACTS.md`), never a `502`. Keys are never
+logged.
 
 ## Session & Intent Pipeline (T2.6)
 

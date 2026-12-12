@@ -335,7 +335,8 @@ async def synthesize(
     A model call fails when its tool calls are invalid or name an unknown
     capability or tool. The loop retries up to `slow_path_max_retries` failures
     and makes at most `slow_path_max_turns` model calls. A reply without a tool
-    call, or no provider answering, ends it at once.
+    call ends it at once. When no provider answers, a held proposal is returned,
+    or else LlmUnavailableError is raised.
     """
     capabilities = [capability for capability in capabilities if applies(capability)]
     candidates = [
@@ -363,7 +364,9 @@ async def synthesize(
             )
         except llm_providers.LlmUnavailableError:
             logger.bind(turn=turn).warning("slow_path_llm_unavailable")
-            return None
+            if held is not None:
+                return held
+            raise
 
         message = _first_message(payload)
         tool_calls = message.get("tool_calls") if message else None
