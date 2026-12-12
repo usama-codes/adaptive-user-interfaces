@@ -714,12 +714,13 @@ OpenProject; the change still lives only in the diff store, per user.
 - The same reload is not repeated within 10 seconds, so a page that drops
   `query_props` cannot cause a reload loop.
 
-## Implicit signals (T4.7 spike)
+## Implicit signals (T4.7 spike, T5.2)
 
-The widget notices that a user keeps removing the same column from the
-work-package table and offers to hide it. It never applies anything itself: the
-user has to press **Hide it**, and that request goes through the same gates as a
-chat request. Decision and limits: `docs/spikes/spike-T4.7-implicit-signals.md`.
+The widget notices that a user keeps changing the work-package table the same
+way by hand and offers to make that change for them. It never applies anything
+itself: the user has to accept the suggestion, and that request goes through
+the same gates as a chat request. Decision and limits:
+`docs/spikes/spike-T4.7-implicit-signals.md`.
 
 ### `POST /suggestions/accept`
 
@@ -728,8 +729,10 @@ chat request. Decision and limits: `docs/spikes/spike-T4.7-implicit-signals.md`.
   "session_id": "...",
   "project_id": 10,
   "signal": {
-    "type": "column_hidden",
-    "column": "author",
+    "type": "filter_applied",
+    "field": "assigneeOrGroup",
+    "operator": "=",
+    "values": ["me"],
     "occurrences": 3,
     "visits": 5
   }
@@ -737,14 +740,26 @@ chat request. Decision and limits: `docs/spikes/spike-T4.7-implicit-signals.md`.
 ```
 
 `project_id` is optional (the session's project is used); without either the
-answer is `422 PROJECT_REQUIRED`. The signal has no other fields, and none can
-carry a change: `column` must match `^[A-Za-z][\w-]*$`, and `occurrences` cannot
-exceed `visits` (both 1–1000). Anything else is `422 VALIDATION_ERROR`.
+answer is `422 PROJECT_REQUIRED`. Every signal has `occurrences` and `visits`
+(both 1–1000, `occurrences` ≤ `visits`) and one of these shapes. No other field
+is allowed, and none can carry a change. Anything else is `422 VALIDATION_ERROR`.
 
-- **Capability:** the manifest's `set_column_visibility` capability for that
-  column with `value: false`. OpenProject's `assignee` maps to `assignedTo`. A
-  column without one returns `fallback` with `"I can't make that change for
-  you."`, intent action `unsupported`, and no permission lookup.
+| `type` | Fields | Capability (from the manifest) |
+|---|---|---|
+| `column_hidden` | `column` | `set_column_visibility` of that column with `value: false` (`column_hide_*`) |
+| `column_shown` | `column` | the same with `value: true` (`column_toggle_*`, `column_show_*`) |
+| `filter_applied` | `field`, `operator`, `values` (0–5) | the `set_query` capability whose only filter is exactly this one |
+| `sort_applied` | `field`, `direction` (`asc`/`desc`) | the `set_query` capability with exactly this `sort_by` |
+| `group_applied` | `group_by` (`null` = no grouping) | the `set_query` capability with exactly this `group_by` |
+
+Names (`column`, `field`, `group_by`) must match `^[A-Za-z][\w-]*$`, operators
+are the widget's `QUERY_OPERATORS` and values match `^[\w-]{1,20}$`. OpenProject's
+`assignee` column maps to the manifest's `assignedTo`.
+
+- **No capability:** returns `fallback` with `"I can't make that change for
+  you."`, intent action `unsupported`, and no permission lookup. `set_query`
+  capabilities with more than one filter (`query_filter_overdue`) or that remove
+  filters cannot be reached from a signal.
 - **Intent:** built like a fast-path match (`intent_for_capability`), with
   `confidence` = `occurrences / visits`.
 - **Gates:** `route_proposal` runs schema, safety and permission gates and checks
@@ -752,22 +767,36 @@ exceed `visits` (both 1–1000). Anything else is `422 VALIDATION_ERROR`.
   usual message and stores nothing.
 - **Response:** the same body as `POST /intent`, so the widget handles it the
   same way. An approved change is stored as one version and Undo reverts it.
-- **Log:** `implicit_suggestion_accepted` with `channel: "implicit"`, the
-  capability, confidence and status.
+- **Log:** `implicit_suggestion_accepted` with `channel: "implicit"`, the signal
+  type, capability, confidence and status.
 
 ### Widget
 
 - **Where:** only on `/projects/{id}/work_packages` with `query_props` in the URL,
   for a signed user (`data-user-assertion`), unless the root has
   `data-implicit-signals="off"`.
-- **Signal:** columns of the user's saved or default query that are missing from
-  `query_props.c`. The widget only ever adds columns to `query_props`, so a missing
-  one was removed by hand. The URL is checked on load and every 2 seconds.
-- **Stored:** in `localStorage` under `aiw-signals:<user_id>:<project_id>`: the
-  times of up to 20 visits in the last 30 days, the visits each column was
-  missing in, and snoozes. Nothing is sent until the user accepts.
-- **Rule:** a column missing in at least 3 of the last 5 visits (and at least 60%
-  of them), not snoozed and not already hidden by the assistant. One suggestion
-  at a time, shown in the chat panel; the launcher gets a dot.
-- **Not now:** snoozes that column for 7 days. **Stop suggestions:** deletes the
+- **Signals:** `query_props` compared with the user's saved or default query.
+  The URL is checked on load and every 2 seconds.
+  - a saved column missing from `c` → `column_hidden`; a column in `c` the saved
+    query lacks → `column_shown`;
+  - a filter in `f` the saved query lacks → `filter_applied`;
+  - a first sort criterion in `t` other than the saved one → `sort_applied`;
+  - a `g` other than the saved one → `group_applied`.
+
+  A part of `query_props` missing from the URL says nothing. A change the
+  assistant applies (from `/diffs/active`) is never counted as the user's.
+  Filters, sorts and groupings are only recorded when they are in the widget's
+  `QUERY_SIGNAL_LABELS`, which lists exactly the ones a `set_query` capability
+  applies (`test_suggestions.py` checks both directions).
+- **Stored:** in `localStorage` under `aiw-signals:<user_id>:<project_id>`:
+  `visits` (times of up to 20 visits in the last 30 days), `seen` (signal key →
+  the visits it was seen in, for example `column_hidden:author` or
+  `filter:assigneeOrGroup:=:me`) and `snoozed` (signal key → until). Counts
+  stored by the T4.7 prototype under `hidden` are read as `column_hidden`.
+  Nothing is sent until the user accepts.
+- **Rule:** a signal seen in at least 3 of the last 5 visits (and at least 60%
+  of them), not snoozed and not already applied by the assistant. One suggestion
+  at a time, shown in the chat panel; the launcher gets a dot. The accept button
+  is **Hide it** or **Show it** for columns and **Yes, every time** otherwise.
+- **Not now:** snoozes that signal for 7 days. **Stop suggestions:** deletes the
   user's signals for every project and sets `aiw-signals-off:<user_id>`.

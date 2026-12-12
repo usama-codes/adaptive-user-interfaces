@@ -42,9 +42,9 @@ signal could lead to; without one, a signal has nothing to suggest.
 | Signal | How the widget sees it | Strength | Maps to | Decision |
 |---|---|---|---|---|
 | **Same column removed by hand** | `query_props.c` in the URL vs. the columns of the saved/default query | Strong: a deliberate act, repeated | `column_hide_*` (26) | **Prototype** |
-| Same filter applied every visit | `query_props.f` vs. the saved query's filters | Strong | `set_query` capabilities (T4.3): "only my tasks", "only open", "overdue" | Sprint 5 |
-| Same sort / grouping every visit | `query_props.t` / `query_props.g` | Strong | `set_query` sort and group capabilities | Sprint 5 |
-| Column added by hand every visit | Columns in `query_props.c` that are not in the saved query | Strong | `column_toggle_*` / `column_show_*` | Sprint 5 (same code as the prototype, opposite direction) |
+| Same filter applied every visit | `query_props.f` vs. the saved query's filters | Strong | `set_query` capabilities (T4.3): "only my tasks", "only open", "overdue" | **Built in T5.2** (single-filter capabilities; not "overdue") |
+| Same sort / grouping every visit | `query_props.t` / `query_props.g` | Strong | `set_query` sort and group capabilities | **Built in T5.2** |
+| Column added by hand every visit | Columns in `query_props.c` that are not in the saved query | Strong | `column_toggle_*` / `column_show_*` | **Built in T5.2** |
 | View switches (list → Gantt / board) | Path on each widget load (`/work_packages`, `/gantt`, `/boards`) | Medium | `select_view`, but it is a one-off navigation that is never replayed, so there is no lasting change to offer | Later: needs a "default view" change first |
 | Repeated navigation (overview → work packages, every visit) | Sequence of paths per visit | Weak: shows a habit, not a wish to change the page | Nothing in the manifest (no "landing page" change) | No |
 | Dwell time / ignored widgets | Page Visibility API, scroll position | Weak and noisy: a long time on a page can mean interest or confusion | Weak link to `toggle_visibility` | No: highest privacy cost, lowest value |
@@ -143,7 +143,7 @@ How the acceptance criterion holds:
 
 | Question | Answer |
 |---|---|
-| What is stored? | Per user and project, in the browser's `localStorage` (`aiw-signals:<user_id>:<project_id>`): timestamps of up to 20 recent visits to the list, which of those visits each column was missing in, and snoozes. No work-package data, no table contents, no other URLs, no dwell times. |
+| What is stored? | Per user and project, in the browser's `localStorage` (`aiw-signals:<user_id>:<project_id>`): timestamps of up to 20 recent visits to the list, which of those visits each signal was seen in (a column removed or added, or one of the filters, sorts and groupings a capability applies, such as "assigned to me"), and snoozes. Other filters are not recorded, so no filter values that could name people or work. No work-package data, no table contents, no other URLs, no dwell times. |
 | Where? | Only in that browser. Nothing goes to the service or OpenProject until the user accepts. Then only the column id and two counts are sent. The service logs them with `channel: "implicit"` but keeps no signal history. |
 | For how long? | 30 days, rolling. Older visits are dropped on every visit. A snooze lasts 7 days. |
 | Shared computers | Keyed by the user id OpenProject signs into the page. Without a signed user, nothing is recorded. |
@@ -205,12 +205,59 @@ OpenProject permissions. The OpenProject frontend code confirms that `query_prop
 in the URL changes when columns are edited. The whole flow has **not** been run
 in a live OpenProject yet. Run the demo script once before the review.
 
+## Update: more signals (T5.2)
+
+S5-a and S5-b are built. The widget now counts four more signals the same way
+as the prototype (3 of the last 5 visits, at least 60%, one suggestion at a time):
+
+| Signal | Seen as | Suggestion | Capability |
+|---|---|---|---|
+| Column added by hand | a column in `query_props.c` the saved query lacks | "You added the Story points column on 3 of your last 3 visits. Show it for you?" **[Show it]** | `column_toggle_*`, `column_show_*` |
+| Filter applied by hand | a filter in `query_props.f` the saved query lacks | "You filtered the table to only work assigned to you on 3 of your last 5 visits. Show only work assigned to you every time?" **[Yes, every time]** | single-filter `set_query` capabilities |
+| Sort chosen by hand | a first sort criterion in `query_props.t` other than the saved one | "You sorted the table by due date …" | `query_sort_*` |
+| Grouping chosen by hand | a `query_props.g` other than the saved one | "You grouped the table by status …" or "You removed the grouping …" | `query_group_*`, `query_ungroup` |
+
+Decisions made while building it:
+
+- **The widget only records query changes it can suggest.** A filter such as
+  "type is Bug" has no capability, so suggesting it would only end in "I can't
+  make that change". The widget keeps a table of the 18 filters, sorts and
+  groupings that a `set_query` capability applies (`QUERY_SIGNAL_LABELS`, which
+  also words the suggestion) and ignores the rest. This also keeps filter values
+  that could name people or work out of `localStorage`. A service test parses
+  the table and checks it matches the manifest in both directions, so it cannot
+  drift.
+- **Not reachable from a signal:** `query_filter_overdue` (two filters at once)
+  and the capabilities that remove filters (`query_filter_everyone`,
+  `query_filter_clear_dates`). A removed filter is a weaker signal and its
+  capability can remove more than the user did.
+- **The assistant's own changes are never counted.** The widget writes the
+  assistant's `set_query` changes and shown columns into `query_props`; any
+  difference that matches an active change from `/diffs/active` is skipped when
+  counting and when suggesting.
+- **Storage:** counts are now kept per signal key (`seen`, for example
+  `column_hidden:author` or `filter:assigneeOrGroup:=:me`) instead of per hidden
+  column. Counts saved by the prototype are read as `column_hidden`, so nobody
+  loses progress.
+- **Service:** `implicit_signals.py` has one model per type, and
+  `POST /suggestions/accept` takes any of them (a discriminated union on `type`).
+  Each model finds its capability by exact match, so the change still always
+  comes from the manifest and runs through the same governance, RBAC and
+  widget-support checks.
+
+Tests: `widget/tests/adaptive-intent-widget.test.js` (8 new: each signal type,
+accepting, Not now, the assistant's own changes, unsupported changes, prototype
+counts) and `adaptive_ui_service/tests/test_suggestions.py` (21 new).
+
+Still not verified live (S5-e): the flow has run only in the widget's fake
+browser and against a mocked OpenProject.
+
 ## Tasks for Sprint 5
 
 | # | Task | Effort |
 |---|---|---|
-| S5-a | **Filter, sort and group signals.** Count `query_props.f`, `t` and `g` against the saved query the same way, and map them to the T4.3 `set_query` capabilities. Extend `implicit_signals` with one signal model per type. | M |
-| S5-b | **Column-added signal.** The opposite direction of the prototype → `column_show_*`. | S |
+| S5-a | **Filter, sort and group signals.** Count `query_props.f`, `t` and `g` against the saved query the same way, and map them to the T4.3 `set_query` capabilities. Extend `implicit_signals` with one signal model per type. **Done in T5.2.** | M |
+| S5-b | **Column-added signal.** The opposite direction of the prototype → `column_show_*`. **Done in T5.2.** | S |
 | S5-c | **Settings and transparency.** A toggle in the chat panel to turn suggestions back on, and one line in the welcome message. Add a plugin setting that renders `data-implicit-signals="off"` so an administrator can disable it. | S |
 | S5-d | **Measure it.** Log shown / accepted / not now / stop (counts only) and add acceptance rate to `docs/evaluation/`. Tune the 3-of-5 threshold from real data. | S |
 | S5-e | **Live end-to-end check.** A Playwright (or manual, scripted) run in OpenProject covering the demo script, including Undo. | S |

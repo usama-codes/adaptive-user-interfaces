@@ -527,8 +527,8 @@
     return rules.join("\n");
   }
 
-  // Implicit signals (T4.7 spike): counted in this browser only, offered as a
-  // suggestion, and applied only after the user accepts it. See
+  // Implicit signals (T4.7 spike, T5.2): counted in this browser only, offered
+  // as a suggestion, and applied only after the user accepts it. See
   // docs/spikes/spike-T4.7-implicit-signals.md.
   const SIGNAL_WINDOW = 5;
   const SIGNAL_MIN_VISITS = 3;
@@ -538,57 +538,157 @@
   const SIGNAL_SNOOZE_MS = 7 * DAY_MS;
   const SIGNAL_POLL_MS = 2000;
 
+  // The filters, sorts and groupings that one set_query capability applies
+  // (test_suggestions.py checks this). No other query change is recorded.
+  const QUERY_SIGNAL_LABELS = {
+    "filter:assigneeOrGroup:=:me": "only work assigned to you",
+    "filter:author:=:me": "only work you created",
+    "filter:status:o:": "only open work",
+    "filter:status:c:": "only closed work",
+    "filter:status:*:": "work in any status",
+    "filter:dueDate:w:": "work due this week",
+    "filter:dueDate:<t+:7": "work due in the next 7 days",
+    "filter:updatedAt:>t-:7": "work updated in the last 7 days",
+    "sort:dueDate:asc": "due date",
+    "sort:updatedAt:desc": "most recently updated",
+    "sort:createdAt:desc": "newest first",
+    "sort:priority:desc": "priority",
+    "group:assignee": "assignee",
+    "group:status": "status",
+    "group:type": "type",
+    "group:priority": "priority",
+    "group:version": "version",
+    "group:": "no grouping",
+  };
+
+  function filterKey(filter) {
+    const values = Array.isArray(filter?.v) ? filter.v : [];
+    return `filter:${filter?.n}:${filter?.o}:${values.join(",")}`;
+  }
+
+  // The signal a key stands for, without its counts, or null for a key that
+  // cannot become a suggestion.
+  function signalFromKey(key) {
+    const [kind, ...parts] = typeof key === "string" ? key.split(":") : [];
+
+    if (kind === "column_hidden" || kind === "column_shown") {
+      return parts.length === 1 && SAFE_NAME.test(parts[0])
+        ? { type: kind, column: parts[0] }
+        : null;
+    }
+
+    if (!Object.hasOwn(QUERY_SIGNAL_LABELS, key)) {
+      return null;
+    }
+
+    if (kind === "filter") {
+      return {
+        type: "filter_applied",
+        field: parts[0],
+        operator: parts[1],
+        values: parts[2] ? parts[2].split(",") : [],
+      };
+    }
+
+    return kind === "sort"
+      ? { type: "sort_applied", field: parts[0], direction: parts[1] }
+      : { type: "group_applied", group_by: parts[0] || null };
+  }
+
   function emptySignals() {
-    return { visits: [], hidden: {}, snoozed: {} };
+    return { visits: [], seen: {}, snoozed: {} };
   }
 
   function prunedSignals(signals, now) {
     const visits = (Array.isArray(signals?.visits) ? signals.visits : [])
       .filter((at) => Number.isFinite(at) && at >= now - SIGNAL_RETENTION_MS)
       .slice(-SIGNAL_WINDOW * 4);
-    const hidden = {};
+    const seen = {};
     const snoozed = {};
+    // The T4.7 prototype stored bare column ids for hidden columns.
+    const keyOf = (key) => (key.includes(":") ? key : `column_hidden:${key}`);
+    const entries = [
+      ...Object.entries(signals?.hidden ?? {}),
+      ...Object.entries(signals?.seen ?? {}),
+    ];
 
-    Object.entries(signals?.hidden ?? {}).forEach(function ([column, times]) {
+    entries.forEach(function ([key, times]) {
       const kept = Array.isArray(times) ? times.filter((at) => visits.includes(at)) : [];
-      if (SAFE_NAME.test(column) && kept.length > 0) hidden[column] = kept;
+      if (signalFromKey(keyOf(key)) && kept.length > 0) seen[keyOf(key)] = kept;
     });
-    Object.entries(signals?.snoozed ?? {}).forEach(function ([column, until]) {
-      if (SAFE_NAME.test(column) && until > now) snoozed[column] = until;
+    Object.entries(signals?.snoozed ?? {}).forEach(function ([key, until]) {
+      if (signalFromKey(keyOf(key)) && until > now) snoozed[keyOf(key)] = until;
     });
 
-    return { visits: visits, hidden: hidden, snoozed: snoozed };
+    return { visits: visits, seen: seen, snoozed: snoozed };
   }
 
-  function recordVisit(signals, visitId, hiddenColumns) {
+  function recordVisit(signals, visitId, keys) {
     if (!signals.visits.includes(visitId)) signals.visits.push(visitId);
 
-    hiddenColumns.forEach(function (column) {
-      const times = signals.hidden[column] ?? [];
+    keys.forEach(function (key) {
+      const times = signals.seen[key] ?? [];
       if (!times.includes(visitId)) times.push(visitId);
-      signals.hidden[column] = times;
+      signals.seen[key] = times;
     });
   }
 
-  // Columns of the saved query that the user took out of the table. The
-  // widget only ever adds columns to query_props, so a missing one was removed
-  // by hand.
-  function columnsHiddenByHand(savedColumns, urlProps) {
-    if (!Array.isArray(urlProps?.c)) {
-      return [];
-    }
+  // The signal keys of the changes the assistant applies.
+  function appliedSignalKeys(state) {
+    const keys = new Set();
 
-    return savedColumns.filter(
-      (column) => SAFE_NAME.test(column) && !urlProps.c.includes(column)
-    );
+    state.columns.forEach(function (visible, column) {
+      keys.add(`${visible ? "column_shown" : "column_hidden"}:${column}`);
+    });
+    state.query.filters.forEach(function (filter, field) {
+      if (filter) keys.add(filterKey({ n: field, o: filter.operator, v: filter.values }));
+    });
+    if (state.query.sortBy !== undefined) keys.add(`sort:${state.query.sortBy}`);
+    if (state.query.groupBy !== undefined) keys.add(`group:${state.query.groupBy}`);
+
+    return keys;
   }
 
-  function columnSuggestion(signals, assistantHidden) {
+  // What the user changed by hand: where query_props differs from the saved
+  // query and the assistant did not make the difference. Parts of query_props
+  // missing from the URL say nothing.
+  function handSignals(saved, urlProps, applied) {
+    const keys = [];
+
+    if (Array.isArray(urlProps?.c)) {
+      saved.c.forEach(function (column) {
+        if (!urlProps.c.includes(column)) keys.push(`column_hidden:${column}`);
+      });
+      urlProps.c.forEach(function (column) {
+        if (!saved.c.includes(column)) keys.push(`column_shown:${column}`);
+      });
+    }
+
+    if (Array.isArray(urlProps?.f)) {
+      const savedFilters = new Set((saved.f ?? []).map(filterKey));
+      urlProps.f.forEach(function (filter) {
+        if (!savedFilters.has(filterKey(filter))) keys.push(filterKey(filter));
+      });
+    }
+
+    if (typeof urlProps?.t === "string") {
+      const sort = urlProps.t.split(",")[0];
+      if (sort !== (saved.t ?? "").split(",")[0]) keys.push(`sort:${sort}`);
+    }
+
+    if (typeof urlProps?.g === "string" && urlProps.g !== (saved.g ?? "")) {
+      keys.push(`group:${urlProps.g}`);
+    }
+
+    return keys.filter((key) => !applied.has(key) && signalFromKey(key));
+  }
+
+  function pickSuggestion(signals, applied) {
     const recent = signals.visits.slice(-SIGNAL_WINDOW);
     let best = null;
 
-    Object.entries(signals.hidden).forEach(function ([column, times]) {
-      if (signals.snoozed[column] || assistantHidden.has(column)) {
+    Object.entries(signals.seen).forEach(function ([key, times]) {
+      if (signals.snoozed[key] || applied.has(key)) {
         return;
       }
 
@@ -597,13 +697,11 @@
       if (
         occurrences >= SIGNAL_MIN_VISITS &&
         occurrences / recent.length >= SIGNAL_MIN_SHARE &&
-        (!best || occurrences > best.occurrences)
+        (!best || occurrences > best.signal.occurrences)
       ) {
         best = {
-          type: "column_hidden",
-          column: column,
-          occurrences: occurrences,
-          visits: recent.length,
+          key: key,
+          signal: { ...signalFromKey(key), occurrences: occurrences, visits: recent.length },
         };
       }
     });
@@ -614,6 +712,43 @@
   function columnLabel(column) {
     const words = column.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
     return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+
+  // The card's question, its accept button and what "Not now" snoozes.
+  function describeSuggestion({ key, signal }) {
+    const counts = `on ${signal.occurrences} of your last ${signal.visits} visits`;
+    const label = QUERY_SIGNAL_LABELS[key];
+
+    switch (signal.type) {
+      case "column_hidden":
+      case "column_shown": {
+        const column = `the ${columnLabel(signal.column)} column`;
+        return signal.type === "column_hidden"
+          ? { text: `You hid ${column} ${counts}. Hide it for you?`, accept: "Hide it", about: column }
+          : { text: `You added ${column} ${counts}. Show it for you?`, accept: "Show it", about: column };
+      }
+      case "filter_applied":
+        return {
+          text: `You filtered the table to ${label} ${counts}. Show ${label} every time?`,
+          accept: "Yes, every time",
+          about: "that filter",
+        };
+      case "sort_applied":
+        return {
+          text: `You sorted the table by ${label} ${counts}. Sort it that way every time?`,
+          accept: "Yes, every time",
+          about: "that sort order",
+        };
+      default:
+        return {
+          text:
+            signal.group_by === null
+              ? `You removed the grouping ${counts}. Show the table ungrouped every time?`
+              : `You grouped the table by ${label} ${counts}. Group it that way every time?`,
+          accept: "Yes, every time",
+          about: "that grouping",
+        };
+    }
   }
 
   function initializeWidget() {
@@ -1289,16 +1424,8 @@
     }
 
     let visitId = null;
-    let savedColumns = null;
+    let savedProps = null;
     let suggestionCard = null;
-
-    function assistantHiddenColumns() {
-      const hidden = new Set();
-      buildUiState(appliedChanges).state.columns.forEach(function (visible, column) {
-        if (!visible) hidden.add(column);
-      });
-      return hidden;
-    }
 
     async function observeSignals() {
       const pathname = typeof location !== "undefined" ? location.pathname : "";
@@ -1313,14 +1440,15 @@
         return;
       }
 
-      savedColumns = savedColumns ?? (await savedQueryProps()).c;
+      savedProps = savedProps ?? (await savedQueryProps());
+      const applied = appliedSignalKeys(buildUiState(appliedChanges).state);
       const signals = loadSignals();
       // One page load is one visit, however often the table changes during it.
       visitId = visitId ?? Math.max(Date.now(), (signals.visits.at(-1) ?? 0) + 1);
-      recordVisit(signals, visitId, columnsHiddenByHand(savedColumns, urlProps));
+      recordVisit(signals, visitId, handSignals(savedProps, urlProps, applied));
       saveSignals(signals);
 
-      const suggestion = columnSuggestion(signals, assistantHiddenColumns());
+      const suggestion = pickSuggestion(signals, applied);
       if (suggestion) offerSuggestion(suggestion);
     }
 
@@ -1331,10 +1459,10 @@
       launcher.setAttribute("aria-label", "Open adaptive assistant");
     }
 
-    function forgetColumn(column, snooze) {
+    function forgetSignal(key, snooze) {
       const signals = loadSignals();
-      delete signals.hidden[column];
-      if (snooze) signals.snoozed[column] = Date.now() + SIGNAL_SNOOZE_MS;
+      delete signals.seen[key];
+      if (snooze) signals.snoozed[key] = Date.now() + SIGNAL_SNOOZE_MS;
       saveSignals(signals);
     }
 
@@ -1342,7 +1470,7 @@
       const response = await sendWithSession(function (sessionId) {
         return postJson("/suggestions/accept", {
           session_id: sessionId,
-          signal: suggestion,
+          signal: suggestion.signal,
         });
       });
 
@@ -1367,7 +1495,7 @@
         return;
       }
 
-      const label = columnLabel(suggestion.column);
+      const described = describeSuggestion(suggestion);
       const card = document.createElement("div");
       card.className = "aiw-suggestion";
       card.setAttribute("role", "group");
@@ -1375,11 +1503,9 @@
 
       const text = document.createElement("p");
       text.className = "aiw-suggestion-text";
-      text.textContent =
-        `You hid the ${label} column on ${suggestion.occurrences} of your last ` +
-        `${suggestion.visits} visits. Hide it for you?`;
+      text.textContent = described.text;
 
-      const accept = suggestionButton("aiw-suggestion-accept", "Hide it", async function () {
+      const accept = suggestionButton("aiw-suggestion-accept", described.accept, async function () {
         if (accept.disabled) return;
         accept.disabled = true;
         setBusy(true);
@@ -1387,7 +1513,7 @@
         try {
           const result = await acceptSuggestion(suggestion);
           closeSuggestion();
-          forgetColumn(suggestion.column, result?.status !== "ok");
+          forgetSignal(suggestion.key, result?.status !== "ok");
           await displayIntentResult(result);
         } catch (error) {
           accept.disabled = false;
@@ -1399,8 +1525,8 @@
 
       const dismiss = suggestionButton("aiw-suggestion-dismiss", "Not now", function () {
         closeSuggestion();
-        forgetColumn(suggestion.column, true);
-        appendMessage(`OK. I won't ask about the ${label} column for a week.`, "assistant");
+        forgetSignal(suggestion.key, true);
+        appendMessage(`OK. I won't ask about ${described.about} for a week.`, "assistant");
       });
 
       const turnOff = suggestionButton("aiw-suggestion-off", "Stop suggestions", function () {

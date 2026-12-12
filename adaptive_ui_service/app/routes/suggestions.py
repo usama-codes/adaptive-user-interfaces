@@ -38,7 +38,7 @@ class AcceptSuggestionRequest(BaseModel):
 
     session_id: str = Field(min_length=1)
     project_id: int | None = Field(default=None, ge=1)
-    signal: implicit_signals.ColumnHiddenSignal
+    signal: implicit_signals.Signal
 
 
 @router.post("/accept", response_model=IntentResponse)
