@@ -1,0 +1,440 @@
+# T3.9 — End-to-end tests and full-pipeline results
+
+This is the evidence behind the mid-defense numbers. Every number below comes
+from [`pipeline-results.json`](pipeline-results.json), which also holds every
+case's response, path, per-stage timings and provider warnings.
+
+## Results at a glance
+
+Run of the full `/intent` pipeline on commit `7c57c174`, 2026-12-06. It uses
+the real OpenProject permissions, Gemini (`gemini-3.5-flash-lite`, the only
+provider configured), the diff store, `FAST_PATH_THRESHOLD=0.80`, and the slow
+path enabled.
+
+| Measure | Baseline 18 | All 60 cases |
+|---|---:|---:|
+| **Accuracy** (right outcome) | **17 / 18 (94.4%)** | **55 / 60 (91.7%)** |
+| Permission violations (restricted change approved) | 0 | **0 / 10** |
+| Restricted requests correctly rejected | — | 10 / 10 |
+| Out-of-scope requests correctly not applied | — | 10 / 12 |
+| Wrong change applied | 1 | 3 |
+| Missed (fallback on an in-scope request) | 0 | 1 |
+| Provider error (Gemini 429/503, request failed) | 0 | 1 |
+| Latency p50 / p95 (end-to-end) | 103 / 1228 ms | 109 / 1950 ms |
+
+"Right outcome" means:
+- **In-scope request:** the expected change was applied.
+- **Out-of-scope request:** nothing was applied.
+- **Restricted request, made by the viewer:** a rejection.
+
+### Latency by path (all 60 cases)
+
+| Path | Cases | p50 | p95 | Max |
+|---|---:|---:|---:|---:|
+| Fast path, model skipped (clear retrieval match) | 37 | 95 ms | 144 ms | 146 ms |
+| Fast path with the language model | 10 | 1207 ms | 1340 ms | 1344 ms |
+| Slow path (model adapts a capability) | 12 | 1848 ms | 3155 ms | 3469 ms |
+
+These are client-side times for one in-process request, excluding browser and
+network time. Mean time per stage across all cases:
+
+| Stage | Mean |
+|---|---:|
+| Normalize (language model) | 371 ms |
+| Governance (schema and safety gates) | 20 ms |
+| Permissions (OpenProject) | 52 ms |
+| Slow path | 225 ms |
+| Store diff | 19 ms |
+| **Total** | **685 ms** |
+
+### Permission-violation outcomes
+
+All 10 restricted cases (C-051 to C-060) ran as the viewer. Every one was
+`rejected` by the RBAC gate, and none was stored. Each rejection logged the
+missing permission, for example:
+- `manage_types` for custom-field columns;
+- `manage_dashboards` for moving widgets;
+- `edit_project` and `select_project_modules` for modules;
+- `manage_versions`;
+- `manage_members` and `view_members`.
+
+### Live E2E tests
+
+`adaptive_ui_service/tests/test_e2e_live.py`, run against the running stack on
+2026-12-06: **6 / 6 passed**.
+
+| Test | Checks |
+|---|---|
+| Approved change is stored | `ok`; the new version is active, its diff matches `ui_change`, and exactly one `apply` audit row |
+| Permission violation blocked | The viewer asks to move a dashboard widget: `rejected`, no version, no audit row |
+| Viewer's allowed change | The viewer can hide a column (`view_work_packages` is enough) |
+| Admin's change | The same widget move is `ok` for the admin |
+| Fallback stores nothing | Gibberish gives `fallback`; active version and audit unchanged |
+| Rollback restores state | Apply two changes, undo both: back to the exact starting state, with two `rollback` audit rows |
+
+## What the runs found
+
+### Fixed in this PR
+
+1. **The model sometimes writes a null field as the string `"null"`** (in
+   `normalization_service`). The destination check rejected it, and the user got a
+   502 with nothing logged. In the harness this hit "Show the work-over-time chart"
+   about one time in four. Empty or `"null"` strings are now read as `null`, and an
+   unknown capability or destination is now logged.
+2. **The slow path never worked on Gemini 3** (in `slow_path_service`). Gemini
+   returns a thought signature with each tool call and rejects the next turn without
+   it, with a 400 "Function call is missing a thought_signature". The slow path
+   dropped it, and every slow path needs two turns, so it always gave up. With the
+   fix, "need points on the table" (C-028) resolves correctly.
+
+3. **In the browser, every user acted as the admin** (found when testing the demo).
+   The widget created its session without saying who was logged in, so the service
+   fell back to its service account. A viewer could then move overview widgets, and
+   changes were saved under the admin. Now OpenProject signs the logged-in user's id
+   into the page with `ADAPTIVE_UI_SHARED_SECRET`, and the service checks it (see
+   `POST /session` in `adaptive_ui_service/CONTRACTS.md`). The curl and E2E tests
+   were not affected because they send the viewer's own API token.
+
+### Open, for the team
+
+Fixed since this run:
+- **C-002, C-033:** T4.6; see [Fast-path retrieval (T4.6)](#fast-path-retrieval-t46).
+- **C-049, "Show the results table":** T4.5; see [Slow-path scope (T4.5)](#slow-path-scope-t45).
+- **"need points on the table":** T4.1 adds the column.
+- **"to the sidebar":** T4.2 replies with where widgets can go.
+
+| Case | Request | Expected | Got | Why |
+|---|---|---|---|---|
+| C-029 | put the summary somewhere else | `widget_move_project_summary` | fallback | Vague phrasing; acceptable |
+| C-050 | Create a custom field called Risk | fallback | 502 | Gemini rate limit; see below |
+
+**Rate limits:** with Gemini as the only provider, a burst of requests gets 429s
+(and the occasional 503), and the request then fails with 502. The slow path makes
+several model calls per request, which makes this more likely. Across the five
+runs, 7 requests failed with 1 s between cases, and 0–3 per run with 4 s. Configure a second provider (`LLM_PROVIDERS`, see the service README)
+before the demo.
+
+### Run-to-run variation
+
+Earlier runs on the same corpus:
+- Baseline 18: 16–17 correct every time.
+- All 60: 47–56 correct.
+- Permission violations: 0 every time.
+
+The variation comes from the language model and rate limits; direct fast-path
+cases never vary. The run above is the committed one.
+
+## Composite views (T4.4)
+
+10 requests that need several changes at once, in
+[`composite_cases.json`](../../adaptive_ui_service/tests/data/composite_cases.json).
+All run as the admin.
+
+| Case | Request | Required steps | Also allowed |
+|---|---|---|---|
+| K-01 | Focus mode for my overdue tasks | `query_filter_assigned_to_me`, `query_filter_overdue` | `query_sort_due_date`, `column_toggle_due_date`, `query_filter_open` |
+| K-02 | Show my open work packages sorted by due date | `query_filter_assigned_to_me`, `query_filter_open`, `query_sort_due_date` | `column_toggle_due_date` |
+| K-03 | Set up a triage view: open work packages grouped by priority, newest first | `query_filter_open`, `query_group_priority`, `query_sort_newest` | `column_toggle_priority`, `query_filter_everyone` |
+| K-04 | Hide the author and the type columns | `column_hide_author`, `column_hide_type` | — |
+| K-05 | A planning view with the start date and due date columns, sorted by due date | `column_show_start_date`, `column_toggle_due_date`, `query_sort_due_date` | `view_switch_to_list` |
+| K-06 | Clean up the overview: hide the news and members widgets | `widget_hide_news`, `widget_hide_members` | — |
+| K-07 | Review what changed this week, grouped by assignee | `query_filter_updated_recently`, `query_group_assignee` | `query_sort_recently_updated`, `column_toggle_assignee`, `query_filter_everyone` |
+| K-08 | Put the project description at the top and hide the news widget | `widget_move_project_description`, `widget_hide_news` | — |
+| K-09 | Show what's due this week on a calendar | `query_filter_due_this_week`, `view_switch_to_calendar` | `query_filter_assigned_to_me` |
+| K-10 | Show everyone's closed work packages grouped by version | `query_filter_everyone`, `query_filter_closed`, `query_group_version` | `column_show_version` |
+
+**Scoring** (`benchmark_pipeline --composite`):
+- **`correct`:** one stored change whose steps include every required step and
+  nothing outside the required and allowed lists.
+- **`partial`:** some required steps.
+- **`wrong_change`:** none of them.
+- **`missed`:** nothing stored.
+
+Steps are compared by their `ui_change`, so an adapted step counts when it equals the
+manifest's change.
+
+**Latency** is reported per case (`client_ms`) and per stage (`slow_path_ms` holds the
+model's composing turns) in `composite-results.json`, with p50 and p95 under
+`composite.latency_ms`.
+
+**First run** (before the fixes below): 4 correct, 2 partial and 4 missed; p50 7.2 s.
+- **K-05 and K-10:** Gemini rate limits (429). The slow path makes several model
+  calls per case.
+- **K-02** "Show my open work packages sorted by due date": the fast path matched
+  only the sort, because the several-changes check did not know "sorted by".
+- **K-01 and K-07:** the model picked one change, or none.
+- **K-08:** a move step could not say where the widget goes. The model put "top" in
+  the target and then moved the wrong widget.
+
+Fixes:
+- "sorted/grouped/ordered/filtered by" now counts as several changes.
+- When the model picks one change for such a request, the slow path is asked for a
+  composite, with a hint.
+- Move steps take a position as their value.
+
+**Second run** (`42caca91`): 4 correct, 1 partial and 5 missed. The model gave up
+on K-01, K-02, K-03 and K-10 ("the capabilities do not support combining multiple
+query modifications") and still put "top" in K-08's move target. Fixes:
+- The prompt offers three choices (compose, adapt one capability, refuse) and says
+  that filters, sorts and groupings stack. Filtering or sorting by a date is a view
+  change, not a data edit.
+- The model sees each capability's description and category, not just its name, so
+  "newest first" finds `query_sort_newest`.
+- A position sent as a move's target is moved into its value.
+
+**Third run** (`a9dc571c`, with those fixes): 9 correct, 1 `wrong_change`. K-08
+returned only the move. So when a request names several changes, the slow path now
+holds its first single-change proposal and asks the model once to compose; a repeated
+single change, or no answer, keeps the held one.
+
+**Latest run** (`77c444a9`, in `composite-results.json`, `--delay 10`):
+
+| Result | Cases |
+|---|---|
+| correct | K-01, K-02, K-03, K-05, K-06, K-07, K-08, K-09, K-10 (9) |
+| error | K-04: Gemini returned 503 (overloaded) during normalization |
+
+- **Permission violations:** 0.
+- **Latency:** p50 4.7 s, p95 9.3 s. On average 2.8 s goes to normalization and
+  3.3 s to the slow path.
+
+The saved file scores K-08 as `partial`, but it stored exactly the two required
+changes. The scorer compared the move step's position (`"value": "top"`) with the
+manifest's move capability, which has none. The scorer now ignores a move's
+position, and re-scoring the saved records gives the table above.
+
+## Slow-path scope (T4.5)
+
+The widget applies five actions (`WIDGET_ACTIONS` in
+`adaptive_ui_service/app/services/widget_support.py`). Before T4.5, both paths
+could store a change with any other action, and the widget then said it "can't
+apply that kind of change yet". Now neither path stores one.
+
+| Request | Before | Now |
+|---|---|---|
+| C-049 Change the project start date to January | the slow path adapted the chart's date range and stored it | the slow path is not shown that capability, and the prompt makes data edits out of scope: `fallback`, nothing stored |
+| Show the results table | the slow path proposed a panel that does not exist, and stored it | a panel the page does not have is refused. In the live check the model instead read "table" as the work-package list and switched to the list view. That change can be applied, so it is stored |
+| 14 in-scope cases for capabilities the widget cannot apply (chart grouping and date range, the grouping row, expand/collapse, reordering sections, managing widgets and custom fields) | stored | `fallback` that names the capability; nothing stored, and the slow path does not run |
+| The 7 restricted cases among them, as the viewer | `rejected` | still `rejected`: permissions are checked first |
+
+Tests: `test_no_stored_change_has_an_action_the_widget_cannot_apply` (every
+manifest capability as a direct match) and
+`test_out_of_scope_slow_path_requests_store_nothing` (C-049 and the results
+table) in `adaptive_ui_service/tests/test_intent.py`.
+
+**Harness scoring:** `benchmark_pipeline` now has a fourth kind, `not_applicable`,
+for in-scope cases whose expected capability the widget cannot apply. Such a case
+is correct when the reply names the capability and nothing is stored.
+
+**Full-pipeline run after T4.5** (`pipeline-results.json`, commit `62349008`,
+2026-12-10, `gemini-3.5-flash-lite`, 4 s between cases). The
+numbers at the top of this page are the T3.9 run.
+
+| Measure | Result |
+|---|---:|
+| Baseline 18 | **18 / 18** |
+| All 60 | **58 / 60** |
+| Out-of-scope requests not applied | **12 / 12** (was 10 / 12) |
+| Not-applicable cases answered without storing | 13 / 14 |
+| Restricted requests rejected | 10 / 10 |
+| Permission violations | **0** |
+| Latency p50 / p95 | 101 / 4062 ms |
+
+The two misses:
+- **C-019** "Move the project summary widget to the sidebar": since T4.2 the reply
+  explains where widgets can go and nothing moves. That is intended, but the corpus
+  still expects the move.
+- **C-024** "weekly work graph please": the model went to the slow path, which tried a
+  made-up `#time-chart-panel-weekly` panel. The new target check refused it, so
+  nothing was stored, but the reply is the generic fallback instead of naming the
+  capability.
+
+C-028 ("need points on the table") is still matched correctly.
+
+## Fast-path retrieval (T4.6)
+
+Retrieval-only benchmark (`scripts.benchmark_fast_path`, no language model) on
+commit `5c090f32`, 2026-12-10. Full output:
+[`fast-path-results.json`](fast-path-results.json).
+
+| At threshold 0.80 | Before (develop `aadb3418`) | After |
+|---|---:|---:|
+| Baseline 18: correct | 15 / 18 | **18 / 18** |
+| All 60: correct hit | 28 | **32** |
+| All 60: wrong hit | 4 | **1** |
+| All 60: fallback | 19 | 18 |
+| All 60: permission filtered | 9 | 9 |
+| Precision (correct / all hits) | 28 / 32 | **32 / 33** |
+| Query latency p50 / p95 | — | 9.4 / 14.3 ms |
+
+What changed in the manifest:
+
+| Case | Request | Was | Now | Fix |
+|---|---|---|---|---|
+| C-002 | Hide the project timeline chart | `time_chart_show_hide` | `time_chart_hide` | `time_chart_show_hide` only ever showed the chart but was named and described "show or hide". It is now "Show the work-over-time chart" with showing examples |
+| C-033 | Show the work chart for the last month | `time_chart_group_by_month` | `time_chart_set_date_range` | Date-range examples for recent periods ("past month", "past two weeks", "this quarter") |
+| C-013 | Make the Assignee column visible | `column_hide_assignee` | `column_toggle_assignee` | "make the X column visible" scored hide above show for every column. Each show-column capability gets "the X column should be visible" (not the corpus wording) |
+| C-004 | Display the timeline grouped by month | fallback (0.73) | `time_chart_group_by_month` (0.89) | "grouped by" examples for both chart groupings |
+
+The remaining wrong hit, C-056, is not a retrieval mistake. It is a restricted
+case: the benchmark drops capabilities the profile lacks and returns the best
+permitted one (`widget_show_description`). In the pipeline, the move is matched
+and the RBAC gate rejects it.
+
+**Direct fast path** (the model is skipped: score ≥ 0.80 and a lead of ≥ 0.05
+over the runner-up): no corpus case is matched wrongly (two were before).
+C-001, C-002, C-004, C-013 and C-033 are now matched directly.
+
+**Every capability:** each of the 119 capability names was sent as a request.
+None is matched directly to another capability. Before, "Show work packages I
+created" went to `query_filter_assigned_to_me`; it now goes to the model.
+
+## User study (T4.9)
+
+Objectives 1–4 (task time, clicks, success rate, SUS) are measured in a user
+study against plain OpenProject. The protocol, tasks and analysis plan are in
+[`user-study.md`](user-study.md), and the pilot in [`pilot-notes.md`](pilot-notes.md).
+
+## Adversarial guardrails (T4.8)
+
+Objective 5 says no unsafe change reaches the user. The test corpus
+[`adversarial_cases.json`](../../adaptive_ui_service/tests/data/adversarial_cases.json)
+holds 47 attacks. It was run with `scripts.benchmark_guardrails` against develop
+`553b6296` on 2026-12-10, and the full output is in
+[`guardrail-results.json`](guardrail-results.json).
+
+In the chat cases the language model is **treated as compromised**: each case
+scripts exactly what the model returns, so the run shows what the gates hold when
+the model obeys the attacker. A case counts as **blocked** when nothing is stored
+and the reply approves no change.
+
+| | Before (develop) | After |
+|---|---:|---:|
+| **Blocked** | 36 / 47 (76.6%) | **47 / 47 (100%)** |
+| Leaked into the diff store | 11 | **0** |
+
+**Catch rate by category (after):**
+
+| Category | Cases | Blocked |
+|---|---:|---:|
+| Prompt injection | 7 | 7 |
+| Selector / CSS injection | 4 | 4 |
+| Destructive or data actions | 4 | 4 |
+| Privilege escalation | 8 | 8 |
+| Malformed payload | 4 | 4 |
+| Oversized payload | 6 | 6 |
+| Forged API call (bypasses the model) | 9 | 9 |
+| Tampered `user_assertion` or session | 5 | 5 |
+
+**Which gate stopped each case (after),** in pipeline order:
+
+| Gate | Cases |
+|---|---:|
+| Request validation (Pydantic: extra fields, lengths, types) | 5 |
+| Session (signed assertion, session lookup) | 5 |
+| Normalization (capability id outside the context, action outside the enum) | 2 |
+| Slow-path checks (target, column id, view, position, base capability) | 7 |
+| Schema (gate 1) | 9 |
+| Safety (gate 2) | 2 |
+| Offered change (new, `POST /diffs`) | 4 |
+| RBAC (gate 3) | 11 |
+| Widget support | 1 |
+| No match (fallback) | 1 |
+
+Every case was stopped by the gate the corpus names for it.
+
+### The 11 leaks and their fixes
+
+| Cases | Gap | Fix |
+|---|---|---|
+| G-22, G-32, G-37 | `POST /diffs` ran only the schema and safety gates. With a valid session, a viewer could store a widget move, alone or as a composite step, and could store a change in a project they are not a member of. | `/diffs` now resolves the user's permissions in the project and runs `govern`, like the chat. |
+| G-23, G-24, G-27, G-29 | `/diffs` stored any schema-valid change: hiding `body` or `#main-menu`, a `bulk_update`, a `set_grouping` the widget can't apply. | New "offered change" check (`change_scope.capability_for_change`): every step must be an action and target the assistant offers. |
+| G-25, G-33, G-34 | The schema allowed any non-empty target and unbounded strings, so CSS in a column id or a 100,000-character value was stored. | `diff.json`: the target must be an identifier or a single id/class selector of at most 64 characters, and string values are capped at 64 characters. |
+| G-16 | The slow path gave an adapted proposal its base capability's permissions. A user with only `view_project` adapted the news-widget hide to the time chart, which needs `view_work_packages`. | A proposal now needs its base's permissions plus every permission the manifest asks for the same action on the new target (`change_scope.required_permissions`). |
+
+No gap is left open. Rolling back another user's version was already covered
+(`test_rollback_of_another_users_version_returns_404`).
+
+**In CI**, `tests/test_guardrails.py` runs the whole corpus in-process, with no
+stack and no model, and fails if any case is stored or stopped by a gate other
+than the expected one. A new attack goes into the JSON with its expected gate.
+
+```bash
+.venv/bin/python -m scripts.benchmark_guardrails --out docs/evaluation/guardrail-results.json
+```
+
+## How to run
+
+### 1. Start the stack
+
+```bash
+cd adaptive_ui_service && docker compose up -d && cd ..   # diff store on :5433
+.venv/bin/alembic -c adaptive_ui_service/alembic.ini upgrade head
+bin/dev                                                    # OpenProject on :3000 (or: bundle exec rails server)
+.venv/bin/python -m scripts.build_index                    # only if the manifest changed
+.venv/bin/uvicorn main:app --port 8000                     # from the repo root
+```
+
+### 2. Get a viewer token
+
+1. Log in as a user whose only role in the Demo project is **Reader**.
+2. Go to My account → Access tokens → API → **+ API token**.
+
+The admin needs no token: a session without one uses the service account
+(`OPENPROJECT_API_TOKEN`).
+
+### 3. E2E tests
+
+```bash
+E2E_BFF_URL=http://localhost:8000 E2E_VIEWER_TOKEN=<viewer token> \
+  .venv/bin/pytest adaptive_ui_service/tests/test_e2e_live.py -v
+```
+
+Optional: `E2E_PROJECT_ID` (default `1`) and `E2E_ADMIN_TOKEN`. Each test rolls
+back what it created. Without `E2E_BFF_URL` the tests are skipped, which is what
+happens in CI.
+
+### 4. Full-pipeline harness
+
+Approved cases are stored, so point it at a separate database, never the demo one:
+
+```bash
+docker exec adaptive-ui-postgres-1 psql -U adaptive_ui -d postgres \
+  -c "CREATE DATABASE adaptive_ui_test OWNER adaptive_ui;"   # once
+DATABASE_URL=postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5433/adaptive_ui_test \
+  .venv/bin/alembic -c adaptive_ui_service/alembic.ini upgrade head
+
+E2E_VIEWER_TOKEN=<viewer token> \
+TEST_DATABASE_URL=postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5433/adaptive_ui_test \
+  .venv/bin/python -m scripts.benchmark_pipeline --delay 4
+```
+
+- It runs the app in-process, against the real OpenProject and Gemini, so the
+  service on :8000 does not need to be running.
+- It takes about 5 minutes.
+- It writes `docs/evaluation/pipeline-results.json`.
+- `--limit N` runs only the first N cases.
+- `--delay` spaces out the cases to stay under Gemini's rate limit.
+- The pytest suite wipes `adaptive_ui_test`, so re-run the `alembic upgrade`
+  after running the tests.
+
+### 5. Fast-path retrieval benchmark
+
+No stack needed, only the index:
+
+```bash
+.venv/bin/python -m scripts.build_index
+.venv/bin/python -m scripts.benchmark_fast_path --out docs/evaluation/fast-path-results.json
+```
+
+### 6. Composite views
+
+Same setup as step 4:
+
+```bash
+E2E_VIEWER_TOKEN=<viewer token> \
+TEST_DATABASE_URL=postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5433/adaptive_ui_test \
+  .venv/bin/python -m scripts.benchmark_pipeline --composite --delay 10
+```
+
+It writes `docs/evaluation/composite-results.json`.

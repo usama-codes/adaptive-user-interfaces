@@ -28,6 +28,9 @@ ij_css_properties_order = font,font-family,font-size,font-weight,font-style,font
 ij_css_space_after_colon = true
 ij_css_space_before_opening_brace = true
 
+[*.py]
+indent_size = 4
+
 [*.feature]
 indent_size = 2
 ij_gherkin_keep_indents_on_empty_lines = false

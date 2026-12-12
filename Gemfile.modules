@@ -1,3 +1,4 @@
+# Modified by the Adaptive UI Team (2026-11-29): adds the openproject-adaptive_intent_widget module.
 group :development, :test do
   gem 'ladle'
 end
@@ -22,6 +23,7 @@ group :opf_plugins do
   gem 'openproject-reporting',                 path: 'modules/reporting'
   gem "openproject-backlogs",                  path: 'modules/backlogs'
   gem 'openproject-avatars',                   path: 'modules/avatars'
+  gem 'openproject-adaptive_intent_widget',     path: 'modules/adaptive_intent_widget'
   gem 'openproject-two_factor_authentication', path: 'modules/two_factor_authentication'
   gem 'openproject-webhooks',                  path: 'modules/webhooks'
   gem 'openproject-github_integration',        path: 'modules/github_integration'

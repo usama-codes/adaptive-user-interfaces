@@ -1,0 +1,1795 @@
+//-- copyright
+// Adaptive UI for OpenProject
+// Copyright (C) 2026 the Adaptive UI Team
+//
+// This program is free software; you can redistribute it and/or modify it under
+// the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
+//++
+
+(function () {
+  "use strict";
+
+  const APPLIED_STYLE_ID = "aiw-applied-changes";
+  const SAFE_NAME = /^[A-Za-z][\w-]*$/;
+  const SAFE_SELECTOR = /^[#.][A-Za-z][\w-]*$/;
+
+  // Capability targets that differ from OpenProject's own names.
+  const COLUMN_IDS = { assignedTo: "assignee" };
+  const PANEL_SELECTORS = {
+    "#time-chart-panel": "#grids-widgets-project-timeline-box",
+  };
+  const WIDGET_BOX_IDS = {
+    project_summary: "grids-widgets-project-status-box",
+    project_description: "grids-widgets-description-box",
+    work_packages_graph: "grids-widgets-project-timeline-box",
+    // Widgets from other modules are not prefixed with "grids-widgets-".
+    meetings: "meetings-widgets-meetings-box",
+    budget_totals: "budgets-widgets-budget-totals-box",
+    budget_by_cost_type: "budgets-widgets-budget-by-cost-type-box",
+    actual_costs: "costs-widgets-actual-costs-box",
+  };
+  const VIEW_PATHS = {
+    list: "work_packages",
+    gantt: "gantt",
+    board: "boards",
+    calendar: "calendars",
+  };
+  const WORK_PACKAGE_LIST_PATH = /^\/projects\/[^/]+\/work_packages\/?$/;
+  const API_HEADERS = {
+    Accept: "application/hal+json",
+    "X-Requested-With": "XMLHttpRequest",
+  };
+  // A navigation we started is not repeated within this time, so a page that
+  // drops query_props from its URL cannot send us into a reload loop.
+  const QUERY_RETRY_MS = 10000;
+
+  function lastSegment(href) {
+    if (typeof href !== "string") {
+      return null;
+    }
+
+    const segment = href.split("?")[0].split("/").pop();
+    return segment ? decodeURIComponent(segment) : null;
+  }
+
+  function filterValues(filter) {
+    const links = filter._links?.values;
+
+    if (Array.isArray(links) && links.length > 0) {
+      return links.map((link) => lastSegment(link.href)).filter((v) => v !== null);
+    }
+
+    return (Array.isArray(filter.values) ? filter.values : []).map((value) =>
+      typeof value === "boolean" ? (value ? "t" : "f") : String(value)
+    );
+  }
+
+  // Converts an API v3 query into the query_props the work-package list reads
+  // from its URL.
+  function queryProps(query) {
+    const links = query?._links ?? {};
+    const props = {
+      c: (links.columns ?? []).map((link) => lastSegment(link.href)).filter(Boolean),
+      hi: Boolean(query?.showHierarchies),
+      g: lastSegment(links.groupBy?.href) ?? "",
+      t: (links.sortBy ?? [])
+        .map((link) => (lastSegment(link.href) ?? "").replace(/-(asc|desc)$/, ":$1"))
+        .filter(Boolean)
+        .join(","),
+      f: (query?.filters ?? [])
+        .map((filter) => ({
+          n: lastSegment(filter._links?.filter?.href),
+          o: lastSegment(filter._links?.operator?.href),
+          v: filterValues(filter),
+        }))
+        .filter((filter) => filter.n && filter.o),
+    };
+
+    if (query?.sums) props.s = true;
+    if (typeof query?.includeSubprojects === "boolean") {
+      props.is = query.includeSubprojects;
+    }
+
+    return props;
+  }
+
+  function hasQueryChanges(state) {
+    return (
+      [...state.columns.values()].some((visible) => visible) ||
+      state.query.filters.size > 0 ||
+      state.query.sortBy !== undefined ||
+      state.query.groupBy !== undefined
+    );
+  }
+
+  // A composite's steps, or the change itself.
+  function steps(change) {
+    return change?.action === "composite" && Array.isArray(change.value)
+      ? change.value
+      : [change];
+  }
+
+  function changesQuery(change) {
+    return steps(change).some(
+      (step) =>
+        step?.action === "set_query" ||
+        (step?.action === "set_column_visibility" && step.value === true)
+    );
+  }
+
+  function withQueryChanges(props, state, allowedColumns) {
+    const next = { ...props, c: [...(props.c ?? [])] };
+    const unavailable = [];
+    const { filters, sortBy, groupBy } = state.query;
+
+    if (filters.size > 0) {
+      next.f = (props.f ?? []).filter((filter) => !filters.has(filter.n));
+      filters.forEach(function (filter, field) {
+        if (filter) next.f.push({ n: field, o: filter.operator, v: filter.values });
+      });
+    }
+    if (sortBy !== undefined) next.t = sortBy;
+    if (groupBy !== undefined) next.g = groupBy;
+
+    state.columns.forEach(function (visible, column) {
+      if (!visible || next.c.includes(column)) {
+        return;
+      }
+
+      if (!allowedColumns.has(column)) {
+        unavailable.push(column);
+        return;
+      }
+
+      next.c.push(column);
+    });
+
+    return { props: next, unavailable: unavailable };
+  }
+
+  // The overview's widgets in the order OpenProject renders them (see
+  // project_overview_grid_component.html.erb). Boxes of disabled modules are
+  // simply absent; other boxes, such as project attributes, come after these.
+  const DEFAULT_WIDGET_ORDER = [
+    "grids-widgets-description-box",
+    "grids-widgets-project-status-box",
+    "grids-widgets-project-timeline-box",
+    "grids-widgets-subitems-box",
+    "meetings-widgets-meetings-box",
+    "grids-widgets-members-box",
+    "grids-widgets-news-box",
+    "budgets-widgets-budget-totals-box",
+    "budgets-widgets-budget-by-cost-type-box",
+    "costs-widgets-actual-costs-box",
+  ];
+  // The diff schema checks query changes in full; this only keeps values that
+  // are safe to put in the URL.
+  const QUERY_OPERATORS = new Set([
+    "o", "c", "*", "!*", "=", "!", "<t-", ">t-", "<t+", ">t+", "t", "w",
+  ]);
+  const QUERY_VALUE = /^[\w-]{1,20}$/;
+  const WIDGET_POSITION = /^(top|bottom|(before|after):([a-z][a-z_]*))$/;
+
+  // The project timeline reads these attributes (project-timeline-graph.component.ts);
+  // nothing is written to the widget's settings.
+  const CHART_TARGET = "#time-chart-panel";
+  const CHART_GRAPH = "opce-project-timeline-graph";
+  const CHART_GROUPINGS = new Set(["day", "week", "month"]);
+  const ISO_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+  const GROUP_HEADER = ".wp-table--group-header";
+  const GROUP_WAIT_MS = 30000;
+
+  function isoDate(date) {
+    return date.toISOString().slice(0, 10);
+  }
+
+  function addDays(date, days) {
+    return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + days));
+  }
+
+  function monthStart(date, offset = 0) {
+    return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + offset, 1));
+  }
+
+  function quarterStart(date, offset = 0) {
+    const month = Math.floor(date.getUTCMonth() / 3) * 3 + offset * 3;
+    return new Date(Date.UTC(date.getUTCFullYear(), month, 1));
+  }
+
+  const DATE_RANGE_PRESETS = {
+    last_7_days: (today) => [addDays(today, -7), today],
+    last_14_days: (today) => [addDays(today, -14), today],
+    last_30_days: (today) => [addDays(today, -30), today],
+    last_90_days: (today) => [addDays(today, -90), today],
+    this_week: (today) => {
+      const monday = addDays(today, -((today.getUTCDay() + 6) % 7));
+      return [monday, addDays(monday, 6)];
+    },
+    this_month: (today) => [monthStart(today), addDays(monthStart(today, 1), -1)],
+    last_month: (today) => [monthStart(today, -1), addDays(monthStart(today), -1)],
+    this_quarter: (today) => [quarterStart(today), addDays(quarterStart(today, 1), -1)],
+    last_quarter: (today) => [quarterStart(today, -1), addDays(quarterStart(today), -1)],
+    this_year: (today) => [
+      new Date(Date.UTC(today.getUTCFullYear(), 0, 1)),
+      new Date(Date.UTC(today.getUTCFullYear(), 11, 31)),
+    ],
+    next_30_days: (today) => [today, addDays(today, 30)],
+    next_90_days: (today) => [today, addDays(today, 90)],
+  };
+
+  // A preset name or { from, to } as dates, or null when the range is unusable.
+  function chartDateRange(value, now) {
+    if (typeof value === "string" && Object.hasOwn(DATE_RANGE_PRESETS, value)) {
+      const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+      const [from, to] = DATE_RANGE_PRESETS[value](today);
+      return { from: isoDate(from), to: isoDate(to) };
+    }
+
+    if (
+      value &&
+      typeof value === "object" &&
+      ISO_DATE.test(value.from ?? "") &&
+      ISO_DATE.test(value.to ?? "") &&
+      value.from <= value.to
+    ) {
+      return { from: value.from, to: value.to };
+    }
+
+    return null;
+  }
+
+  function setGroupsCollapsed(state, change, collapsed) {
+    if (change.target !== "work_packages" || change.value !== undefined) {
+      return null;
+    }
+
+    state.groupsCollapsed = collapsed;
+    return { selector: GROUP_HEADER, page: "grouped work packages table" };
+  }
+
+  function widgetBoxId(target) {
+    if (WIDGET_BOX_IDS[target]) {
+      return WIDGET_BOX_IDS[target];
+    }
+
+    return SAFE_NAME.test(target)
+      ? `grids-widgets-${target.replace(/_/g, "-")}-box`
+      : null;
+  }
+
+  // Each handler records a change in the UI state and returns where it shows,
+  // or null when the change cannot be applied.
+  const CHANGE_HANDLERS = {
+    set_column_visibility(state, change) {
+      const column = COLUMN_IDS[change.target] || change.target;
+
+      if (!SAFE_NAME.test(column) || typeof change.value !== "boolean") {
+        return null;
+      }
+
+      // Map#set keeps a column's first position, so delete first: the column
+      // shown last is added to the table last.
+      state.columns.delete(column);
+      state.columns.set(column, change.value);
+      return {
+        selector: `.wp-table--cell-td.${column}`,
+        page: "work packages table",
+        column: column,
+        query: change.value,
+      };
+    },
+
+    toggle_visibility(state, change) {
+      const selector = PANEL_SELECTORS[change.target] || change.target;
+
+      if (!SAFE_SELECTOR.test(selector) || typeof change.value !== "boolean") {
+        return null;
+      }
+
+      state.panels.set(selector, change.value);
+      return { selector: selector, page: "project overview" };
+    },
+
+    // The value says where the widget goes: "top" (also when missing),
+    // "bottom", or "before:<widget>" / "after:<widget>".
+    move_widget(state, change) {
+      const boxId = widgetBoxId(change.target);
+      const position = WIDGET_POSITION.exec(change.value ?? "top");
+      const anchorId = position?.[3] ? widgetBoxId(position[3]) : null;
+
+      if (!boxId || !position || (position[3] && !anchorId)) {
+        return null;
+      }
+
+      state.widgetMoves.push({
+        boxId: boxId,
+        where: position[2] ?? position[1],
+        anchorId: anchorId,
+      });
+      return { selector: `#${boxId}`, page: "project overview" };
+    },
+
+    // Filters replace any filter on the same field; sort and grouping replace
+    // the table's. `group_by: null` removes the grouping.
+    set_query(state, change) {
+      const query = change.value;
+
+      if (change.target !== "work_packages" || !query || typeof query !== "object") {
+        return null;
+      }
+
+      const filters = Array.isArray(query.filters) ? query.filters : [];
+      const removed = Array.isArray(query.remove_filters) ? query.remove_filters : [];
+      const sort = query.sort_by;
+      const valid =
+        filters.every(
+          (filter) =>
+            SAFE_NAME.test(filter?.field ?? "") &&
+            QUERY_OPERATORS.has(filter.operator) &&
+            Array.isArray(filter.values) &&
+            filter.values.every((value) => QUERY_VALUE.test(value))
+        ) &&
+        removed.every((field) => SAFE_NAME.test(field ?? "")) &&
+        (sort === undefined ||
+          (SAFE_NAME.test(sort?.field ?? "") && ["asc", "desc"].includes(sort.direction))) &&
+        (query.group_by === undefined ||
+          query.group_by === null ||
+          SAFE_NAME.test(query.group_by));
+
+      if (!valid) {
+        return null;
+      }
+
+      removed.forEach((field) => state.query.filters.set(field, null));
+      filters.forEach(function (filter) {
+        state.query.filters.delete(filter.field);
+        state.query.filters.set(filter.field, {
+          operator: filter.operator,
+          values: filter.values,
+        });
+      });
+      if (sort) state.query.sortBy = `${sort.field}:${sort.direction}`;
+      if (query.group_by !== undefined) state.query.groupBy = query.group_by ?? "";
+
+      return { selector: ".work-packages-split-view", page: "work packages table", query: true };
+    },
+
+    // Switching view is a navigation, so it happens once and is not replayed.
+    select_view(state, change) {
+      if (change.target !== "work_packages" || !VIEW_PATHS[change.value]) {
+        return null;
+      }
+
+      return { navigateTo: VIEW_PATHS[change.value] };
+    },
+
+    set_grouping(state, change) {
+      if (change.target !== CHART_TARGET || !CHART_GROUPINGS.has(change.value)) {
+        return null;
+      }
+
+      state.chart.grouping = change.value;
+      return { selector: PANEL_SELECTORS[CHART_TARGET], page: "project overview" };
+    },
+
+    set_date_range(state, change) {
+      if (change.target !== CHART_TARGET || !chartDateRange(change.value, new Date())) {
+        return null;
+      }
+
+      state.chart.range = change.value;
+      return { selector: PANEL_SELECTORS[CHART_TARGET], page: "project overview" };
+    },
+
+    expand_all(state, change) {
+      return setGroupsCollapsed(state, change, false);
+    },
+
+    collapse_all(state, change) {
+      return setGroupsCollapsed(state, change, true);
+    },
+
+    // Several changes stored as one version, so one undo reverts them all.
+    // They are tried on a scratch state first: either every step applies or
+    // none does.
+    composite(state, change) {
+      const changes = change.value;
+
+      if (
+        change.target !== "view" ||
+        !Array.isArray(changes) ||
+        changes.length === 0 ||
+        !changes.every((step) => applyChanges(newUiState(), [step]).applied)
+      ) {
+        return null;
+      }
+
+      const results = applyChanges(state, changes).results;
+      const pages = [...new Set(results.map((result) => result.page).filter(Boolean))];
+      const navigation = results.filter((result) => result.navigateTo).pop();
+
+      return {
+        selector: results.find((result) => result.selector)?.selector ?? null,
+        page: pages.join(" and "),
+        query: results.some((result) => result.query),
+        navigateTo: navigation?.navigateTo,
+      };
+    },
+  };
+
+  function newUiState() {
+    return {
+      columns: new Map(),
+      panels: new Map(),
+      widgetMoves: [],
+      query: { filters: new Map(), sortBy: undefined, groupBy: undefined },
+      chart: { grouping: undefined, range: undefined },
+      groupsCollapsed: undefined,
+    };
+  }
+
+  function applyChange(state, change) {
+    const handler =
+      change && typeof change.action === "string"
+        ? CHANGE_HANDLERS[change.action]
+        : undefined;
+
+    return handler ? handler(state, change) : null;
+  }
+
+  function applyChanges(state, changes) {
+    const results = changes.map((change) => applyChange(state, change));
+    return { results: results, applied: results.every(Boolean) };
+  }
+
+  function previousView(changes) {
+    const lastSwitch = changes
+      .flatMap(steps)
+      .filter(
+        (change) =>
+          change?.action === "select_view" &&
+          change.target === "work_packages" &&
+          VIEW_PATHS[change.value]
+      )
+      .pop();
+
+    return lastSwitch ? lastSwitch.value : "list";
+  }
+
+  function buildUiState(changes) {
+    const state = newUiState();
+    const unsupported = [];
+    let latest = null;
+
+    for (const change of changes) {
+      latest = applyChange(state, change);
+
+      if (!latest) {
+        unsupported.push(change);
+      }
+    }
+
+    return { state: state, unsupported: unsupported, latest: latest };
+  }
+
+  function widgetOrder(moves) {
+    const order = [...DEFAULT_WIDGET_ORDER];
+
+    for (const id of moves.flatMap((move) => [move.boxId, move.anchorId])) {
+      if (id && !order.includes(id)) order.push(id);
+    }
+
+    for (const move of moves) {
+      if (move.anchorId === move.boxId) continue;
+
+      order.splice(order.indexOf(move.boxId), 1);
+
+      if (move.where === "top") {
+        order.unshift(move.boxId);
+      } else if (move.where === "bottom") {
+        order.push(move.boxId);
+      } else {
+        const anchor = order.indexOf(move.anchorId);
+        order.splice(move.where === "before" ? anchor : anchor + 1, 0, move.boxId);
+      }
+    }
+
+    return order;
+  }
+
+  function uiStateCss(state) {
+    const rules = [];
+
+    state.columns.forEach(function (visible, column) {
+      if (!visible) {
+        rules.push(
+          `.wp-table--cell-td.${column}, th.wp-table--table-header:has(a#${column}) { display: none !important; }`
+        );
+      }
+    });
+
+    state.panels.forEach(function (visible, selector) {
+      if (!visible) {
+        rules.push(`${selector} { display: none !important; }`);
+      }
+    });
+
+    if (state.widgetMoves.length > 0) {
+      const order = widgetOrder(state.widgetMoves);
+      // Every box gets an order, so moving one never jumps over boxes the
+      // widget does not know about.
+      rules.push(`section.widget-boxes > * { order: ${order.length + 1}; }`);
+      order.forEach(function (boxId, index) {
+        rules.push(`#${boxId} { order: ${index + 1}; }`);
+      });
+    }
+
+    return rules.join("\n");
+  }
+
+  // Implicit signals (T4.7 spike, T5.2): counted in this browser only, offered
+  // as a suggestion, and applied only after the user accepts it. See
+  // docs/spikes/spike-T4.7-implicit-signals.md.
+  const SIGNAL_WINDOW = 5;
+  const SIGNAL_MIN_VISITS = 3;
+  const SIGNAL_MIN_SHARE = 0.6;
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const SIGNAL_RETENTION_MS = 30 * DAY_MS;
+  const SIGNAL_SNOOZE_MS = 7 * DAY_MS;
+  const SIGNAL_POLL_MS = 2000;
+
+  // The filters, sorts and groupings that one set_query capability applies
+  // (test_suggestions.py checks this). No other query change is recorded.
+  const QUERY_SIGNAL_LABELS = {
+    "filter:assigneeOrGroup:=:me": "only work assigned to you",
+    "filter:author:=:me": "only work you created",
+    "filter:status:o:": "only open work",
+    "filter:status:c:": "only closed work",
+    "filter:status:*:": "work in any status",
+    "filter:dueDate:w:": "work due this week",
+    "filter:dueDate:<t+:7": "work due in the next 7 days",
+    "filter:updatedAt:>t-:7": "work updated in the last 7 days",
+    "sort:dueDate:asc": "due date",
+    "sort:updatedAt:desc": "most recently updated",
+    "sort:createdAt:desc": "newest first",
+    "sort:priority:desc": "priority",
+    "group:assignee": "assignee",
+    "group:status": "status",
+    "group:type": "type",
+    "group:priority": "priority",
+    "group:version": "version",
+    "group:": "no grouping",
+  };
+
+  function filterKey(filter) {
+    const values = Array.isArray(filter?.v) ? filter.v : [];
+    return `filter:${filter?.n}:${filter?.o}:${values.join(",")}`;
+  }
+
+  // The signal a key stands for, without its counts, or null for a key that
+  // cannot become a suggestion.
+  function signalFromKey(key) {
+    const [kind, ...parts] = typeof key === "string" ? key.split(":") : [];
+
+    if (kind === "column_hidden" || kind === "column_shown") {
+      return parts.length === 1 && SAFE_NAME.test(parts[0])
+        ? { type: kind, column: parts[0] }
+        : null;
+    }
+
+    if (!Object.hasOwn(QUERY_SIGNAL_LABELS, key)) {
+      return null;
+    }
+
+    if (kind === "filter") {
+      return {
+        type: "filter_applied",
+        field: parts[0],
+        operator: parts[1],
+        values: parts[2] ? parts[2].split(",") : [],
+      };
+    }
+
+    return kind === "sort"
+      ? { type: "sort_applied", field: parts[0], direction: parts[1] }
+      : { type: "group_applied", group_by: parts[0] || null };
+  }
+
+  function emptySignals() {
+    return { visits: [], seen: {}, snoozed: {} };
+  }
+
+  function prunedSignals(signals, now) {
+    const visits = (Array.isArray(signals?.visits) ? signals.visits : [])
+      .filter((at) => Number.isFinite(at) && at >= now - SIGNAL_RETENTION_MS)
+      .slice(-SIGNAL_WINDOW * 4);
+    const seen = {};
+    const snoozed = {};
+    // The T4.7 prototype stored bare column ids for hidden columns.
+    const keyOf = (key) => (key.includes(":") ? key : `column_hidden:${key}`);
+    const entries = [
+      ...Object.entries(signals?.hidden ?? {}),
+      ...Object.entries(signals?.seen ?? {}),
+    ];
+
+    entries.forEach(function ([key, times]) {
+      const kept = Array.isArray(times) ? times.filter((at) => visits.includes(at)) : [];
+      if (signalFromKey(keyOf(key)) && kept.length > 0) seen[keyOf(key)] = kept;
+    });
+    Object.entries(signals?.snoozed ?? {}).forEach(function ([key, until]) {
+      if (signalFromKey(keyOf(key)) && until > now) snoozed[keyOf(key)] = until;
+    });
+
+    return { visits: visits, seen: seen, snoozed: snoozed };
+  }
+
+  function recordVisit(signals, visitId, keys) {
+    if (!signals.visits.includes(visitId)) signals.visits.push(visitId);
+
+    keys.forEach(function (key) {
+      const times = signals.seen[key] ?? [];
+      if (!times.includes(visitId)) times.push(visitId);
+      signals.seen[key] = times;
+    });
+  }
+
+  // The signal keys of the changes the assistant applies.
+  function appliedSignalKeys(state) {
+    const keys = new Set();
+
+    state.columns.forEach(function (visible, column) {
+      keys.add(`${visible ? "column_shown" : "column_hidden"}:${column}`);
+    });
+    state.query.filters.forEach(function (filter, field) {
+      if (filter) keys.add(filterKey({ n: field, o: filter.operator, v: filter.values }));
+    });
+    if (state.query.sortBy !== undefined) keys.add(`sort:${state.query.sortBy}`);
+    if (state.query.groupBy !== undefined) keys.add(`group:${state.query.groupBy}`);
+
+    return keys;
+  }
+
+  // What the user changed by hand: where query_props differs from the saved
+  // query and the assistant did not make the difference. Parts of query_props
+  // missing from the URL say nothing.
+  function handSignals(saved, urlProps, applied) {
+    const keys = [];
+
+    if (Array.isArray(urlProps?.c)) {
+      saved.c.forEach(function (column) {
+        if (!urlProps.c.includes(column)) keys.push(`column_hidden:${column}`);
+      });
+      urlProps.c.forEach(function (column) {
+        if (!saved.c.includes(column)) keys.push(`column_shown:${column}`);
+      });
+    }
+
+    if (Array.isArray(urlProps?.f)) {
+      const savedFilters = new Set((saved.f ?? []).map(filterKey));
+      urlProps.f.forEach(function (filter) {
+        if (!savedFilters.has(filterKey(filter))) keys.push(filterKey(filter));
+      });
+    }
+
+    if (typeof urlProps?.t === "string") {
+      const sort = urlProps.t.split(",")[0];
+      if (sort !== (saved.t ?? "").split(",")[0]) keys.push(`sort:${sort}`);
+    }
+
+    if (typeof urlProps?.g === "string" && urlProps.g !== (saved.g ?? "")) {
+      keys.push(`group:${urlProps.g}`);
+    }
+
+    return keys.filter((key) => !applied.has(key) && signalFromKey(key));
+  }
+
+  function pickSuggestion(signals, applied) {
+    const recent = signals.visits.slice(-SIGNAL_WINDOW);
+    let best = null;
+
+    Object.entries(signals.seen).forEach(function ([key, times]) {
+      if (signals.snoozed[key] || applied.has(key)) {
+        return;
+      }
+
+      const occurrences = times.filter((at) => recent.includes(at)).length;
+
+      if (
+        occurrences >= SIGNAL_MIN_VISITS &&
+        occurrences / recent.length >= SIGNAL_MIN_SHARE &&
+        (!best || occurrences > best.signal.occurrences)
+      ) {
+        best = {
+          key: key,
+          signal: { ...signalFromKey(key), occurrences: occurrences, visits: recent.length },
+        };
+      }
+    });
+
+    return best;
+  }
+
+  function columnLabel(column) {
+    const words = column.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+
+  // The card's question, its accept button and what "Not now" snoozes.
+  function describeSuggestion({ key, signal }) {
+    const counts = `on ${signal.occurrences} of your last ${signal.visits} visits`;
+    const label = QUERY_SIGNAL_LABELS[key];
+
+    switch (signal.type) {
+      case "column_hidden":
+      case "column_shown": {
+        const column = `the ${columnLabel(signal.column)} column`;
+        return signal.type === "column_hidden"
+          ? { text: `You hid ${column} ${counts}. Hide it for you?`, accept: "Hide it", about: column }
+          : { text: `You added ${column} ${counts}. Show it for you?`, accept: "Show it", about: column };
+      }
+      case "filter_applied":
+        return {
+          text: `You filtered the table to ${label} ${counts}. Show ${label} every time?`,
+          accept: "Yes, every time",
+          about: "that filter",
+        };
+      case "sort_applied":
+        return {
+          text: `You sorted the table by ${label} ${counts}. Sort it that way every time?`,
+          accept: "Yes, every time",
+          about: "that sort order",
+        };
+      default:
+        return {
+          text:
+            signal.group_by === null
+              ? `You removed the grouping ${counts}. Show the table ungrouped every time?`
+              : `You grouped the table by ${label} ${counts}. Group it that way every time?`,
+          accept: "Yes, every time",
+          about: "that grouping",
+        };
+    }
+  }
+
+  function initializeWidget() {
+    const root = document.getElementById("adaptive-intent-widget-root");
+
+    if (!root || root.dataset.initialized === "true") {
+      return;
+    }
+
+    root.dataset.initialized = "true";
+
+    const bffBaseUrl = (root.dataset.bffBaseUrl || "").replace(/\/+$/, "");
+    const projectId = Number.parseInt(root.dataset.projectId || "", 10);
+    const hasProject = Number.isInteger(projectId) && projectId > 0;
+    // OpenProject's signature of the logged-in user's id; without it the
+    // service cannot tell users apart.
+    const userAssertion = root.dataset.userAssertion || "";
+
+    function postJson(path, body) {
+      const options = {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      };
+
+      if (body !== undefined) {
+        options.body = JSON.stringify(body);
+      }
+
+      return fetch(`${bffBaseUrl}${path}`, options);
+    }
+
+    function getJson(path) {
+      return fetch(`${bffBaseUrl}${path}`, { method: "GET" });
+    }
+
+    async function createSession() {
+      if (!bffBaseUrl) {
+        throw new Error("BFF_NOT_CONFIGURED");
+      }
+
+      const body = {};
+      if (hasProject) body.project_id = projectId;
+      if (userAssertion) body.user_assertion = userAssertion;
+
+      const response = await postJson(
+        "/session",
+        Object.keys(body).length > 0 ? body : undefined
+      );
+
+      if (!response.ok) {
+        throw new Error("SESSION_INITIALIZATION_FAILED");
+      }
+
+      const data = await response.json();
+
+      if (!data || typeof data.session_id !== "string" || !data.session_id) {
+        throw new Error("INVALID_SESSION_RESPONSE");
+      }
+
+      return data.session_id;
+    }
+
+    let sessionPromise = null;
+
+    function startSession() {
+      sessionPromise = createSession();
+      // Avoid an unhandled rejection if initialization fails before submission.
+      sessionPromise.catch(function () {});
+    }
+
+    startSession();
+
+    async function getSession() {
+      if (!sessionPromise) {
+        startSession();
+      }
+
+      try {
+        return await sessionPromise;
+      } catch (error) {
+        sessionPromise = null;
+        throw error;
+      }
+    }
+
+    const launcher = document.createElement("button");
+    launcher.type = "button";
+    launcher.className = "aiw-launcher";
+    launcher.textContent = "Chat";
+    launcher.setAttribute("aria-label", "Open adaptive assistant");
+    launcher.setAttribute("aria-expanded", "false");
+
+    const panel = document.createElement("section");
+    panel.className = "aiw-panel";
+    panel.hidden = true;
+    panel.setAttribute("aria-label", "Adaptive assistant");
+
+    const header = document.createElement("header");
+    header.className = "aiw-header";
+
+    const heading = document.createElement("h2");
+    heading.textContent = "Adaptive Assistant";
+
+    const closeButton = document.createElement("button");
+    closeButton.type = "button";
+    closeButton.className = "aiw-close";
+    closeButton.textContent = "×";
+    closeButton.setAttribute("aria-label", "Close assistant");
+
+    const undoButton = document.createElement("button");
+    undoButton.type = "button";
+    undoButton.className = "aiw-undo";
+    undoButton.textContent = "Undo";
+    undoButton.setAttribute("aria-label", "Undo the last change");
+    // Changes are stored per project, so undo is only offered on project pages.
+    undoButton.hidden = !hasProject;
+
+    const headerActions = document.createElement("div");
+    headerActions.className = "aiw-header-actions";
+    headerActions.append(undoButton, closeButton);
+
+    header.append(heading, headerActions);
+
+    const messages = document.createElement("div");
+    messages.className = "aiw-messages";
+    messages.setAttribute("role", "log");
+    messages.setAttribute("aria-live", "polite");
+
+    const welcomeMessage = document.createElement("p");
+    welcomeMessage.className = "aiw-message aiw-assistant-message";
+    welcomeMessage.textContent =
+      "Hello! I'm your OpenProject assistant. How can I help?";
+
+    messages.appendChild(welcomeMessage);
+
+    const form = document.createElement("form");
+    form.className = "aiw-form";
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "aiw-input";
+    input.placeholder = "Type your message...";
+    input.autocomplete = "off";
+    input.setAttribute("aria-label", "Your message");
+    input.required = true;
+
+    const sendButton = document.createElement("button");
+    sendButton.type = "submit";
+    sendButton.className = "aiw-send";
+    sendButton.textContent = "Send";
+
+    form.append(input, sendButton);
+    panel.append(header, messages, form);
+    root.append(launcher, panel);
+
+    function setPanelOpen(isOpen) {
+      panel.hidden = !isOpen;
+      launcher.setAttribute("aria-expanded", String(isOpen));
+
+      if (isOpen) {
+        input.focus();
+      } else {
+        launcher.focus();
+      }
+    }
+
+    function setBusy(isBusy) {
+      input.disabled = isBusy;
+      sendButton.disabled = isBusy;
+      undoButton.disabled = isBusy;
+
+      if (isBusy) {
+        form.setAttribute("aria-busy", "true");
+      } else {
+        form.removeAttribute("aria-busy");
+      }
+    }
+
+    function appendMessage(text, sender) {
+      const message = document.createElement("p");
+      message.className =
+        sender === "user"
+          ? "aiw-message aiw-user-message"
+          : "aiw-message aiw-assistant-message";
+
+      message.textContent = text;
+      messages.appendChild(message);
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    // Sends a request with the current session. If the session expired, a new
+    // one is created and the request is sent once more.
+    async function sendWithSession(send) {
+      let response = await send(await getSession());
+
+      if (response.status === 401) {
+        let errorBody = null;
+
+        try {
+          errorBody = await response.json();
+        } catch {
+          // An unreadable error response is handled as a normal request failure.
+        }
+
+        if (errorBody?.error?.code !== "SESSION_NOT_FOUND") {
+          throw new Error("AUTHENTICATION_FAILED");
+        }
+
+        sessionPromise = null;
+        response = await send(await getSession());
+      }
+
+      if (response.status === 401) {
+        throw new Error("AUTHENTICATION_FAILED");
+      }
+
+      return response;
+    }
+
+    async function submitIntent(rawText) {
+      const response = await sendWithSession(function (sessionId) {
+        return postJson("/intent", {
+          session_id: sessionId,
+          raw_text: rawText,
+        });
+      });
+
+      if (!response.ok) {
+        throw new Error("INTENT_REQUEST_FAILED");
+      }
+
+      return response.json();
+    }
+
+    async function undoLastChange() {
+      const activeResponse = await sendWithSession(function (sessionId) {
+        return getJson(
+          `/diffs/active?session_id=${encodeURIComponent(sessionId)}`
+        );
+      });
+
+      if (!activeResponse.ok) {
+        throw new Error("UNDO_FAILED");
+      }
+
+      const active = await activeResponse.json();
+
+      if (!active || !active.version_id) {
+        return { status: "nothing" };
+      }
+
+      const rollbackResponse = await sendWithSession(function (sessionId) {
+        return postJson(
+          `/diffs/${encodeURIComponent(active.version_id)}/rollback`,
+          { session_id: sessionId }
+        );
+      });
+
+      if (rollbackResponse.status === 409) {
+        return { status: "conflict" };
+      }
+
+      if (!rollbackResponse.ok) {
+        throw new Error("UNDO_FAILED");
+      }
+
+      const changes = Array.isArray(active.diffs)
+        ? active.diffs.map((diff) => diff.payload)
+        : [];
+
+      return {
+        status: "undone",
+        undoneChange: changes[changes.length - 1] ?? null,
+        remainingChanges: changes.slice(0, -1),
+        ...(await rollbackResponse.json()),
+      };
+    }
+
+    let appliedChanges = [];
+
+    function pageElements(selector) {
+      return typeof document.querySelectorAll === "function"
+        ? [...document.querySelectorAll(selector)]
+        : [];
+    }
+
+    function renderChart(chart) {
+      const range = chart.range === undefined ? null : chartDateRange(chart.range, new Date());
+
+      for (const graph of pageElements(CHART_GRAPH)) {
+        const attributes = {
+          "data-time-scale": chart.grouping,
+          "data-date-from": range?.from,
+          "data-date-to": range?.to,
+        };
+
+        for (const [name, value] of Object.entries(attributes)) {
+          if (value === undefined) {
+            graph.removeAttribute(name);
+          } else {
+            graph.setAttribute(name, value);
+          }
+        }
+      }
+    }
+
+    // OpenProject rebuilds a group's header row on every toggle, so each pass
+    // looks the rows up again and toggles a group at most once.
+    function foldGroups(collapsed) {
+      const toggled = new Set();
+      let found = false;
+      let header;
+
+      do {
+        header = pageElements(GROUP_HEADER).find(function (row) {
+          const expander = row.querySelector?.(".expander");
+          const identifier = row.dataset?.groupIdentifier ?? "";
+          found = found || Boolean(expander);
+          return (
+            expander &&
+            !toggled.has(identifier) &&
+            /\bicon-plus\b/.test(expander.className ?? "") !== collapsed
+          );
+        });
+
+        if (header) {
+          toggled.add(header.dataset?.groupIdentifier ?? "");
+          header.querySelector(".expander").click();
+        }
+      } while (header);
+
+      return found;
+    }
+
+    let groupWatcher = null;
+
+    // The table renders after the page loads, so the groups are folded once
+    // they appear; groups the user folds by hand afterwards are left alone.
+    function renderGroups(collapsed) {
+      groupWatcher?.disconnect();
+      groupWatcher = null;
+
+      if (foldGroups(collapsed) || typeof MutationObserver !== "function" || !document.body) {
+        return;
+      }
+
+      const watcher = new MutationObserver(function () {
+        if (foldGroups(collapsed)) watcher.disconnect();
+      });
+      watcher.observe(document.body, { childList: true, subtree: true });
+      setTimeout(() => watcher.disconnect(), GROUP_WAIT_MS);
+      groupWatcher = watcher;
+    }
+
+    // undefined until a change folds the groups; after the last such change is
+    // undone they are expanded again, as OpenProject shows them by default.
+    let renderedGroupsCollapsed;
+
+    function renderGroupState(collapsed) {
+      const wanted = collapsed ?? (renderedGroupsCollapsed === undefined ? undefined : false);
+
+      if (wanted !== undefined && wanted !== renderedGroupsCollapsed) {
+        renderGroups(wanted);
+      }
+
+      renderedGroupsCollapsed = collapsed;
+    }
+
+    function renderUiState(changes) {
+      const result = buildUiState(changes);
+      renderChart(result.state.chart);
+      renderGroupState(result.state.groupsCollapsed);
+
+      if (document.head) {
+        let style = document.getElementById(APPLIED_STYLE_ID);
+
+        if (!style) {
+          style = document.createElement("style");
+          style.id = APPLIED_STYLE_ID;
+          document.head.appendChild(style);
+        }
+
+        style.textContent = uiStateCss(result.state);
+      }
+
+      if (result.unsupported.length > 0) {
+        console.warn("Adaptive assistant ignored unsupported changes", result.unsupported);
+      }
+
+      return result;
+    }
+
+    function urlParam(name) {
+      return new URLSearchParams(location.search ?? "").get(name);
+    }
+
+    function urlQueryProps() {
+      try {
+        const raw = urlParam("query_props");
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    async function fetchApi(path, body) {
+      const response = await fetch(path, {
+        method: body === undefined ? "GET" : "POST",
+        credentials: "same-origin",
+        headers:
+          body === undefined
+            ? API_HEADERS
+            : { ...API_HEADERS, "Content-Type": "application/json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+
+      if (!response.ok) {
+        throw new Error("QUERY_UNAVAILABLE");
+      }
+
+      return response.json();
+    }
+
+    async function savedQueryProps() {
+      const queryId = urlParam("query_id");
+      const path = /^\d+$/.test(queryId ?? "")
+        ? `/api/v3/queries/${queryId}`
+        : `/api/v3/projects/${projectId}/queries/default`;
+
+      return queryProps(await fetchApi(path));
+    }
+
+    // Only the query form lists the allowed columns; the plain query schema
+    // leaves them out.
+    async function allowedColumns() {
+      const form = await fetchApi("/api/v3/queries/form", {
+        _links: { project: { href: `/api/v3/projects/${projectId}` } },
+      });
+      const allowed = form?._embedded?.schema?.columns?._links?.allowedValues;
+
+      if (!Array.isArray(allowed)) {
+        throw new Error("QUERY_UNAVAILABLE");
+      }
+
+      return new Set(allowed.map((link) => lastSegment(link.href)));
+    }
+
+    function recentlyVisited(url) {
+      try {
+        const last = JSON.parse(sessionStorage.getItem("aiw-query-visit") ?? "null");
+        return last?.url === url && Date.now() - last.at < QUERY_RETRY_MS;
+      } catch {
+        return false;
+      }
+    }
+
+    function visitReplacing(url) {
+      try {
+        sessionStorage.setItem("aiw-query-visit", JSON.stringify({ url, at: Date.now() }));
+      } catch {
+        // Without storage the loop guard is off; the visit still happens.
+      }
+
+      if (typeof Turbo !== "undefined" && typeof Turbo.visit === "function") {
+        Turbo.visit(url, { action: "replace" });
+      } else {
+        location.replace(url);
+      }
+    }
+
+    // Columns that are not in the table are added through the query in the
+    // URL, which the work-package list reloads from. `mode` is "load" (keep a
+    // query already in the URL), "change" (add to it) or "undo" (rebuild it
+    // from the saved query).
+    async function syncWorkPackageQuery(mode) {
+      const pathname = typeof location !== "undefined" ? location.pathname : "";
+
+      if (!hasProject || !WORK_PACKAGE_LIST_PATH.test(pathname ?? "")) {
+        return { status: "elsewhere", unavailable: [] };
+      }
+
+      const { state } = buildUiState(appliedChanges);
+      const fromUrl = urlQueryProps();
+
+      if (mode === "load" && (fromUrl || !hasQueryChanges(state))) {
+        return { status: "unchanged", unavailable: [] };
+      }
+
+      const base = mode === "change" && fromUrl ? fromUrl : await savedQueryProps();
+      const { props, unavailable } = withQueryChanges(base, state, await allowedColumns());
+      const target = JSON.stringify(props);
+      const unchanged = target === JSON.stringify(base);
+
+      if (target === JSON.stringify(fromUrl) || (unchanged && !(mode === "undo" && fromUrl))) {
+        return { status: "unchanged", unavailable: unavailable };
+      }
+
+      const params = new URLSearchParams();
+      const queryId = urlParam("query_id");
+      if (queryId) params.set("query_id", queryId);
+      if (!unchanged) params.set("query_props", target);
+      const search = params.toString();
+      const url = search ? `${pathname}?${search}` : pathname;
+
+      if (mode === "load" && recentlyVisited(url)) {
+        return { status: "unchanged", unavailable: unavailable };
+      }
+
+      visitReplacing(url);
+      return { status: "applied", unavailable: unavailable };
+    }
+
+    async function restoreActiveChanges(mode = "load") {
+      const response = await sendWithSession(function (sessionId) {
+        return getJson(
+          `/diffs/active?session_id=${encodeURIComponent(sessionId)}`
+        );
+      });
+
+      if (!response.ok) {
+        throw new Error("RESTORE_FAILED");
+      }
+
+      const active = await response.json();
+      appliedChanges = Array.isArray(active?.diffs)
+        ? active.diffs.map((diff) => diff.payload)
+        : [];
+      renderUiState(appliedChanges);
+      await syncWorkPackageQuery(mode).catch(function (error) {
+        console.warn("Adaptive assistant could not update the work packages table", error);
+      });
+    }
+
+    function isOnPage(selector) {
+      return (
+        typeof document.querySelector !== "function" ||
+        document.querySelector(selector) !== null
+      );
+    }
+
+    function navigateToView(path) {
+      const match =
+        typeof location !== "undefined" &&
+        location.pathname.match(/^\/projects\/([^/]+)/);
+
+      if (!match) {
+        return false;
+      }
+
+      const url = `/projects/${match[1]}/${path}`;
+
+      if (typeof Turbo !== "undefined" && typeof Turbo.visit === "function") {
+        Turbo.visit(url);
+      } else {
+        location.assign(url);
+      }
+
+      return true;
+    }
+
+    async function applyApprovedChange(change, versionId, description) {
+      appliedChanges = appliedChanges.concat([change]);
+      const { latest } = renderUiState(appliedChanges);
+      const version = versionId ? ` (version ${versionId.slice(0, 8)})` : "";
+
+      if (!latest) {
+        return `Saved "${description}"${version}, but I can't apply that kind of change yet.`;
+      }
+
+      // A composite that also switches view: the work packages table picks up
+      // its query when the list loads.
+      if (latest.navigateTo && latest.query) {
+        return navigateToView(latest.navigateTo)
+          ? `Done: ${description}${version}.`
+          : `Saved "${description}"${version}. Open a project to switch its view.`;
+      }
+
+      if (latest.query) {
+        let result;
+
+        try {
+          result = await syncWorkPackageQuery("change");
+        } catch {
+          return `Saved "${description}"${version}, but I couldn't update the work packages table. Reload the page to see it.`;
+        }
+
+        if (latest.column && result.unavailable.includes(latest.column)) {
+          return `Saved "${description}"${version}, but that column isn't available in this project.`;
+        }
+
+        if (result.status === "elsewhere") {
+          return `Done: ${description}${version}. You'll see it on the ${latest.page}.`;
+        }
+
+        return `Done: ${description}${version}.`;
+      }
+
+      if (latest.navigateTo) {
+        return navigateToView(latest.navigateTo)
+          ? `Done: ${description}${version}.`
+          : `Saved "${description}"${version}. Open a project to switch its view.`;
+      }
+
+      const where = isOnPage(latest.selector)
+        ? ""
+        : ` You'll see it on the ${latest.page}.`;
+      return `Done: ${description}${version}.${where}`;
+    }
+
+    // The user id OpenProject signed, so two people sharing a browser never
+    // see each other's signals. Without it nothing is recorded.
+    const signalUser = /^\d+\./.test(userAssertion) ? userAssertion.split(".")[0] : null;
+    const signalKey = `aiw-signals:${signalUser}:${projectId}`;
+    const signalsOffKey = `aiw-signals-off:${signalUser}`;
+
+    function signalStorage() {
+      try {
+        return typeof localStorage !== "undefined" ? localStorage : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function signalsEnabled() {
+      const storage = signalStorage();
+
+      try {
+        return (
+          hasProject &&
+          signalUser !== null &&
+          root.dataset.implicitSignals !== "off" &&
+          storage !== null &&
+          storage.getItem(signalsOffKey) !== "true"
+        );
+      } catch {
+        return false;
+      }
+    }
+
+    function loadSignals() {
+      try {
+        return prunedSignals(
+          JSON.parse(signalStorage().getItem(signalKey) ?? "null") ?? emptySignals(),
+          Date.now()
+        );
+      } catch {
+        return emptySignals();
+      }
+    }
+
+    function saveSignals(signals) {
+      try {
+        signalStorage().setItem(signalKey, JSON.stringify(signals));
+      } catch {
+        // Storage full or blocked: the signal is simply not remembered.
+      }
+    }
+
+    function turnSignalsOff() {
+      try {
+        const storage = signalStorage();
+        storage.setItem(signalsOffKey, "true");
+
+        for (let index = storage.length - 1; index >= 0; index -= 1) {
+          const key = storage.key(index);
+          if (key?.startsWith(`aiw-signals:${signalUser}:`)) storage.removeItem(key);
+        }
+      } catch {
+        // Nothing stored that could be removed.
+      }
+    }
+
+    let visitId = null;
+    let savedProps = null;
+    let suggestionCard = null;
+
+    async function observeSignals() {
+      const pathname = typeof location !== "undefined" ? location.pathname : "";
+
+      if (!signalsEnabled() || !WORK_PACKAGE_LIST_PATH.test(pathname ?? "")) {
+        return;
+      }
+
+      const urlProps = urlQueryProps();
+
+      if (!urlProps) {
+        return;
+      }
+
+      savedProps = savedProps ?? (await savedQueryProps());
+      const applied = appliedSignalKeys(buildUiState(appliedChanges).state);
+      const signals = loadSignals();
+      // One page load is one visit, however often the table changes during it.
+      visitId = visitId ?? Math.max(Date.now(), (signals.visits.at(-1) ?? 0) + 1);
+      recordVisit(signals, visitId, handSignals(savedProps, urlProps, applied));
+      saveSignals(signals);
+
+      const suggestion = pickSuggestion(signals, applied);
+      if (suggestion) offerSuggestion(suggestion);
+    }
+
+    function closeSuggestion() {
+      suggestionCard?.remove();
+      suggestionCard = null;
+      delete launcher.dataset.suggestion;
+      launcher.setAttribute("aria-label", "Open adaptive assistant");
+    }
+
+    function forgetSignal(key, snooze) {
+      const signals = loadSignals();
+      delete signals.seen[key];
+      if (snooze) signals.snoozed[key] = Date.now() + SIGNAL_SNOOZE_MS;
+      saveSignals(signals);
+    }
+
+    async function acceptSuggestion(suggestion) {
+      const response = await sendWithSession(function (sessionId) {
+        return postJson("/suggestions/accept", {
+          session_id: sessionId,
+          signal: suggestion.signal,
+        });
+      });
+
+      if (!response.ok) {
+        throw new Error("INTENT_REQUEST_FAILED");
+      }
+
+      return response.json();
+    }
+
+    function suggestionButton(className, label, onClick) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `aiw-suggestion-button ${className}`;
+      button.textContent = label;
+      button.addEventListener("click", onClick);
+      return button;
+    }
+
+    function offerSuggestion(suggestion) {
+      if (suggestionCard) {
+        return;
+      }
+
+      const described = describeSuggestion(suggestion);
+      const card = document.createElement("div");
+      card.className = "aiw-suggestion";
+      card.setAttribute("role", "group");
+      card.setAttribute("aria-label", "Suggestion");
+
+      const text = document.createElement("p");
+      text.className = "aiw-suggestion-text";
+      text.textContent = described.text;
+
+      const accept = suggestionButton("aiw-suggestion-accept", described.accept, async function () {
+        if (accept.disabled) return;
+        accept.disabled = true;
+        setBusy(true);
+
+        try {
+          const result = await acceptSuggestion(suggestion);
+          closeSuggestion();
+          forgetSignal(suggestion.key, result?.status !== "ok");
+          await displayIntentResult(result);
+        } catch (error) {
+          accept.disabled = false;
+          appendMessage(getUserFriendlyError(error), "assistant");
+        } finally {
+          setBusy(false);
+        }
+      });
+
+      const dismiss = suggestionButton("aiw-suggestion-dismiss", "Not now", function () {
+        closeSuggestion();
+        forgetSignal(suggestion.key, true);
+        appendMessage(`OK. I won't ask about ${described.about} for a week.`, "assistant");
+      });
+
+      const turnOff = suggestionButton("aiw-suggestion-off", "Stop suggestions", function () {
+        closeSuggestion();
+        turnSignalsOff();
+        appendMessage(
+          "Suggestions are off, and what I had noted about how you use this page is deleted.",
+          "assistant"
+        );
+      });
+
+      const actions = document.createElement("div");
+      actions.className = "aiw-suggestion-actions";
+      actions.append(accept, dismiss, turnOff);
+      card.append(text, actions);
+
+      suggestionCard = card;
+      messages.appendChild(card);
+      launcher.dataset.suggestion = "true";
+      launcher.setAttribute("aria-label", "Open adaptive assistant (1 suggestion)");
+    }
+
+    function watchSignals() {
+      observeSignals().catch(function (error) {
+        console.warn("Adaptive assistant could not read how the table is used", error);
+      });
+
+      if (typeof setInterval !== "function" || !signalsEnabled()) {
+        return;
+      }
+
+      let lastSearch = location.search;
+      const timer = setInterval(function () {
+        if (root.isConnected === false) {
+          clearInterval(timer);
+          return;
+        }
+
+        if (location.search !== lastSearch) {
+          lastSearch = location.search;
+          observeSignals().catch(function () {});
+        }
+      }, SIGNAL_POLL_MS);
+    }
+
+    if (hasProject) {
+      restoreActiveChanges()
+        .catch(function (error) {
+          console.warn("Adaptive assistant could not restore your changes", error);
+        })
+        .then(watchSignals);
+    } else {
+      // Turbo keeps <head> between visits, so drop a previous project's changes.
+      document.getElementById(APPLIED_STYLE_ID)?.remove();
+    }
+
+    function announceStateChange(versionId) {
+      if (
+        typeof root.dispatchEvent === "function" &&
+        typeof CustomEvent === "function"
+      ) {
+        root.dispatchEvent(
+          new CustomEvent("aiw:state-changed", {
+            detail: { versionId: versionId },
+          })
+        );
+      }
+    }
+
+    // Counted by widget/study-recorder.js in the study build.
+    function announceIntentResult(status) {
+      if (
+        typeof root.dispatchEvent === "function" &&
+        typeof CustomEvent === "function"
+      ) {
+        root.dispatchEvent(
+          new CustomEvent("aiw:intent-result", {
+            bubbles: true,
+            detail: { status: status },
+          })
+        );
+      }
+    }
+
+    function displayUndoResult(result) {
+      if (result.status === "nothing") {
+        appendMessage("There's nothing to undo.", "assistant");
+        return;
+      }
+
+      if (result.status === "conflict") {
+        appendMessage(
+          "Another change was saved at the same time. Please try undo again.",
+          "assistant"
+        );
+        return;
+      }
+
+      announceStateChange(result.version_id);
+      appendMessage(
+        result.version_id
+          ? "Undid the last change."
+          : "Undid the last change. Your view is back to the default.",
+        "assistant"
+      );
+    }
+
+    async function displayIntentResult(data) {
+      if (!data || typeof data.status !== "string") {
+        appendMessage(
+          "I couldn't interpret the assistant's response. Please try again.",
+          "assistant"
+        );
+        return;
+      }
+
+      if (data.status === "ok") {
+        const capability = data.capability;
+
+        if (
+          !capability ||
+          typeof capability.name !== "string" ||
+          typeof capability.description !== "string"
+        ) {
+          appendMessage(
+            "I couldn't retrieve the details for that request. Please try again.",
+            "assistant"
+          );
+          return;
+        }
+
+        // A composite's description lists its steps, so the reply says what changed.
+        const description =
+          data.ui_change?.action === "composite"
+            ? `${capability.name} (${capability.description})`
+            : capability.name;
+
+        appendMessage(
+          data.ui_change && typeof data.ui_change === "object"
+            ? await applyApprovedChange(data.ui_change, data.version_id, description)
+            : `${capability.name}: ${capability.description}`,
+          "assistant"
+        );
+        return;
+      }
+
+      if (data.status === "fallback" || data.status === "rejected") {
+        const message =
+          typeof data.message === "string" && data.message.trim()
+            ? data.message
+            : data.status === "fallback"
+              ? "I couldn't understand that request. Try rephrasing."
+              : "You do not have permission to perform this action.";
+
+        appendMessage(message, "assistant");
+        return;
+      }
+
+      appendMessage(
+        "I couldn't process that request. Please try again.",
+        "assistant"
+      );
+    }
+
+    function getUserFriendlyError(error) {
+      if (error && error.message === "BFF_NOT_CONFIGURED") {
+        return "The assistant is not configured yet. Please contact your administrator.";
+      }
+
+      if (
+        error &&
+        (error.message === "SESSION_INITIALIZATION_FAILED" ||
+          error.message === "INVALID_SESSION_RESPONSE")
+      ) {
+        return "I couldn't start an assistant session. Please try again.";
+      }
+
+      if (error && error.message === "UNDO_FAILED") {
+        return "I couldn't undo the last change. Please try again.";
+      }
+
+      if (error && error.message === "AUTHENTICATION_FAILED") {
+        return "Your assistant session could not be authenticated. Please refresh the page and try again.";
+      }
+
+      return "I couldn't reach the assistant or process your request. Please check your connection and try again.";
+    }
+
+    launcher.addEventListener("click", function () {
+      setPanelOpen(true);
+    });
+
+    closeButton.addEventListener("click", function () {
+      setPanelOpen(false);
+    });
+
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+
+      const message = input.value.trim();
+
+      if (!message || sendButton.disabled) {
+        return;
+      }
+
+      appendMessage(message, "user");
+      input.value = "";
+      setBusy(true);
+      sendButton.textContent = "Sending…";
+
+      try {
+        const result = await submitIntent(message);
+        await displayIntentResult(result);
+        announceIntentResult(typeof result?.status === "string" ? result.status : "invalid");
+      } catch (error) {
+        announceIntentResult("error");
+        appendMessage(getUserFriendlyError(error), "assistant");
+        input.value = message;
+      } finally {
+        setBusy(false);
+        sendButton.textContent = "Send";
+        input.focus();
+      }
+    });
+
+    undoButton.addEventListener("click", async function () {
+      if (undoButton.disabled) {
+        return;
+      }
+
+      setBusy(true);
+
+      try {
+        const result = await undoLastChange();
+        let refreshFailed = false;
+
+        if (result.status === "undone") {
+          const mode = changesQuery(result.undoneChange) ? "undo" : "load";
+          await restoreActiveChanges(mode).catch(function () {
+            refreshFailed = true;
+          });
+        }
+
+        displayUndoResult(result);
+
+        if (refreshFailed) {
+          appendMessage("Refresh the page to see the change.", "assistant");
+        }
+
+        if (steps(result.undoneChange).some((step) => step?.action === "select_view")) {
+          navigateToView(VIEW_PATHS[previousView(result.remainingChanges)]);
+        }
+      } catch (error) {
+        appendMessage(getUserFriendlyError(error), "assistant");
+      } finally {
+        setBusy(false);
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initializeWidget);
+  } else {
+    initializeWidget();
+  }
+})();

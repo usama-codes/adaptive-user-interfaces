@@ -1,0 +1,2272 @@
+//-- copyright
+// Adaptive UI for OpenProject
+// Copyright (C) 2026 the Adaptive UI Team
+//
+// This program is free software; you can redistribute it and/or modify it under
+// the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
+//++
+
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const widgetSource = fs.readFileSync(
+  path.join(__dirname, "../adaptive-intent-widget.js"),
+  "utf8"
+);
+
+class FakeElement {
+  constructor(tagName) {
+    this.tagName = tagName;
+    this.dataset = {};
+    this.children = [];
+    this.attributes = {};
+    this.listeners = {};
+    this.className = "";
+    this.textContent = "";
+    this.value = "";
+    this.disabled = false;
+    this.hidden = false;
+    this.scrollTop = 0;
+    this.scrollHeight = 0;
+  }
+
+  append(...elements) {
+    this.children.push(...elements);
+  }
+
+  appendChild(element) {
+    this.children.push(element);
+    return element;
+  }
+
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
+  }
+
+  removeAttribute(name) {
+    delete this.attributes[name];
+  }
+
+  getAttribute(name) {
+    return this.attributes[name] ?? null;
+  }
+
+  addEventListener(name, callback) {
+    this.listeners[name] = callback;
+  }
+
+  focus() {}
+
+  remove() {
+    this.removed = true;
+  }
+
+  findByClass(className) {
+    if (this.className.split(" ").includes(className)) {
+      return this;
+    }
+
+    for (const child of this.children) {
+      const found = child.findByClass(className);
+      if (found) return found;
+    }
+
+    return null;
+  }
+
+  findAllByClass(className, results = []) {
+    if (this.className.split(" ").includes(className)) {
+      results.push(this);
+    }
+
+    for (const child of this.children) {
+      child.findAllByClass(className, results);
+    }
+
+    return results;
+  }
+}
+
+function createResponse(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function createWidget(
+  fetchMock,
+  {
+    projectId,
+    userAssertion,
+    pageSelectors = [],
+    pathname = "/projects/demo/overview",
+    search = "",
+    headChildren = [],
+    storage,
+    implicitSignals,
+    dispatched,
+    page = {},
+    observers = [],
+  } = {}
+) {
+  const root = new FakeElement("div");
+  if (dispatched) root.dispatchEvent = (event) => dispatched.push(event);
+  root.dataset.bffBaseUrl = "http://localhost:8000";
+  if (projectId !== undefined) root.dataset.projectId = projectId;
+  if (userAssertion !== undefined) root.dataset.userAssertion = userAssertion;
+  if (implicitSignals !== undefined) root.dataset.implicitSignals = implicitSignals;
+
+  const head = new FakeElement("head");
+  head.children.push(...headChildren);
+  const visits = [];
+  const warnings = [];
+
+  const document = {
+    readyState: "complete",
+    head,
+    getElementById(id) {
+      if (id === "adaptive-intent-widget-root") return root;
+      return head.children.find((child) => child.id === id) ?? null;
+    },
+    querySelector(selector) {
+      return pageSelectors.includes(selector) ? {} : null;
+    },
+    querySelectorAll(selector) {
+      return typeof page[selector] === "function" ? page[selector]() : page[selector] ?? [];
+    },
+    body: new FakeElement("body"),
+    createElement(tagName) {
+      return new FakeElement(tagName);
+    },
+    addEventListener() {},
+  };
+
+  vm.runInNewContext(widgetSource, {
+    document,
+    fetch: fetchMock,
+    location: {
+      pathname,
+      search,
+      assign: (url) => visits.push(url),
+      replace: (url) => visits.push(url),
+    },
+    URLSearchParams,
+    Turbo: { visit: (url) => visits.push(url) },
+    console: { error() {}, warn: (...args) => warnings.push(args) },
+    localStorage: storage,
+    CustomEvent: dispatched ? CustomEvent : undefined,
+    MutationObserver: class {
+      constructor(callback) {
+        this.callback = callback;
+        this.connected = false;
+        observers.push(this);
+      }
+
+      observe() {
+        this.connected = true;
+      }
+
+      disconnect() {
+        this.connected = false;
+      }
+    },
+    setTimeout: () => 0,
+  });
+
+  return {
+    root,
+    launcher: root.findByClass("aiw-launcher"),
+    head,
+    visits,
+    warnings,
+    appliedCss: () =>
+      head.children.find((child) => child.id === "aiw-applied-changes")
+        ?.textContent ?? "",
+    form: root.findByClass("aiw-form"),
+    input: root.findByClass("aiw-input"),
+    sendButton: root.findByClass("aiw-send"),
+    messages: root.findByClass("aiw-messages"),
+    undoButton: root.findByClass("aiw-undo"),
+  };
+}
+
+function messageTexts(widget) {
+  return widget.messages.children.map((message) => message.textContent);
+}
+
+function sessionResponse(id = "session-123") {
+  return createResponse({ session_id: id });
+}
+
+function intentResponse(status, extra = {}) {
+  return createResponse({
+    status,
+    intent: {},
+    capability: null,
+    message: "",
+    ...extra,
+  });
+}
+
+async function submit(widget, message = "Show a chart of work over time") {
+  widget.input.value = message;
+
+  await widget.form.listeners.submit({
+    preventDefault() {},
+  });
+}
+
+test("ok response without a change displays name and description on one line", async () => {
+  const calls = [];
+
+  const widget = createWidget(async (url, options) => {
+    calls.push({ url, options });
+
+    if (url.endsWith("/session")) return sessionResponse();
+
+    return intentResponse("ok", {
+      capability: {
+        name: "Work Over Time",
+        description: "Displays work trends over time.",
+      },
+    });
+  });
+
+  await submit(widget);
+
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url, "http://localhost:8000/intent");
+  assert.deepEqual(JSON.parse(calls[1].options.body), {
+    session_id: "session-123",
+    raw_text: "Show a chart of work over time",
+  });
+
+  assert.ok(
+    messageTexts(widget).includes(
+      "Work Over Time: Displays work trends over time."
+    )
+  );
+});
+
+test("each chat result is announced for the study recorder", async () => {
+  const dispatched = [];
+  let fail = false;
+  const widget = createWidget(
+    async (url) => {
+      if (url.endsWith("/session")) return sessionResponse();
+      if (fail) throw new TypeError("Failed to fetch");
+      return intentResponse("fallback", { message: "Try rephrasing." });
+    },
+    { dispatched }
+  );
+
+  await submit(widget, "asdf");
+  fail = true;
+  await submit(widget, "qwer");
+
+  const results = dispatched.filter((event) => event.type === "aiw:intent-result");
+  assert.deepEqual(
+    results.map((event) => event.detail.status),
+    ["fallback", "error"]
+  );
+  assert.ok(results.every((event) => event.bubbles));
+});
+
+test("fallback response displays the rephrasing message", async () => {
+  const widget = createWidget(async (url) => {
+    if (url.endsWith("/session")) return sessionResponse();
+
+    return intentResponse("fallback", {
+      message: "I couldn't understand that request. Try rephrasing.",
+    });
+  });
+
+  await submit(widget, "asdf qwer");
+
+  assert.ok(
+    messageTexts(widget).includes(
+      "I couldn't understand that request. Try rephrasing."
+    )
+  );
+});
+
+test("rejected response displays the permission message", async () => {
+  const widget = createWidget(async (url) => {
+    if (url.endsWith("/session")) return sessionResponse();
+
+    return intentResponse("rejected", {
+      message: "You do not have permission to perform this action.",
+    });
+  });
+
+  await submit(widget, "Move the project summary widget");
+
+  assert.ok(
+    messageTexts(widget).includes(
+      "You do not have permission to perform this action."
+    )
+  );
+});
+
+test("expired session is refreshed and intent is retried once", async () => {
+  const calls = [];
+  let intentAttempts = 0;
+  let sessionAttempts = 0;
+
+  const widget = createWidget(async (url, options) => {
+    calls.push({ url, options });
+
+    if (url.endsWith("/session")) {
+      sessionAttempts += 1;
+      return sessionResponse(`session-${sessionAttempts}`);
+    }
+
+    intentAttempts += 1;
+
+    if (intentAttempts === 1) {
+      return createResponse(
+        { error: { code: "SESSION_NOT_FOUND", message: "Session not found" } },
+        401
+      );
+    }
+
+    return intentResponse("ok", {
+      capability: {
+        name: "Work Over Time",
+        description: "Displays work trends.",
+      },
+    });
+  });
+
+  await submit(widget);
+
+  assert.equal(sessionAttempts, 2);
+  assert.equal(intentAttempts, 2);
+  assert.equal(
+    JSON.parse(calls[1].options.body).session_id,
+    "session-1"
+  );
+  assert.equal(
+    JSON.parse(calls[3].options.body).session_id,
+    "session-2"
+  );
+  assert.ok(messageTexts(widget).some((text) => text.includes("Work Over Time")));
+});
+
+test("network errors show a friendly message and restore the input", async () => {
+  const widget = createWidget(async (url) => {
+    if (url.endsWith("/session")) return sessionResponse();
+
+    throw new Error("Connection refused");
+  });
+
+  await submit(widget, "Show my work");
+
+  assert.ok(
+    messageTexts(widget).some((text) =>
+      text.includes("check your connection and try again")
+    )
+  );
+  assert.equal(widget.input.value, "Show my work");
+  assert.equal(widget.input.disabled, false);
+  assert.equal(widget.sendButton.disabled, false);
+});
+
+test("input and send button remain disabled while intent is in flight", async () => {
+  let releaseIntent;
+  const intentPending = new Promise((resolve) => {
+    releaseIntent = resolve;
+  });
+
+  const widget = createWidget(async (url) => {
+    if (url.endsWith("/session")) return sessionResponse();
+
+    return intentPending;
+  });
+
+  const submission = submit(widget);
+
+  // Allow session initialization and the intent request to begin.
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(widget.input.disabled, true);
+  assert.equal(widget.sendButton.disabled, true);
+  assert.equal(widget.sendButton.textContent, "Sending…");
+  assert.equal(widget.form.getAttribute("aria-busy"), "true");
+
+  releaseIntent(
+    intentResponse("fallback", {
+      message: "Please rephrase your request.",
+    })
+  );
+
+  await submission;
+
+  assert.equal(widget.input.disabled, false);
+  assert.equal(widget.sendButton.disabled, false);
+  assert.equal(widget.sendButton.textContent, "Send");
+  assert.equal(widget.form.getAttribute("aria-busy"), null);
+});
+
+test("a second 401 does not trigger another session refresh", async () => {
+  let sessionAttempts = 0;
+  let intentAttempts = 0;
+
+  const widget = createWidget(async (url) => {
+    if (url.endsWith("/session")) {
+      sessionAttempts += 1;
+      return sessionResponse(`session-${sessionAttempts}`);
+    }
+
+    intentAttempts += 1;
+
+    return createResponse(
+      { error: { code: "SESSION_NOT_FOUND", message: "Session not found" } },
+      401
+    );
+  });
+
+  await submit(widget, "Show my work");
+
+  assert.equal(sessionAttempts, 2);
+  assert.equal(intentAttempts, 2);
+  assert.ok(
+    messageTexts(widget).some((text) =>
+      text.includes("refresh the page and try again")
+    )
+  );
+});
+
+test("session initialization failure is handled without sending intent", async () => {
+  let intentAttempts = 0;
+
+  const widget = createWidget(async (url) => {
+    if (url.endsWith("/session")) {
+      return createResponse(
+        { error: { code: "OPENPROJECT_AUTH_ERROR", message: "Unauthorized" } },
+        401
+      );
+    }
+
+    intentAttempts += 1;
+    return intentResponse("ok");
+  });
+
+  await submit(widget, "Show my work");
+
+  assert.equal(intentAttempts, 0);
+  assert.ok(
+    messageTexts(widget).some((text) =>
+      text.includes("couldn't start an assistant session")
+    )
+  );
+  assert.equal(widget.input.disabled, false);
+  assert.equal(widget.sendButton.disabled, false);
+});
+
+test("a later submission retries session initialization after it fails", async () => {
+  let sessionAttempts = 0;
+  let intentAttempts = 0;
+
+  const widget = createWidget(async (url) => {
+    if (url.endsWith("/session")) {
+      sessionAttempts += 1;
+
+      if (sessionAttempts === 1) {
+        return createResponse(
+          { error: { code: "OPENPROJECT_AUTH_ERROR", message: "Unauthorized" } },
+          401
+        );
+      }
+
+      return sessionResponse("session-recovered");
+    }
+
+    intentAttempts += 1;
+
+    return intentResponse("ok", {
+      capability: {
+        name: "Work Over Time",
+        description: "Displays work trends.",
+      },
+    });
+  });
+
+  await submit(widget, "Show my work");
+
+  assert.equal(sessionAttempts, 1);
+  assert.equal(intentAttempts, 0);
+
+  await submit(widget, "Show my work again");
+
+  assert.equal(sessionAttempts, 2);
+  assert.equal(intentAttempts, 1);
+  assert.ok(
+    messageTexts(widget).some((text) => text.includes("Work Over Time"))
+  );
+});
+
+const VERSION_2 = "0d3c7a2e-6a51-4b7e-9a39-2f0b6f3f1c55";
+const VERSION_1 = "9b1e1d0a-1f4c-4a63-8a4e-5f7f3c2b8d11";
+
+function undoFetch({ active, rollback, rollbackStatus = 200, calls = [] }) {
+  return async (url, options = {}) => {
+    calls.push({ url, method: options.method, body: options.body });
+
+    if (url.endsWith("/session")) return sessionResponse();
+    if (url.includes("/diffs/active")) return createResponse(active);
+    if (url.endsWith("/rollback")) return createResponse(rollback, rollbackStatus);
+
+    throw new Error(`unexpected request ${url}`);
+  };
+}
+
+async function clickUndo(widget) {
+  await widget.undoButton.listeners.click();
+}
+
+test("undo is hidden outside a project and the session has no project", async () => {
+  const calls = [];
+  const widget = createWidget(async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith("/session")) return sessionResponse();
+    return intentResponse("fallback", { message: "Try rephrasing." });
+  });
+
+  await submit(widget);
+
+  assert.equal(widget.undoButton.hidden, true);
+  assert.equal(calls[0].options.body, undefined);
+});
+
+test("on a project page the session is created for that project", async () => {
+  const calls = [];
+  const widget = createWidget(
+    async (url, options) => {
+      calls.push({ url, options });
+      if (url.endsWith("/session")) return sessionResponse();
+      return intentResponse("fallback", { message: "Try rephrasing." });
+    },
+    { projectId: "1" }
+  );
+
+  await submit(widget);
+
+  assert.equal(widget.undoButton.hidden, false);
+  assert.deepEqual(JSON.parse(calls[0].options.body), { project_id: 1 });
+});
+
+test("the session is created for the signed-in user", async () => {
+  const calls = [];
+  const widget = createWidget(
+    async (url, options) => {
+      calls.push({ url, options });
+      if (url.endsWith("/session")) return sessionResponse();
+      return intentResponse("fallback", { message: "Try rephrasing." });
+    },
+    { projectId: "1", userAssertion: "31.1700000000.abc123" }
+  );
+
+  await submit(widget);
+
+  assert.deepEqual(JSON.parse(calls[0].options.body), {
+    project_id: 1,
+    user_assertion: "31.1700000000.abc123",
+  });
+});
+
+test("undo rolls back the active version", async () => {
+  const calls = [];
+  const widget = createWidget(
+    undoFetch({
+      active: { version_id: VERSION_2, diffs: [] },
+      rollback: { rolled_back_version_id: VERSION_2, version_id: VERSION_1 },
+      calls,
+    }),
+    { projectId: "1" }
+  );
+
+  await settle();
+  await clickUndo(widget);
+
+  const active = "http://localhost:8000/diffs/active?session_id=session-123";
+  assert.deepEqual(
+    calls.map((call) => call.url),
+    [
+      "http://localhost:8000/session",
+      active,
+      active,
+      `http://localhost:8000/diffs/${VERSION_2}/rollback`,
+      active,
+    ]
+  );
+  assert.equal(calls[2].method, "GET");
+  assert.deepEqual(JSON.parse(calls[3].body), { session_id: "session-123" });
+  assert.ok(messageTexts(widget).includes("Undid the last change."));
+  assert.equal(widget.undoButton.disabled, false);
+});
+
+test("undoing the first change returns to the default view", async () => {
+  const widget = createWidget(
+    undoFetch({
+      active: { version_id: VERSION_1, diffs: [] },
+      rollback: { rolled_back_version_id: VERSION_1, version_id: null },
+    }),
+    { projectId: "1" }
+  );
+
+  await clickUndo(widget);
+
+  assert.ok(
+    messageTexts(widget).includes(
+      "Undid the last change. Your view is back to the default."
+    )
+  );
+});
+
+test("undo with no history does not call rollback", async () => {
+  const calls = [];
+  const widget = createWidget(
+    undoFetch({ active: { version_id: null, diffs: [] }, calls }),
+    { projectId: "1" }
+  );
+
+  await clickUndo(widget);
+
+  assert.ok(!calls.some((call) => call.url.endsWith("/rollback")));
+  assert.ok(messageTexts(widget).includes("There's nothing to undo."));
+});
+
+test("undo reports a conflicting change", async () => {
+  const widget = createWidget(
+    undoFetch({
+      active: { version_id: VERSION_2, diffs: [] },
+      rollback: { error: { code: "VERSION_NOT_ACTIVE", message: "" } },
+      rollbackStatus: 409,
+    }),
+    { projectId: "1" }
+  );
+
+  await clickUndo(widget);
+
+  assert.ok(
+    messageTexts(widget).includes(
+      "Another change was saved at the same time. Please try undo again."
+    )
+  );
+});
+
+test("a failed undo shows a friendly message", async () => {
+  const widget = createWidget(
+    undoFetch({
+      active: { version_id: VERSION_2, diffs: [] },
+      rollback: { error: { code: "INTERNAL_ERROR", message: "" } },
+      rollbackStatus: 500,
+    }),
+    { projectId: "1" }
+  );
+
+  await clickUndo(widget);
+
+  assert.ok(
+    messageTexts(widget).includes(
+      "I couldn't undo the last change. Please try again."
+    )
+  );
+  assert.equal(widget.undoButton.disabled, false);
+});
+
+async function settle() {
+  for (let i = 0; i < 5; i += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+const HIDE_ASSIGNEE = {
+  action: "set_column_visibility",
+  target: "assignedTo",
+  value: false,
+};
+const HIDE_TIME_CHART = {
+  action: "toggle_visibility",
+  target: "#time-chart-panel",
+  value: false,
+};
+const MOVE_SUMMARY = { action: "move_widget", target: "project_summary" };
+const MOVE_DESCRIPTION = { action: "move_widget", target: "project_description" };
+
+function overviewOrder(css) {
+  return [...css.matchAll(/#([\w-]+-box) \{ order: (\d+); \}/g)]
+    .sort((a, b) => Number(a[2]) - Number(b[2]))
+    .map((match) => match[1]);
+}
+
+function chain(...payloads) {
+  return {
+    version_id: payloads.length ? VERSION_2 : null,
+    diffs: payloads.map((payload, index) => ({
+      diff_id: `diff-${index}`,
+      version_id: `version-${index}`,
+      payload,
+      created_at: "2026-12-06T10:00:00Z",
+    })),
+  };
+}
+
+function approvedIntent(uiChange, name = "Hide the Assignee column") {
+  return intentResponse("ok", {
+    capability: { name, description: `${name} in the list.` },
+    version_id: VERSION_2,
+    ui_change: uiChange,
+  });
+}
+
+function pageFetch({ active = chain(), intent, calls = [], api = {} } = {}) {
+  return async (url, options = {}) => {
+    calls.push({ url, method: options.method, body: options.body });
+
+    if (url.startsWith("/api/v3/")) {
+      if (!(url in api)) throw new Error(`unexpected API request ${url}`);
+      return createResponse(api[url]);
+    }
+
+    if (url.endsWith("/session")) return sessionResponse();
+    if (url.includes("/diffs/active")) {
+      return createResponse(typeof active === "function" ? active() : active);
+    }
+    if (url.endsWith("/intent")) return intent;
+    if (url.endsWith("/rollback")) {
+      return createResponse({ rolled_back_version_id: VERSION_2, version_id: null });
+    }
+
+    throw new Error(`unexpected request ${url}`);
+  };
+}
+
+test("an approved column change hides the column without a reload", async () => {
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(HIDE_ASSIGNEE) }),
+    { projectId: "1", pageSelectors: [".wp-table--cell-td.assignee"] }
+  );
+  await settle();
+
+  await submit(widget, "hide the assignee column");
+
+  assert.match(
+    widget.appliedCss(),
+    /\.wp-table--cell-td\.assignee, th\.wp-table--table-header:has\(a#assignee\) \{ display: none !important; \}/
+  );
+  assert.ok(
+    messageTexts(widget).includes(
+      "Done: Hide the Assignee column (version 0d3c7a2e)."
+    )
+  );
+  assert.deepEqual(widget.visits, []);
+});
+
+test("a change for another page says where it will show", async () => {
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(HIDE_ASSIGNEE) }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  await submit(widget);
+
+  assert.ok(
+    messageTexts(widget).includes(
+      "Done: Hide the Assignee column (version 0d3c7a2e). You'll see it on the work packages table."
+    )
+  );
+});
+
+test("the active version is restored on page load", async () => {
+  const widget = createWidget(
+    pageFetch({ active: chain(HIDE_ASSIGNEE, HIDE_TIME_CHART, MOVE_SUMMARY) }),
+    { projectId: "1" }
+  );
+
+  await settle();
+
+  const css = widget.appliedCss();
+  assert.match(css, /\.wp-table--cell-td\.assignee/);
+  assert.match(css, /#grids-widgets-project-timeline-box \{ display: none !important; \}/);
+  assert.equal(overviewOrder(css)[0], "grids-widgets-project-status-box");
+});
+
+test("later changes win when the same thing changes twice", async () => {
+  const showAssignee = { ...HIDE_ASSIGNEE, value: true };
+  const widget = createWidget(
+    pageFetch({
+      active: chain(HIDE_ASSIGNEE, MOVE_SUMMARY, MOVE_DESCRIPTION, showAssignee),
+    }),
+    { projectId: "1" }
+  );
+
+  await settle();
+
+  const css = widget.appliedCss();
+  assert.doesNotMatch(css, /assignee/);
+  assert.deepEqual(overviewOrder(css).slice(0, 2), [
+    "grids-widgets-description-box",
+    "grids-widgets-project-status-box",
+  ]);
+});
+
+test("widgets from other modules can be hidden and moved", async () => {
+  const widget = createWidget(
+    pageFetch({
+      active: chain(
+        { action: "move_widget", target: "meetings" },
+        { action: "move_widget", target: "members" },
+        {
+          action: "toggle_visibility",
+          target: "#budgets-widgets-budget-totals-box",
+          value: false,
+        }
+      ),
+    }),
+    { projectId: "1" }
+  );
+
+  await settle();
+
+  const css = widget.appliedCss();
+  assert.deepEqual(overviewOrder(css).slice(0, 2), [
+    "grids-widgets-members-box",
+    "meetings-widgets-meetings-box",
+  ]);
+  assert.match(
+    css,
+    /#budgets-widgets-budget-totals-box \{ display: none !important; \}/
+  );
+});
+
+test("undo re-reads the active version and removes the change", async () => {
+  const calls = [];
+  const rolledBack = () => calls.some((call) => call.url.endsWith("/rollback"));
+  const widget = createWidget(
+    pageFetch({
+      active: () => (rolledBack() ? chain() : chain(HIDE_ASSIGNEE)),
+      calls,
+    }),
+    { projectId: "1" }
+  );
+  await settle();
+  assert.match(widget.appliedCss(), /assignee/);
+
+  await clickUndo(widget);
+
+  assert.equal(widget.appliedCss(), "");
+  assert.ok(
+    messageTexts(widget).includes(
+      "Undid the last change. Your view is back to the default."
+    )
+  );
+});
+
+test("switching view navigates once and is not replayed on load", async () => {
+  const gantt = { action: "select_view", target: "work_packages", value: "gantt" };
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(gantt, "Show work packages as a Gantt chart") }),
+    { projectId: "1", pathname: "/projects/demo-project/work_packages" }
+  );
+  await settle();
+
+  await submit(widget);
+  assert.deepEqual(widget.visits, ["/projects/demo-project/gantt"]);
+
+  const reloaded = createWidget(pageFetch({ active: chain(gantt) }), {
+    projectId: "1",
+  });
+  await settle();
+  assert.deepEqual(reloaded.visits, []);
+  assert.deepEqual(reloaded.warnings, []);
+});
+
+test("unknown change types are reported, not applied", async () => {
+  const unknown = { action: "teleport", target: "everything" };
+  const widget = createWidget(
+    pageFetch({
+      active: chain(HIDE_ASSIGNEE, unknown),
+      intent: approvedIntent(unknown, "Teleport everything"),
+    }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  assert.match(widget.appliedCss(), /assignee/);
+  assert.equal(widget.warnings.length, 1);
+
+  await submit(widget);
+
+  assert.ok(
+    messageTexts(widget).includes(
+      'Saved "Teleport everything" (version 0d3c7a2e), but I can\'t apply that kind of change yet.'
+    )
+  );
+});
+
+test("unsafe targets are rejected instead of injected into the page", async () => {
+  const widget = createWidget(
+    pageFetch({
+      active: chain(
+        { action: "set_column_visibility", target: "x} body {display:none", value: false },
+        { action: "toggle_visibility", target: "body", value: false }
+      ),
+    }),
+    { projectId: "1" }
+  );
+
+  await settle();
+
+  assert.equal(widget.appliedCss(), "");
+  assert.equal(widget.warnings.length, 1);
+});
+
+test("a rejected request shows the reason and changes nothing", async () => {
+  const widget = createWidget(
+    pageFetch({
+      intent: intentResponse("rejected", {
+        message: "You do not have permission to perform this action.",
+      }),
+    }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  await submit(widget);
+
+  assert.equal(widget.appliedCss(), "");
+  assert.ok(
+    messageTexts(widget).includes(
+      "You do not have permission to perform this action."
+    )
+  );
+});
+
+test("a page outside any project drops changes left by a previous project", async () => {
+  let removed = false;
+  const staleStyle = Object.assign(new FakeElement("style"), {
+    id: "aiw-applied-changes",
+    remove() {
+      removed = true;
+    },
+  });
+  const widget = createWidget(pageFetch(), {
+    headChildren: [staleStyle],
+  });
+  await settle();
+
+  assert.equal(removed, true);
+  assert.equal(widget.undoButton.hidden, true);
+});
+
+const GANTT = { action: "select_view", target: "work_packages", value: "gantt" };
+const BOARD = { action: "select_view", target: "work_packages", value: "board" };
+
+test("undoing a view switch goes back to the previous view", async () => {
+  const widget = createWidget(pageFetch({ active: chain(BOARD, HIDE_ASSIGNEE, GANTT) }), {
+    projectId: "1",
+  });
+  await settle();
+
+  await clickUndo(widget);
+
+  assert.deepEqual(widget.visits, ["/projects/demo/boards"]);
+});
+
+test("undoing the only view switch goes back to the list", async () => {
+  const widget = createWidget(pageFetch({ active: chain(HIDE_ASSIGNEE, GANTT) }), {
+    projectId: "1",
+  });
+  await settle();
+
+  await clickUndo(widget);
+
+  assert.deepEqual(widget.visits, ["/projects/demo/work_packages"]);
+});
+
+test("undoing another change does not navigate", async () => {
+  const widget = createWidget(pageFetch({ active: chain(GANTT, HIDE_ASSIGNEE) }), {
+    projectId: "1",
+  });
+  await settle();
+
+  await clickUndo(widget);
+
+  assert.deepEqual(widget.visits, []);
+});
+
+const LIST_PAGE = "/projects/demo/work_packages";
+const SHOW_POINTS = { action: "set_column_visibility", target: "storyPoints", value: true };
+const DEFAULT_QUERY = {
+  showHierarchies: true,
+  sums: false,
+  includeSubprojects: true,
+  filters: [
+    {
+      _links: {
+        filter: { href: "/api/v3/queries/filters/status" },
+        operator: { href: "/api/v3/queries/operators/o" },
+        values: [],
+      },
+    },
+  ],
+  _links: {
+    columns: ["id", "subject", "type", "status", "assignee"].map((id) => ({
+      href: `/api/v3/queries/columns/${id}`,
+    })),
+    sortBy: [{ href: "/api/v3/queries/sort_bys/id-asc" }],
+    groupBy: { href: null },
+  },
+};
+const DEFAULT_PROPS = {
+  c: ["id", "subject", "type", "status", "assignee"],
+  hi: true,
+  g: "",
+  t: "id:asc",
+  f: [{ n: "status", o: "o", v: [] }],
+  is: true,
+};
+const QUERY_FORM = {
+  _type: "Form",
+  _embedded: {
+    schema: {
+      columns: {
+        _links: {
+          allowedValues: ["id", "subject", "type", "status", "assignee", "storyPoints"].map(
+            (id) => ({ href: `/api/v3/queries/columns/${id}` })
+          ),
+        },
+      },
+    },
+  },
+};
+const QUERY_API = {
+  "/api/v3/projects/1/queries/default": DEFAULT_QUERY,
+  "/api/v3/queries/form": QUERY_FORM,
+};
+
+function visitedProps(widget) {
+  assert.equal(widget.visits.length, 1);
+  const url = new URL(widget.visits[0], "http://openproject.local");
+  assert.equal(url.pathname, LIST_PAGE);
+  return JSON.parse(url.searchParams.get("query_props"));
+}
+
+test("showing a column that is not in the table adds it to the query", async () => {
+  const calls = [];
+  const widget = createWidget(
+    pageFetch({
+      intent: approvedIntent(SHOW_POINTS, "Show the Story Points column"),
+      api: QUERY_API,
+      calls,
+    }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+  assert.deepEqual(widget.visits, []);
+
+  await submit(widget, "need points on the table");
+
+  assert.deepEqual(visitedProps(widget), {
+    ...DEFAULT_PROPS,
+    c: [...DEFAULT_PROPS.c, "storyPoints"],
+  });
+  assert.ok(
+    messageTexts(widget).includes("Done: Show the Story Points column (version 0d3c7a2e).")
+  );
+
+  const formCall = calls.find((call) => call.url === "/api/v3/queries/form");
+  assert.equal(formCall.method, "POST");
+  assert.deepEqual(JSON.parse(formCall.body), {
+    _links: { project: { href: "/api/v3/projects/1" } },
+  });
+});
+
+test("no column is added when the allowed columns cannot be read", async () => {
+  const widget = createWidget(
+    pageFetch({
+      intent: approvedIntent(SHOW_POINTS, "Show the Story Points column"),
+      api: {
+        ...QUERY_API,
+        "/api/v3/queries/form": { _type: "Form", _embedded: { schema: { columns: {} } } },
+      },
+    }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  await submit(widget, "need points on the table");
+
+  assert.deepEqual(widget.visits, []);
+  assert.ok(
+    messageTexts(widget).includes(
+      'Saved "Show the Story Points column" (version 0d3c7a2e), but I couldn\'t update the work packages table. Reload the page to see it.'
+    )
+  );
+});
+
+test("a shown column is added again when the list is opened later", async () => {
+  const widget = createWidget(pageFetch({ active: chain(SHOW_POINTS), api: QUERY_API }), {
+    projectId: "1",
+    pathname: LIST_PAGE,
+  });
+  await settle();
+
+  assert.deepEqual(visitedProps(widget).c, [...DEFAULT_PROPS.c, "storyPoints"]);
+});
+
+test("a query already in the URL is kept on page load", async () => {
+  const calls = [];
+  const search = `?query_props=${encodeURIComponent(JSON.stringify(DEFAULT_PROPS))}`;
+  const widget = createWidget(pageFetch({ active: chain(SHOW_POINTS), calls }), {
+    projectId: "1",
+    pathname: LIST_PAGE,
+    search,
+  });
+  await settle();
+
+  assert.deepEqual(widget.visits, []);
+  assert.ok(!calls.some((call) => call.url.startsWith("/api/v3/")));
+});
+
+test("a new column is added to the query already in the URL", async () => {
+  const urlProps = { ...DEFAULT_PROPS, g: "status" };
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(SHOW_POINTS, "Show the Story Points column"), api: QUERY_API }),
+    {
+      projectId: "1",
+      pathname: LIST_PAGE,
+      search: `?query_props=${encodeURIComponent(JSON.stringify(urlProps))}`,
+    }
+  );
+  await settle();
+
+  await submit(widget, "add story points");
+
+  assert.deepEqual(visitedProps(widget), { ...urlProps, c: [...urlProps.c, "storyPoints"] });
+});
+
+test("showing a column that is already in the table does not reload", async () => {
+  const showStatus = { action: "set_column_visibility", target: "status", value: true };
+  const widget = createWidget(
+    pageFetch({
+      active: chain({ ...showStatus, value: false }),
+      intent: approvedIntent(showStatus, "Show the Status column"),
+      api: QUERY_API,
+    }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  await submit(widget, "show status again");
+
+  assert.deepEqual(widget.visits, []);
+  assert.doesNotMatch(widget.appliedCss(), /status/);
+  assert.ok(messageTexts(widget).includes("Done: Show the Status column (version 0d3c7a2e)."));
+});
+
+test("a column the project does not offer is not added", async () => {
+  const showBudget = { action: "set_column_visibility", target: "budget", value: true };
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(showBudget, "Show the Budget column"), api: QUERY_API }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  await submit(widget, "add the budget column");
+
+  assert.deepEqual(widget.visits, []);
+  assert.ok(
+    messageTexts(widget).includes(
+      'Saved "Show the Budget column" (version 0d3c7a2e), but that column isn\'t available in this project.'
+    )
+  );
+});
+
+test("showing a column on another page says where it will show", async () => {
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(SHOW_POINTS, "Show the Story Points column") }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  await submit(widget, "need points on the table");
+
+  assert.deepEqual(widget.visits, []);
+  assert.ok(
+    messageTexts(widget).includes(
+      "Done: Show the Story Points column (version 0d3c7a2e). You'll see it on the work packages table."
+    )
+  );
+});
+
+test("undoing an added column reloads the list without it", async () => {
+  const calls = [];
+  const rolledBack = () => calls.some((call) => call.url.endsWith("/rollback"));
+  const withPoints = { ...DEFAULT_PROPS, c: [...DEFAULT_PROPS.c, "storyPoints"] };
+  const widget = createWidget(
+    pageFetch({
+      active: () => (rolledBack() ? chain() : chain(SHOW_POINTS)),
+      calls,
+      api: QUERY_API,
+    }),
+    {
+      projectId: "1",
+      pathname: LIST_PAGE,
+      search: `?query_props=${encodeURIComponent(JSON.stringify(withPoints))}`,
+    }
+  );
+  await settle();
+
+  await clickUndo(widget);
+
+  assert.deepEqual(widget.visits, [LIST_PAGE]);
+});
+
+test("a widget can be moved to the bottom of the overview", async () => {
+  const widget = createWidget(
+    pageFetch({ active: chain({ ...MOVE_SUMMARY, value: "bottom" }) }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  const css = widget.appliedCss();
+  assert.equal(overviewOrder(css).at(-1), "grids-widgets-project-status-box");
+  assert.match(css, /section\.widget-boxes > \* \{ order: 11; \}/);
+});
+
+test("a widget can be moved above or below another widget", async () => {
+  const widget = createWidget(
+    pageFetch({
+      active: chain(
+        { action: "move_widget", target: "news", value: "before:project_description" },
+        { action: "move_widget", target: "members", value: "after:news" }
+      ),
+    }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  assert.deepEqual(overviewOrder(widget.appliedCss()).slice(0, 4), [
+    "grids-widgets-news-box",
+    "grids-widgets-members-box",
+    "grids-widgets-description-box",
+    "grids-widgets-project-status-box",
+  ]);
+});
+
+test("several moves are replayed in order", async () => {
+  const widget = createWidget(
+    pageFetch({
+      active: chain(
+        { action: "move_widget", target: "news", value: "top" },
+        { action: "move_widget", target: "project_summary", value: "after:news" },
+        { action: "move_widget", target: "news", value: "bottom" }
+      ),
+    }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  const order = overviewOrder(widget.appliedCss());
+  assert.equal(order[0], "grids-widgets-project-status-box");
+  assert.equal(order.at(-1), "grids-widgets-news-box");
+});
+
+test("a move to an unknown position is not applied", async () => {
+  const widget = createWidget(
+    pageFetch({
+      active: chain({ action: "move_widget", target: "news", value: "sidebar" }),
+    }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  assert.equal(widget.appliedCss(), "");
+  assert.equal(widget.warnings.length, 1);
+});
+
+const MY_TASKS = {
+  action: "set_query",
+  target: "work_packages",
+  value: { filters: [{ field: "assigneeOrGroup", operator: "=", values: ["me"] }] },
+};
+
+test("a filter is added to the work-package query", async () => {
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(MY_TASKS, "Show only my work packages"), api: QUERY_API }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  await submit(widget, "only my tasks");
+
+  assert.deepEqual(visitedProps(widget).f, [
+    { n: "status", o: "o", v: [] },
+    { n: "assigneeOrGroup", o: "=", v: ["me"] },
+  ]);
+  assert.ok(messageTexts(widget).includes("Done: Show only my work packages (version 0d3c7a2e)."));
+});
+
+test("a filter replaces the filter on the same field", async () => {
+  const closed = {
+    action: "set_query",
+    target: "work_packages",
+    value: { filters: [{ field: "status", operator: "c", values: [] }] },
+  };
+  const widget = createWidget(pageFetch({ active: chain(closed), api: QUERY_API }), {
+    projectId: "1",
+    pathname: LIST_PAGE,
+  });
+  await settle();
+
+  assert.deepEqual(visitedProps(widget).f, [{ n: "status", o: "c", v: [] }]);
+});
+
+test("sorting and grouping replace the table's", async () => {
+  const widget = createWidget(
+    pageFetch({
+      active: chain(
+        {
+          action: "set_query",
+          target: "work_packages",
+          value: { sort_by: { field: "dueDate", direction: "asc" } },
+        },
+        { action: "set_query", target: "work_packages", value: { group_by: "assignee" } }
+      ),
+      api: QUERY_API,
+    }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  const props = visitedProps(widget);
+  assert.equal(props.t, "dueDate:asc");
+  assert.equal(props.g, "assignee");
+});
+
+test("a filter can be removed and grouping cleared", async () => {
+  const urlProps = {
+    ...DEFAULT_PROPS,
+    g: "status",
+    f: [...DEFAULT_PROPS.f, { n: "assigneeOrGroup", o: "=", v: ["me"] }],
+  };
+  const everyone = {
+    action: "set_query",
+    target: "work_packages",
+    value: { remove_filters: ["assigneeOrGroup"], group_by: null },
+  };
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(everyone, "Show everyone's work packages"), api: QUERY_API }),
+    {
+      projectId: "1",
+      pathname: LIST_PAGE,
+      search: `?query_props=${encodeURIComponent(JSON.stringify(urlProps))}`,
+    }
+  );
+  await settle();
+
+  await submit(widget, "show everyone's tasks");
+
+  const props = visitedProps(widget);
+  assert.deepEqual(props.f, DEFAULT_PROPS.f);
+  assert.equal(props.g, "");
+});
+
+test("a query change with unsafe values is not applied", async () => {
+  const widget = createWidget(
+    pageFetch({
+      active: chain({
+        action: "set_query",
+        target: "work_packages",
+        value: { filters: [{ field: "status", operator: "=", values: ['1"}]'] }] },
+      }),
+      api: QUERY_API,
+    }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  assert.deepEqual(widget.visits, []);
+  assert.equal(widget.warnings.length, 1);
+});
+
+test("undoing a filter rebuilds the query without it", async () => {
+  const calls = [];
+  const rolledBack = () => calls.some((call) => call.url.endsWith("/rollback"));
+  const urlProps = { ...DEFAULT_PROPS, t: "dueDate:asc" };
+  const sortByDueDate = {
+    action: "set_query",
+    target: "work_packages",
+    value: { sort_by: { field: "dueDate", direction: "asc" } },
+  };
+  const widget = createWidget(
+    pageFetch({
+      active: () => (rolledBack() ? chain(MY_TASKS) : chain(MY_TASKS, sortByDueDate)),
+      calls,
+      api: QUERY_API,
+    }),
+    {
+      projectId: "1",
+      pathname: LIST_PAGE,
+      search: `?query_props=${encodeURIComponent(JSON.stringify(urlProps))}`,
+    }
+  );
+  await settle();
+
+  await clickUndo(widget);
+
+  const props = visitedProps(widget);
+  assert.equal(props.t, "id:asc");
+  assert.deepEqual(props.f.at(-1), { n: "assigneeOrGroup", o: "=", v: ["me"] });
+});
+
+// Composite views (T4.4): several changes in one stored version.
+
+const OVERDUE = {
+  action: "set_query",
+  target: "work_packages",
+  value: { filters: [{ field: "dueDate", operator: "<t-", values: ["1"] }] },
+};
+const SORT_BY_DUE_DATE = {
+  action: "set_query",
+  target: "work_packages",
+  value: { sort_by: { field: "dueDate", direction: "asc" } },
+};
+const FOCUS = {
+  action: "composite",
+  target: "view",
+  value: [MY_TASKS, OVERDUE, SORT_BY_DUE_DATE, HIDE_ASSIGNEE],
+};
+
+function compositeIntent(uiChange, name, steps) {
+  return intentResponse("ok", {
+    capability: { name, description: steps },
+    version_id: VERSION_2,
+    ui_change: uiChange,
+  });
+}
+
+test("a composite view applies every step and lists them", async () => {
+  const widget = createWidget(
+    pageFetch({
+      intent: compositeIntent(
+        FOCUS,
+        "Focus on my overdue work",
+        "Show only my work packages; Show overdue work packages; Sort by due date; Hide the Assignee column"
+      ),
+      api: QUERY_API,
+    }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  await submit(widget, "focus mode for my overdue tasks");
+
+  const props = visitedProps(widget);
+  assert.deepEqual(props.f, [
+    { n: "status", o: "o", v: [] },
+    { n: "assigneeOrGroup", o: "=", v: ["me"] },
+    { n: "dueDate", o: "<t-", v: ["1"] },
+  ]);
+  assert.equal(props.t, "dueDate:asc");
+  assert.match(widget.appliedCss(), /\.wp-table--cell-td\.assignee/);
+  assert.ok(
+    messageTexts(widget).includes(
+      "Done: Focus on my overdue work (Show only my work packages; Show overdue work packages; Sort by due date; Hide the Assignee column) (version 0d3c7a2e)."
+    )
+  );
+});
+
+test("a composite view is replayed on load", async () => {
+  const overview = {
+    action: "composite",
+    target: "view",
+    value: [HIDE_TIME_CHART, MOVE_DESCRIPTION, { ...MOVE_SUMMARY, value: "bottom" }],
+  };
+  const widget = createWidget(pageFetch({ active: chain(overview) }), { projectId: "1" });
+  await settle();
+
+  const css = widget.appliedCss();
+  assert.match(css, /#grids-widgets-project-timeline-box \{ display: none !important; \}/);
+  const order = overviewOrder(css);
+  assert.equal(order[0], "grids-widgets-description-box");
+  assert.equal(order.at(-1), "grids-widgets-project-status-box");
+  assert.deepEqual(widget.warnings, []);
+});
+
+test("one undo reverts a whole composite view", async () => {
+  const calls = [];
+  const rolledBack = () => calls.some((call) => call.url.endsWith("/rollback"));
+  const widget = createWidget(
+    pageFetch({
+      active: () => (rolledBack() ? chain(MY_TASKS) : chain(MY_TASKS, FOCUS)),
+      calls,
+      api: QUERY_API,
+    }),
+    {
+      projectId: "1",
+      pathname: LIST_PAGE,
+      search: `?query_props=${encodeURIComponent(JSON.stringify(DEFAULT_PROPS))}`,
+    }
+  );
+  await settle();
+  assert.match(widget.appliedCss(), /assignee/);
+
+  await clickUndo(widget);
+
+  assert.equal(calls.filter((call) => call.url.endsWith("/rollback")).length, 1);
+  assert.equal(widget.appliedCss(), "");
+  const props = visitedProps(widget);
+  assert.equal(props.t, "id:asc");
+  assert.deepEqual(props.f.at(-1), { n: "assigneeOrGroup", o: "=", v: ["me"] });
+});
+
+test("a composite with one step the widget cannot apply changes nothing", async () => {
+  const broken = {
+    action: "composite",
+    target: "view",
+    value: [HIDE_ASSIGNEE, { action: "toggle_visibility", target: "body { color: red }", value: false }],
+  };
+  const widget = createWidget(
+    pageFetch({ intent: compositeIntent(broken, "Tidy up", "Hide the Assignee column; Hide it") }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  await submit(widget, "tidy up");
+
+  assert.equal(widget.appliedCss(), "");
+  assert.ok(
+    messageTexts(widget).some((text) => text.includes("but I can't apply that kind of change yet"))
+  );
+});
+
+test("a composite that switches view opens it and undo goes back", async () => {
+  const boardView = { action: "composite", target: "view", value: [MY_TASKS, BOARD] };
+  const widget = createWidget(
+    pageFetch({ intent: compositeIntent(boardView, "My board", "Show only my work packages; Show work packages as a board") }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  await submit(widget, "my tasks on a board");
+
+  assert.deepEqual(widget.visits, ["/projects/demo/boards"]);
+
+  const undone = createWidget(pageFetch({ active: chain(GANTT, boardView) }), {
+    projectId: "1",
+  });
+  await settle();
+  await clickUndo(undone);
+
+  assert.deepEqual(undone.visits, ["/projects/demo/gantt"]);
+});
+
+// Implicit signals (T4.7 spike)
+
+class FakeStorage {
+  constructor(entries = {}) {
+    this.items = new Map(Object.entries(entries));
+  }
+
+  get length() {
+    return this.items.size;
+  }
+
+  key(index) {
+    return [...this.items.keys()][index] ?? null;
+  }
+
+  getItem(key) {
+    return this.items.has(key) ? this.items.get(key) : null;
+  }
+
+  setItem(key, value) {
+    this.items.set(key, String(value));
+  }
+
+  removeItem(key) {
+    this.items.delete(key);
+  }
+}
+
+const SIGNED_USER = "31.4000000000.signature";
+const SIGNAL_KEY = "aiw-signals:31:7";
+const SIGNAL_DEFAULT_QUERY = {
+  _links: {
+    columns: ["id", "subject", "status", "author"].map((column) => ({
+      href: `/api/v3/queries/columns/${column}`,
+    })),
+  },
+};
+const HIDE_AUTHOR = { action: "set_column_visibility", target: "author", value: false };
+
+function tableWithColumns(columns) {
+  return tableWithProps({ c: columns });
+}
+
+function tableWithProps(props) {
+  return `?query_props=${encodeURIComponent(JSON.stringify(props))}`;
+}
+
+function signalFetch({ calls = [], active = chain(), accepted } = {}) {
+  const page = pageFetch({
+    calls,
+    active,
+    api: {
+      "/api/v3/projects/7/queries/default": SIGNAL_DEFAULT_QUERY,
+      "/api/v3/queries/form": QUERY_FORM,
+    },
+  });
+
+  return async (url, options = {}) => {
+    if (url.endsWith("/suggestions/accept")) {
+      calls.push({ url, method: options.method, body: options.body });
+      return accepted;
+    }
+
+    return page(url, options);
+  };
+}
+
+async function visitTable(
+  storage,
+  { columns = ["id", "subject", "status"], props, ...options } = {}
+) {
+  const widget = createWidget(signalFetch(options), {
+    projectId: "7",
+    userAssertion: SIGNED_USER,
+    pathname: "/projects/demo/work_packages",
+    search: tableWithProps(props ?? { c: columns }),
+    storage,
+  });
+  await settle();
+  return widget;
+}
+
+function openSuggestion(widget) {
+  const card = widget.root.findByClass("aiw-suggestion");
+  return card && !card.removed ? card : null;
+}
+
+async function click(widget, className) {
+  await widget.root.findByClass(className).listeners.click();
+}
+
+test("a column hidden by hand on three visits is offered, never applied", async () => {
+  const storage = new FakeStorage();
+  const calls = [];
+
+  assert.equal(openSuggestion(await visitTable(storage, { calls })), null);
+  assert.equal(openSuggestion(await visitTable(storage, { calls })), null);
+  const widget = await visitTable(storage, { calls });
+
+  const card = openSuggestion(widget);
+  assert.ok(card);
+  assert.equal(
+    card.findByClass("aiw-suggestion-text").textContent,
+    "You hid the Author column on 3 of your last 3 visits. Hide it for you?"
+  );
+  assert.equal(widget.launcher.dataset.suggestion, "true");
+  assert.equal(widget.root.findByClass("aiw-panel").hidden, true);
+  assert.ok(!widget.appliedCss().includes("author"));
+  assert.ok(calls.every((call) => !/\/(intent|suggestions\/accept)$/.test(call.url)));
+});
+
+test("signals stay in the browser and hold counts per visit, not table contents", async () => {
+  const storage = new FakeStorage();
+  const calls = [];
+
+  await visitTable(storage, { calls });
+
+  const stored = JSON.parse(storage.getItem(SIGNAL_KEY));
+  assert.deepEqual(Object.keys(stored), ["visits", "seen", "snoozed"]);
+  assert.equal(stored.visits.length, 1);
+  assert.deepEqual(stored.seen, { "column_hidden:author": stored.visits });
+  assert.ok(calls.every((call) => !call.url.startsWith("http") || /\/(session|diffs\/active)/.test(call.url)));
+});
+
+test("a column hidden on only some visits is not offered", async () => {
+  const storage = new FakeStorage();
+  const all = ["id", "subject", "status", "author"];
+
+  await visitTable(storage);
+  await visitTable(storage, { columns: all });
+  await visitTable(storage, { columns: all });
+  await visitTable(storage);
+  const widget = await visitTable(storage, { columns: all });
+
+  assert.equal(openSuggestion(widget), null);
+});
+
+test("visits older than 30 days are forgotten", async () => {
+  const old = Date.now() - 40 * 24 * 60 * 60 * 1000;
+  const visits = [old, old + 1, old + 2];
+  const storage = new FakeStorage({
+    [SIGNAL_KEY]: JSON.stringify({ visits, hidden: { author: visits }, snoozed: {} }),
+  });
+
+  const widget = await visitTable(storage);
+
+  assert.equal(openSuggestion(widget), null);
+  assert.equal(JSON.parse(storage.getItem(SIGNAL_KEY)).visits.length, 1);
+});
+
+test("accepting sends the signal and applies the change the service approved", async () => {
+  const storage = new FakeStorage();
+  const calls = [];
+  const accepted = approvedIntent(HIDE_AUTHOR, "Hide the Author column");
+  await visitTable(storage);
+  await visitTable(storage);
+  const widget = await visitTable(storage, { calls, accepted });
+
+  await click(widget, "aiw-suggestion-accept");
+
+  const accept = calls.find((call) => call.url.endsWith("/suggestions/accept"));
+  assert.equal(accept.url, "http://localhost:8000/suggestions/accept");
+  assert.deepEqual(JSON.parse(accept.body), {
+    session_id: "session-123",
+    signal: { type: "column_hidden", column: "author", occurrences: 3, visits: 3 },
+  });
+  assert.match(widget.appliedCss(), /\.wp-table--cell-td\.author/);
+  assert.ok(messageTexts(widget).some((text) => text.startsWith("Done: Hide the Author column")));
+  assert.equal(openSuggestion(widget), null);
+  assert.equal(widget.launcher.dataset.suggestion, undefined);
+  assert.equal(JSON.parse(storage.getItem(SIGNAL_KEY)).seen["column_hidden:author"], undefined);
+});
+
+test("a column the assistant already hides is not offered again", async () => {
+  const storage = new FakeStorage();
+  const active = chain(HIDE_AUTHOR);
+
+  await visitTable(storage, { active });
+  await visitTable(storage, { active });
+  const widget = await visitTable(storage, { active });
+
+  assert.equal(openSuggestion(widget), null);
+});
+
+test("a rejected acceptance shows the reason and stores nothing in the page", async () => {
+  const storage = new FakeStorage();
+  const accepted = intentResponse("rejected", {
+    message: "You do not have permission to perform this action.",
+  });
+  await visitTable(storage);
+  await visitTable(storage);
+  const widget = await visitTable(storage, { accepted });
+
+  await click(widget, "aiw-suggestion-accept");
+
+  assert.ok(!widget.appliedCss().includes("author"));
+  assert.ok(
+    messageTexts(widget).includes("You do not have permission to perform this action.")
+  );
+  assert.ok(JSON.parse(storage.getItem(SIGNAL_KEY)).snoozed["column_hidden:author"] > Date.now());
+});
+
+test("not now closes the suggestion and does not ask again for a week", async () => {
+  const storage = new FakeStorage();
+  const calls = [];
+  await visitTable(storage);
+  await visitTable(storage);
+  const widget = await visitTable(storage, { calls });
+
+  await click(widget, "aiw-suggestion-dismiss");
+
+  assert.equal(openSuggestion(widget), null);
+  assert.ok(calls.every((call) => !call.url.endsWith("/suggestions/accept")));
+  assert.ok(messageTexts(widget).includes("OK. I won't ask about the Author column for a week."));
+  assert.equal(openSuggestion(await visitTable(storage)), null);
+  assert.equal(openSuggestion(await visitTable(storage)), null);
+  assert.equal(openSuggestion(await visitTable(storage)), null);
+});
+
+test("stop suggestions deletes what was recorded and records nothing more", async () => {
+  const storage = new FakeStorage({ "aiw-signals:31:8": "{}", "aiw-signals:12:7": "{}" });
+  await visitTable(storage);
+  await visitTable(storage);
+  const widget = await visitTable(storage);
+
+  await click(widget, "aiw-suggestion-off");
+
+  assert.equal(storage.getItem(SIGNAL_KEY), null);
+  assert.equal(storage.getItem("aiw-signals:31:8"), null);
+  assert.equal(storage.getItem("aiw-signals:12:7"), "{}");
+  assert.equal(storage.getItem("aiw-signals-off:31"), "true");
+
+  const calls = [];
+  await visitTable(storage, { calls });
+  assert.equal(storage.getItem(SIGNAL_KEY), null);
+  assert.ok(calls.every((call) => !call.url.startsWith("/api/v3/")));
+});
+
+test("nothing is recorded without a signed user or when the page turns signals off", async () => {
+  const storage = new FakeStorage();
+  const page = {
+    projectId: "7",
+    pathname: "/projects/demo/work_packages",
+    search: tableWithColumns(["id"]),
+    storage,
+  };
+
+  createWidget(signalFetch(), page);
+  createWidget(signalFetch(), { ...page, userAssertion: SIGNED_USER, implicitSignals: "off" });
+  await settle();
+
+  assert.equal(storage.length, 0);
+});
+
+// More implicit signals (T5.2)
+
+const SIGNAL_COLUMNS = ["id", "subject", "status", "author"];
+const ASSIGNED_TO_ME = { n: "assigneeOrGroup", o: "=", v: ["me"] };
+
+function tableProps(extra = {}) {
+  return { c: SIGNAL_COLUMNS, f: [], t: "", g: "", ...extra };
+}
+
+test("filtering to assigned to me on 3 of 5 visits is offered, never applied", async () => {
+  const storage = new FakeStorage();
+  const calls = [];
+  const mine = { props: tableProps({ f: [ASSIGNED_TO_ME] }), calls };
+  const everyone = { props: tableProps(), calls };
+
+  await visitTable(storage, mine);
+  await visitTable(storage, everyone);
+  assert.equal(openSuggestion(await visitTable(storage, mine)), null);
+  await visitTable(storage, everyone);
+  const widget = await visitTable(storage, mine);
+
+  assert.equal(
+    openSuggestion(widget).findByClass("aiw-suggestion-text").textContent,
+    "You filtered the table to only work assigned to you on 3 of your last 5 visits. " +
+      "Show only work assigned to you every time?"
+  );
+  assert.equal(widget.root.findByClass("aiw-suggestion-accept").textContent, "Yes, every time");
+  assert.deepEqual(widget.visits, []);
+  assert.ok(calls.every((call) => !/\/(intent|suggestions\/accept)$/.test(call.url)));
+});
+
+test("accepting a filter suggestion stores and applies the set_query change", async () => {
+  const storage = new FakeStorage();
+  const calls = [];
+  const props = tableProps({ f: [ASSIGNED_TO_ME] });
+  const accepted = approvedIntent(MY_TASKS, "Show only my work packages");
+  await visitTable(storage, { props });
+  await visitTable(storage, { props });
+  const widget = await visitTable(storage, { props, calls, accepted });
+
+  await click(widget, "aiw-suggestion-accept");
+
+  const accept = calls.find((call) => call.url.endsWith("/suggestions/accept"));
+  assert.deepEqual(JSON.parse(accept.body).signal, {
+    type: "filter_applied",
+    field: "assigneeOrGroup",
+    operator: "=",
+    values: ["me"],
+    occurrences: 3,
+    visits: 3,
+  });
+  assert.ok(messageTexts(widget).some((text) => text.startsWith("Done: Show only my work packages")));
+  assert.equal(JSON.parse(storage.getItem(SIGNAL_KEY)).seen["filter:assigneeOrGroup:=:me"], undefined);
+});
+
+test("a column added by hand is offered as a show suggestion", async () => {
+  const storage = new FakeStorage();
+  const calls = [];
+  const columns = [...SIGNAL_COLUMNS, "storyPoints"];
+  const accepted = approvedIntent(
+    { action: "set_column_visibility", target: "storyPoints", value: true },
+    "Show the Story Points column"
+  );
+  await visitTable(storage, { columns });
+  await visitTable(storage, { columns });
+  const widget = await visitTable(storage, { columns, calls, accepted });
+
+  assert.equal(
+    openSuggestion(widget).findByClass("aiw-suggestion-text").textContent,
+    "You added the Story points column on 3 of your last 3 visits. Show it for you?"
+  );
+  assert.equal(widget.root.findByClass("aiw-suggestion-accept").textContent, "Show it");
+
+  await click(widget, "aiw-suggestion-accept");
+
+  const accept = calls.find((call) => call.url.endsWith("/suggestions/accept"));
+  assert.deepEqual(JSON.parse(accept.body).signal, {
+    type: "column_shown",
+    column: "storyPoints",
+    occurrences: 3,
+    visits: 3,
+  });
+});
+
+test("a sort order and a grouping chosen by hand are offered", async () => {
+  const sorted = new FakeStorage();
+  const bySort = { props: tableProps({ t: "dueDate:asc,id:asc" }) };
+  await visitTable(sorted, bySort);
+  await visitTable(sorted, bySort);
+  const sortWidget = await visitTable(sorted, bySort);
+
+  assert.equal(
+    openSuggestion(sortWidget).findByClass("aiw-suggestion-text").textContent,
+    "You sorted the table by due date on 3 of your last 3 visits. Sort it that way every time?"
+  );
+
+  const grouped = new FakeStorage();
+  const byStatus = { props: tableProps({ g: "status" }) };
+  await visitTable(grouped, byStatus);
+  await visitTable(grouped, byStatus);
+  const groupWidget = await visitTable(grouped, byStatus);
+
+  assert.equal(
+    openSuggestion(groupWidget).findByClass("aiw-suggestion-text").textContent,
+    "You grouped the table by status on 3 of your last 3 visits. Group it that way every time?"
+  );
+});
+
+test("not now on a query suggestion snoozes that change only", async () => {
+  const storage = new FakeStorage();
+  const props = tableProps({ g: "status" });
+  await visitTable(storage, { props });
+  await visitTable(storage, { props });
+  const widget = await visitTable(storage, { props });
+
+  await click(widget, "aiw-suggestion-dismiss");
+
+  assert.ok(messageTexts(widget).includes("OK. I won't ask about that grouping for a week."));
+  const stored = JSON.parse(storage.getItem(SIGNAL_KEY));
+  assert.ok(stored.snoozed["group:status"] > Date.now());
+  assert.deepEqual(Object.keys(stored.snoozed), ["group:status"]);
+});
+
+test("query changes the assistant made are not counted as the user's", async () => {
+  const storage = new FakeStorage();
+  const showStoryPoints = { action: "set_column_visibility", target: "storyPoints", value: true };
+  const active = chain(MY_TASKS, showStoryPoints);
+  const props = tableProps({ c: [...SIGNAL_COLUMNS, "storyPoints"], f: [ASSIGNED_TO_ME] });
+
+  await visitTable(storage, { props, active });
+  await visitTable(storage, { props, active });
+  const widget = await visitTable(storage, { props, active });
+
+  assert.equal(openSuggestion(widget), null);
+  assert.deepEqual(JSON.parse(storage.getItem(SIGNAL_KEY)).seen, {});
+});
+
+test("query changes no capability covers are not recorded", async () => {
+  const storage = new FakeStorage();
+  const props = tableProps({ f: [{ n: "type", o: "=", v: ["1"] }], t: "subject:asc", g: "category" });
+
+  await visitTable(storage, { props });
+
+  assert.deepEqual(JSON.parse(storage.getItem(SIGNAL_KEY)).seen, {});
+});
+
+test("columns counted by the T4.7 prototype keep counting", async () => {
+  const now = Date.now() - 60000;
+  const storage = new FakeStorage({
+    [SIGNAL_KEY]: JSON.stringify({ visits: [now, now + 1], hidden: { author: [now, now + 1] }, snoozed: {} }),
+  });
+
+  const widget = await visitTable(storage);
+
+  assert.equal(
+    openSuggestion(widget).findByClass("aiw-suggestion-text").textContent,
+    "You hid the Author column on 3 of your last 3 visits. Hide it for you?"
+  );
+});
+
+// Time chart and grouped tables (T5.1)
+
+const CHART_GRAPH = "opce-project-timeline-graph";
+const GROUP_HEADER = ".wp-table--group-header";
+const GROUP_BY_WEEK = { action: "set_grouping", target: "#time-chart-panel", value: "week" };
+const GROUP_BY_MONTH = { ...GROUP_BY_WEEK, value: "month" };
+const NOVEMBER = {
+  action: "set_date_range",
+  target: "#time-chart-panel",
+  value: { from: "2026-11-01", to: "2026-11-30" },
+};
+const COLLAPSE_ALL = { action: "collapse_all", target: "work_packages" };
+const EXPAND_ALL = { action: "expand_all", target: "work_packages" };
+
+function chartPage() {
+  const graph = new FakeElement(CHART_GRAPH);
+  return { graph, page: { [CHART_GRAPH]: [graph] } };
+}
+
+// Like OpenProject, every toggle rebuilds the header rows.
+function groupTable(identifiers, { rendered = true } = {}) {
+  const collapsed = new Map(identifiers.map((id) => [id, false]));
+  const clicks = [];
+  let rows = [];
+
+  function build() {
+    rows = identifiers.map(function (id) {
+      const expander = {
+        className: `expander icon-context ${collapsed.get(id) ? "icon-plus" : "icon-minus2"}`,
+        click() {
+          clicks.push(id);
+          collapsed.set(id, !collapsed.get(id));
+          build();
+        },
+      };
+      return {
+        dataset: { groupIdentifier: id },
+        querySelector: (selector) => (selector === ".expander" ? expander : null),
+      };
+    });
+  }
+
+  build();
+  const table = {
+    clicks,
+    rendered,
+    collapsedGroups: () => identifiers.filter((id) => collapsed.get(id)),
+    toggleByHand: (id) => rows.find((row) => row.dataset.groupIdentifier === id).querySelector(".expander").click(),
+  };
+  table.rows = () => (table.rendered ? rows : []);
+  return table;
+}
+
+function chartAttributes(graph) {
+  return {
+    scale: graph.getAttribute("data-time-scale"),
+    from: graph.getAttribute("data-date-from"),
+    to: graph.getAttribute("data-date-to"),
+  };
+}
+
+function isoDaysAgo(days) {
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return new Date(today - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+test("grouping the time chart sets its scale without a reload", async () => {
+  const { graph, page } = chartPage();
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(GROUP_BY_MONTH, "Group the work-over-time chart by month") }),
+    { projectId: "1", page, pageSelectors: ["#grids-widgets-project-timeline-box"] }
+  );
+  await settle();
+
+  await submit(widget, "group the work chart by month");
+
+  assert.deepEqual(chartAttributes(graph), { scale: "month", from: null, to: null });
+  assert.ok(
+    messageTexts(widget).includes(
+      "Done: Group the work-over-time chart by month (version 0d3c7a2e)."
+    )
+  );
+  assert.deepEqual(widget.visits, []);
+});
+
+test("a preset date range becomes dates counted from today", async () => {
+  const { graph, page } = chartPage();
+  const lastTwoWeeks = { ...NOVEMBER, value: "last_14_days" };
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(lastTwoWeeks, "Set the work-over-time chart date range") }),
+    { projectId: "1", page }
+  );
+  await settle();
+
+  await submit(widget, "show the last two weeks");
+
+  assert.deepEqual(chartAttributes(graph), {
+    scale: null,
+    from: isoDaysAgo(14),
+    to: isoDaysAgo(0),
+  });
+  assert.ok(
+    messageTexts(widget).includes(
+      "Done: Set the work-over-time chart date range (version 0d3c7a2e). You'll see it on the project overview."
+    )
+  );
+});
+
+test("the chart grouping and range are replayed on load", async () => {
+  const { graph, page } = chartPage();
+  const widget = createWidget(pageFetch({ active: chain(GROUP_BY_WEEK, NOVEMBER) }), {
+    projectId: "1",
+    page,
+  });
+  await settle();
+
+  assert.deepEqual(chartAttributes(graph), {
+    scale: "week",
+    from: "2026-11-01",
+    to: "2026-11-30",
+  });
+  assert.deepEqual(widget.warnings, []);
+  assert.equal(widget.appliedCss(), "");
+});
+
+test("undo restores the previous grouping, then the chart's default", async () => {
+  const { graph, page } = chartPage();
+  const calls = [];
+  const history = [
+    chain(GROUP_BY_WEEK, GROUP_BY_MONTH, NOVEMBER),
+    chain(GROUP_BY_WEEK, GROUP_BY_MONTH),
+    chain(GROUP_BY_WEEK),
+    chain(),
+  ];
+  const rollbacks = () => calls.filter((call) => call.url.endsWith("/rollback")).length;
+  const widget = createWidget(pageFetch({ active: () => history[rollbacks()], calls }), {
+    projectId: "1",
+    page,
+  });
+  await settle();
+  assert.deepEqual(chartAttributes(graph), { scale: "month", from: "2026-11-01", to: "2026-11-30" });
+
+  await clickUndo(widget);
+  assert.deepEqual(chartAttributes(graph), { scale: "month", from: null, to: null });
+  await clickUndo(widget);
+  assert.deepEqual(chartAttributes(graph), { scale: "week", from: null, to: null });
+  await clickUndo(widget);
+  assert.deepEqual(chartAttributes(graph), { scale: null, from: null, to: null });
+});
+
+test("collapse all folds every group and undo expands them again", async () => {
+  const table = groupTable(["1", "2", "3"]);
+  const calls = [];
+  const rolledBack = () => calls.some((call) => call.url.endsWith("/rollback"));
+  const widget = createWidget(
+    pageFetch({
+      active: () => (rolledBack() ? chain() : chain(COLLAPSE_ALL)),
+      intent: approvedIntent(COLLAPSE_ALL, "Collapse all work-package hierarchies"),
+      calls,
+    }),
+    {
+      projectId: "1",
+      pathname: "/projects/demo/work_packages",
+      page: { [GROUP_HEADER]: table.rows },
+      pageSelectors: [GROUP_HEADER],
+    }
+  );
+  await settle();
+  assert.deepEqual(table.collapsedGroups(), ["1", "2", "3"]);
+
+  await clickUndo(widget);
+
+  assert.deepEqual(table.collapsedGroups(), []);
+  assert.deepEqual(table.clicks, ["1", "2", "3", "1", "2", "3"]);
+});
+
+test("an approved collapse all says it is done", async () => {
+  const table = groupTable(["1", "2"]);
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(COLLAPSE_ALL, "Collapse all work-package hierarchies") }),
+    {
+      projectId: "1",
+      pathname: "/projects/demo/work_packages",
+      page: { [GROUP_HEADER]: table.rows },
+      pageSelectors: [GROUP_HEADER],
+    }
+  );
+  await settle();
+
+  await submit(widget, "collapse all groups");
+
+  assert.deepEqual(table.collapsedGroups(), ["1", "2"]);
+  assert.ok(
+    messageTexts(widget).includes(
+      "Done: Collapse all work-package hierarchies (version 0d3c7a2e)."
+    )
+  );
+});
+
+test("groups are folded once the table renders after the page loads", async () => {
+  const table = groupTable(["1", "2"], { rendered: false });
+  const observers = [];
+  createWidget(pageFetch({ active: chain(COLLAPSE_ALL) }), {
+    projectId: "1",
+    page: { [GROUP_HEADER]: table.rows },
+    observers,
+  });
+  await settle();
+  assert.deepEqual(table.collapsedGroups(), []);
+  assert.equal(observers.length, 1);
+  assert.equal(observers[0].connected, true);
+
+  table.rendered = true;
+  observers[0].callback();
+
+  assert.deepEqual(table.collapsedGroups(), ["1", "2"]);
+  assert.equal(observers[0].connected, false);
+});
+
+test("a group opened by hand stays open when another change is applied", async () => {
+  const table = groupTable(["1", "2", "3"]);
+  const widget = createWidget(
+    pageFetch({ active: chain(COLLAPSE_ALL), intent: approvedIntent(HIDE_ASSIGNEE) }),
+    { projectId: "1", page: { [GROUP_HEADER]: table.rows } }
+  );
+  await settle();
+
+  table.toggleByHand("2");
+  await submit(widget, "hide the assignee column");
+
+  assert.deepEqual(table.collapsedGroups(), ["1", "3"]);
+});
+
+test("expand all after collapse all opens every group", async () => {
+  const table = groupTable(["1", "2"]);
+  const widget = createWidget(
+    pageFetch({ active: chain(COLLAPSE_ALL), intent: approvedIntent(EXPAND_ALL, "Expand all work-package hierarchies") }),
+    { projectId: "1", page: { [GROUP_HEADER]: table.rows } }
+  );
+  await settle();
+  assert.deepEqual(table.collapsedGroups(), ["1", "2"]);
+
+  await submit(widget, "expand all");
+
+  assert.deepEqual(table.collapsedGroups(), []);
+});
+
+test("a composite can group and limit the chart in one change", async () => {
+  const { graph, page } = chartPage();
+  const widget = createWidget(
+    pageFetch({
+      active: chain({ action: "composite", target: "view", value: [GROUP_BY_WEEK, NOVEMBER] }),
+    }),
+    { projectId: "1", page }
+  );
+  await settle();
+
+  assert.deepEqual(chartAttributes(graph), { scale: "week", from: "2026-11-01", to: "2026-11-30" });
+});
+
+test("unknown groupings, ranges and targets are not applied", async () => {
+  const { graph, page } = chartPage();
+  const table = groupTable(["1"]);
+  const widget = createWidget(
+    pageFetch({
+      active: chain(
+        { ...GROUP_BY_WEEK, value: "year" },
+        { ...GROUP_BY_WEEK, target: "#grids-widgets-news-box" },
+        { ...NOVEMBER, value: "last_century" },
+        { ...NOVEMBER, value: { from: "2026-12-01", to: "2026-11-01" } },
+        { ...COLLAPSE_ALL, value: true },
+        { ...EXPAND_ALL, target: "#main-menu" }
+      ),
+    }),
+    { projectId: "1", page: { ...page, [GROUP_HEADER]: table.rows } }
+  );
+  await settle();
+
+  assert.deepEqual(chartAttributes(graph), { scale: null, from: null, to: null });
+  assert.deepEqual(table.clicks, []);
+  assert.equal(widget.warnings.length, 1);
+  assert.equal(widget.warnings[0][1].length, 6);
+});

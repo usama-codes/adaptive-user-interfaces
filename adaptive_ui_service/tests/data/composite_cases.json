@@ -1,0 +1,145 @@
+{
+  "description": "Requests that need several changes at once (T4.4). A case is correct when the response is one change whose steps include every `required` capability's ui_change and nothing outside `required` and `optional`.",
+  "permission_profiles": {
+    "full": [
+      "view_project",
+      "view_work_packages",
+      "manage_dashboards"
+    ]
+  },
+  "cases": [
+    {
+      "id": "K-01",
+      "text": "Focus mode for my overdue tasks",
+      "required": [
+        "query_filter_assigned_to_me",
+        "query_filter_overdue"
+      ],
+      "optional": [
+        "query_sort_due_date",
+        "column_toggle_due_date",
+        "query_filter_open"
+      ],
+      "permission_profile": "full",
+      "origin": "composite_t44"
+    },
+    {
+      "id": "K-02",
+      "text": "Show my open work packages sorted by due date",
+      "required": [
+        "query_filter_assigned_to_me",
+        "query_filter_open",
+        "query_sort_due_date"
+      ],
+      "optional": [
+        "column_toggle_due_date"
+      ],
+      "permission_profile": "full",
+      "origin": "composite_t44"
+    },
+    {
+      "id": "K-03",
+      "text": "Set up a triage view: open work packages grouped by priority, newest first",
+      "required": [
+        "query_filter_open",
+        "query_group_priority",
+        "query_sort_newest"
+      ],
+      "optional": [
+        "column_toggle_priority",
+        "query_filter_everyone"
+      ],
+      "permission_profile": "full",
+      "origin": "composite_t44"
+    },
+    {
+      "id": "K-04",
+      "text": "Hide the author and the type columns",
+      "required": [
+        "column_hide_author",
+        "column_hide_type"
+      ],
+      "optional": [],
+      "permission_profile": "full",
+      "origin": "composite_t44"
+    },
+    {
+      "id": "K-05",
+      "text": "A planning view with the start date and due date columns, sorted by due date",
+      "required": [
+        "column_show_start_date",
+        "column_toggle_due_date",
+        "query_sort_due_date"
+      ],
+      "optional": [
+        "view_switch_to_list"
+      ],
+      "permission_profile": "full",
+      "origin": "composite_t44"
+    },
+    {
+      "id": "K-06",
+      "text": "Clean up the overview: hide the news and members widgets",
+      "required": [
+        "widget_hide_news",
+        "widget_hide_members"
+      ],
+      "optional": [],
+      "permission_profile": "full",
+      "origin": "composite_t44"
+    },
+    {
+      "id": "K-07",
+      "text": "Review what changed this week, grouped by assignee",
+      "required": [
+        "query_filter_updated_recently",
+        "query_group_assignee"
+      ],
+      "optional": [
+        "query_sort_recently_updated",
+        "column_toggle_assignee",
+        "query_filter_everyone"
+      ],
+      "permission_profile": "full",
+      "origin": "composite_t44"
+    },
+    {
+      "id": "K-08",
+      "text": "Put the project description at the top and hide the news widget",
+      "required": [
+        "widget_move_project_description",
+        "widget_hide_news"
+      ],
+      "optional": [],
+      "permission_profile": "full",
+      "origin": "composite_t44"
+    },
+    {
+      "id": "K-09",
+      "text": "Show what's due this week on a calendar",
+      "required": [
+        "query_filter_due_this_week",
+        "view_switch_to_calendar"
+      ],
+      "optional": [
+        "query_filter_assigned_to_me"
+      ],
+      "permission_profile": "full",
+      "origin": "composite_t44"
+    },
+    {
+      "id": "K-10",
+      "text": "Show everyone's closed work packages grouped by version",
+      "required": [
+        "query_filter_everyone",
+        "query_filter_closed",
+        "query_group_version"
+      ],
+      "optional": [
+        "column_show_version"
+      ],
+      "permission_profile": "full",
+      "origin": "composite_t44"
+    }
+  ]
+}

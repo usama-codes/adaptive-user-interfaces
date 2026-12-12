@@ -1,0 +1,260 @@
+/*-- copyright
+ * Adaptive UI for OpenProject
+ * Copyright (C) 2026 the Adaptive UI Team
+ *
+ * This program is free software; you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
+ ++*/
+
+#adaptive-intent-widget-root {
+  position: relative;
+  z-index: 1000;
+}
+
+#adaptive-intent-widget-root .aiw-launcher {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 1001;
+  border: none;
+  border-radius: 24px;
+  padding: 13px 22px;
+  background: #1f6feb;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+
+#adaptive-intent-widget-root .aiw-launcher:hover,
+#adaptive-intent-widget-root .aiw-send:hover {
+  background: #1558b0;
+}
+
+#adaptive-intent-widget-root .aiw-panel {
+  position: fixed;
+  right: 24px;
+  bottom: 84px;
+  z-index: 1001;
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  height: 480px;
+  max-height: calc(100vh - 120px);
+  overflow: hidden;
+  border: 1px solid #d0d7de;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #24292f;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.2);
+  font-family: Arial, sans-serif;
+}
+
+#adaptive-intent-widget-root .aiw-panel[hidden] {
+  display: none;
+}
+
+#adaptive-intent-widget-root .aiw-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  background: #1f6feb;
+  color: #ffffff;
+}
+
+#adaptive-intent-widget-root .aiw-header h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+#adaptive-intent-widget-root .aiw-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#adaptive-intent-widget-root .aiw-undo {
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 6px;
+  background: transparent;
+  color: #ffffff;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#adaptive-intent-widget-root .aiw-undo:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+#adaptive-intent-widget-root .aiw-undo:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+#adaptive-intent-widget-root .aiw-undo[hidden] {
+  display: none;
+}
+
+#adaptive-intent-widget-root .aiw-close {
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  font-size: 25px;
+  cursor: pointer;
+}
+
+#adaptive-intent-widget-root .aiw-messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding: 16px;
+  background: #f6f8fa;
+}
+
+#adaptive-intent-widget-root .aiw-message {
+  max-width: 85%;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+#adaptive-intent-widget-root .aiw-assistant-message {
+  align-self: flex-start;
+  background: #ffffff;
+  border: 1px solid #d8dee4;
+}
+
+#adaptive-intent-widget-root .aiw-user-message {
+  align-self: flex-end;
+  background: #dbeafe;
+  color: #172b4d;
+}
+
+#adaptive-intent-widget-root .aiw-launcher[data-suggestion="true"]::after {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: #ffd33d;
+  vertical-align: middle;
+}
+
+#adaptive-intent-widget-root .aiw-suggestion {
+  align-self: stretch;
+  padding: 10px 12px;
+  border: 1px solid #f1c40f;
+  border-radius: 12px;
+  background: #fffbe6;
+  font-size: 14px;
+}
+
+#adaptive-intent-widget-root .aiw-suggestion-text {
+  margin: 0 0 8px;
+  line-height: 1.45;
+}
+
+#adaptive-intent-widget-root .aiw-suggestion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#adaptive-intent-widget-root .aiw-suggestion-button {
+  padding: 4px 10px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #24292f;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#adaptive-intent-widget-root .aiw-suggestion-accept {
+  border-color: #1f6feb;
+  background: #1f6feb;
+  color: #ffffff;
+}
+
+#adaptive-intent-widget-root .aiw-suggestion-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+#adaptive-intent-widget-root .aiw-form {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid #d8dee4;
+  background: #ffffff;
+}
+
+#adaptive-intent-widget-root .aiw-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+#adaptive-intent-widget-root .aiw-send {
+  border: none;
+  border-radius: 6px;
+  padding: 0 14px;
+  background: #1f6feb;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#adaptive-intent-widget-root button:focus-visible,
+#adaptive-intent-widget-root input:focus-visible {
+  outline: 2px solid #0969da;
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  #adaptive-intent-widget-root .aiw-panel {
+    right: 12px;
+    bottom: 76px;
+    width: calc(100vw - 24px);
+    height: min(480px, calc(100vh - 100px));
+  }
+
+  #adaptive-intent-widget-root .aiw-launcher {
+    right: 16px;
+    bottom: 16px;
+  }
+}
+
+#adaptive-intent-widget-root .aiw-input:disabled {
+  background: #f6f8fa;
+  color: #57606a;
+  cursor: wait;
+}
+
+#adaptive-intent-widget-root .aiw-send:disabled {
+  background: #8c959f;
+  cursor: wait;
+  opacity: 0.8;
+}
+
+#adaptive-intent-widget-root .aiw-send:disabled:hover {
+  background: #8c959f;
+}
+
+#adaptive-intent-widget-root .aiw-form[aria-busy="true"] {
+  cursor: progress;
+}

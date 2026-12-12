@@ -1,0 +1,6784 @@
+{
+  "metadata": {
+    "git_commit": "5c090f32b31ffeed21d7f559f9ff3972d035e4d3",
+    "git_worktree_dirty": true,
+    "source_sha256": {
+      "benchmark_script": "3a44bcefa8cdbe6a7cb7e8a081a36546bd6fa4451ed2e1b23782aa33cb0c4d13",
+      "fast_path_service": "75b41255f928005c90f5a3c6b3aaaf3cb22a857a51d970a1fe515854222e6135",
+      "config": "189efae46a07d9c37c3ab537fe889b26f7aa0c52140b3dc74f8bfe422119733e",
+      "evaluation_corpus": "58e154fb401d933fcd750ca035ba3bc748c3ffe51c9690359af2a08ed479734e"
+    },
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "code_default_fast_path_threshold": 0.85,
+    "runtime_configured_fast_path_threshold": 0.8,
+    "manifest_capability_count": 119,
+    "faiss_index_size": 744,
+    "faiss_vector_dimension": 384,
+    "candidate_k": 10,
+    "python_version": "3.14.10 (main, Nov  9 2026, 00:00:00) [GCC 16.2.1 20261029 (Red Hat 16.2.1-3)]",
+    "platform": "Linux-7.3.8-200.fc44.x86_64-x86_64-with-glibc2.43",
+    "cpu_model": "12th Gen Intel(R) Core(TM) i5-1235U",
+    "ram_gib": 7.47,
+    "device": "cpu",
+    "gpu_used": false,
+    "model_load_ms": 7642.220033000058,
+    "index_load_ms": 17.436070000030668,
+    "cold_first_query_ms": 257.86057600021195,
+    "warmup_queries_discarded": 5,
+    "timed_repeats_per_case": 20,
+    "latency_sample_count": 1200,
+    "latency": {
+      "min_ms": 7.285455000101138,
+      "p50_ms": 9.43875550001394,
+      "p95_ms": 14.3315244499945,
+      "max_ms": 177.89322099997662
+    },
+    "latency_labels": {
+      "P1_assumption": "cold_first_query_ms",
+      "Pmax_assumption": "max_ms",
+      "note": "The sprint document does not define P1 or Pmax; confirm this mapping."
+    }
+  },
+  "corpus": {
+    "path": "adaptive_ui_service/tests/data/fast_path_eval_cases.json",
+    "case_count": 60,
+    "origin_counts": {
+      "authored_baseline_18": 18,
+      "additional": 42
+    },
+    "category_counts": {
+      "direct_paraphrase": 22,
+      "colloquial_noisy": 8,
+      "near_boundary": 8,
+      "out_of_scope": 12,
+      "permission_restricted": 10
+    },
+    "permission_profile_counts": {
+      "full": 50,
+      "no_manage_types": 2,
+      "no_manage_dashboards": 4,
+      "no_project_module_admin": 2,
+      "no_manage_versions": 1,
+      "no_manage_members": 1
+    },
+    "raw_inputs_only": true,
+    "normalized_inputs_run": false
+  },
+  "threshold_metrics": {
+    "0.75": {
+      "case_count": 60,
+      "counts": {
+        "correct_hit": 35,
+        "wrong_hit": 3,
+        "fallback": 14,
+        "permission_filtered": 8
+      },
+      "expected_permission_filtered_passes": 8,
+      "expected_permission_filtered_cases": 10,
+      "rates": {
+        "correct_hit_rate": {
+          "numerator": 35,
+          "denominator": 38,
+          "value": 0.9210526315789473
+        },
+        "wrong_hit_rate": {
+          "numerator": 3,
+          "denominator": 60,
+          "value": 0.05
+        },
+        "fallback_rate": {
+          "numerator": 14,
+          "denominator": 60,
+          "value": 0.23333333333333334
+        },
+        "permission_filtered_rate": {
+          "numerator": 8,
+          "denominator": 60,
+          "value": 0.13333333333333333
+        },
+        "precision": {
+          "numerator": 35,
+          "denominator": 38,
+          "value": 0.9210526315789473
+        }
+      },
+      "expected_pass_count": 55,
+      "failing_cases": [
+        {
+          "id": "C-023",
+          "text": "chart off",
+          "expected_capability_id": "time_chart_hide",
+          "returned_capability_id": "time_chart_set_date_range",
+          "score": 0.6463886499404907,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-034",
+          "text": "Switch from Gantt back to a list",
+          "expected_capability_id": "view_switch_to_list",
+          "returned_capability_id": "view_switch_to_gantt",
+          "score": 0.739453911781311,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-035",
+          "text": "Show the grouping bar above the work packages",
+          "expected_capability_id": "view_toggle_grouping_row",
+          "returned_capability_id": "query_ungroup",
+          "score": 0.7649232149124146,
+          "bucket": "wrong_hit"
+        },
+        {
+          "id": "C-053",
+          "text": "Move the project summary widget",
+          "expected_capability_id": "widget_move_project_summary",
+          "returned_capability_id": "widget_show_description",
+          "score": 0.7545607089996338,
+          "bucket": "wrong_hit"
+        },
+        {
+          "id": "C-056",
+          "text": "Move the project description widget",
+          "expected_capability_id": "widget_move_project_description",
+          "returned_capability_id": "widget_show_description",
+          "score": 0.898141622543335,
+          "bucket": "wrong_hit"
+        }
+      ]
+    },
+    "0.80": {
+      "case_count": 60,
+      "counts": {
+        "correct_hit": 32,
+        "wrong_hit": 1,
+        "fallback": 18,
+        "permission_filtered": 9
+      },
+      "expected_permission_filtered_passes": 9,
+      "expected_permission_filtered_cases": 10,
+      "rates": {
+        "correct_hit_rate": {
+          "numerator": 32,
+          "denominator": 38,
+          "value": 0.8421052631578947
+        },
+        "wrong_hit_rate": {
+          "numerator": 1,
+          "denominator": 60,
+          "value": 0.016666666666666666
+        },
+        "fallback_rate": {
+          "numerator": 18,
+          "denominator": 60,
+          "value": 0.3
+        },
+        "permission_filtered_rate": {
+          "numerator": 9,
+          "denominator": 60,
+          "value": 0.15
+        },
+        "precision": {
+          "numerator": 32,
+          "denominator": 33,
+          "value": 0.9696969696969697
+        }
+      },
+      "expected_pass_count": 53,
+      "failing_cases": [
+        {
+          "id": "C-023",
+          "text": "chart off",
+          "expected_capability_id": "time_chart_hide",
+          "returned_capability_id": "time_chart_set_date_range",
+          "score": 0.6463886499404907,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-024",
+          "text": "weekly work graph please",
+          "expected_capability_id": "time_chart_group_by_week",
+          "returned_capability_id": "time_chart_group_by_week",
+          "score": 0.7610629796981812,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-025",
+          "text": "kanban pls",
+          "expected_capability_id": "view_switch_to_board",
+          "returned_capability_id": "view_switch_to_board",
+          "score": 0.7796674966812134,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-029",
+          "text": "put the summary somewhere else",
+          "expected_capability_id": "widget_move_project_summary",
+          "returned_capability_id": "widget_move_project_summary",
+          "score": 0.7655404210090637,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-034",
+          "text": "Switch from Gantt back to a list",
+          "expected_capability_id": "view_switch_to_list",
+          "returned_capability_id": "view_switch_to_gantt",
+          "score": 0.739453911781311,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-035",
+          "text": "Show the grouping bar above the work packages",
+          "expected_capability_id": "view_toggle_grouping_row",
+          "returned_capability_id": "query_ungroup",
+          "score": 0.7649232149124146,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-056",
+          "text": "Move the project description widget",
+          "expected_capability_id": "widget_move_project_description",
+          "returned_capability_id": "widget_show_description",
+          "score": 0.898141622543335,
+          "bucket": "wrong_hit"
+        }
+      ]
+    },
+    "0.85": {
+      "case_count": 60,
+      "counts": {
+        "correct_hit": 24,
+        "wrong_hit": 1,
+        "fallback": 26,
+        "permission_filtered": 9
+      },
+      "expected_permission_filtered_passes": 9,
+      "expected_permission_filtered_cases": 10,
+      "rates": {
+        "correct_hit_rate": {
+          "numerator": 24,
+          "denominator": 38,
+          "value": 0.631578947368421
+        },
+        "wrong_hit_rate": {
+          "numerator": 1,
+          "denominator": 60,
+          "value": 0.016666666666666666
+        },
+        "fallback_rate": {
+          "numerator": 26,
+          "denominator": 60,
+          "value": 0.43333333333333335
+        },
+        "permission_filtered_rate": {
+          "numerator": 9,
+          "denominator": 60,
+          "value": 0.15
+        },
+        "precision": {
+          "numerator": 24,
+          "denominator": 25,
+          "value": 0.96
+        }
+      },
+      "expected_pass_count": 45,
+      "failing_cases": [
+        {
+          "id": "C-002",
+          "text": "Hide the project timeline chart",
+          "expected_capability_id": "time_chart_hide",
+          "returned_capability_id": "time_chart_hide",
+          "score": 0.8200243711471558,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-007",
+          "text": "Switch work packages to Gantt view",
+          "expected_capability_id": "view_switch_to_gantt",
+          "returned_capability_id": "view_switch_to_gantt",
+          "score": 0.8022549152374268,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-009",
+          "text": "Open the work-package calendar view",
+          "expected_capability_id": "view_switch_to_calendar",
+          "returned_capability_id": "view_switch_to_calendar",
+          "score": 0.8386918902397156,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-014",
+          "text": "Add the Due Date column to the list view",
+          "expected_capability_id": "column_toggle_due_date",
+          "returned_capability_id": "column_toggle_due_date",
+          "score": 0.8268680572509766,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-023",
+          "text": "chart off",
+          "expected_capability_id": "time_chart_hide",
+          "returned_capability_id": "time_chart_set_date_range",
+          "score": 0.6463886499404907,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-024",
+          "text": "weekly work graph please",
+          "expected_capability_id": "time_chart_group_by_week",
+          "returned_capability_id": "time_chart_group_by_week",
+          "score": 0.7610629796981812,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-025",
+          "text": "kanban pls",
+          "expected_capability_id": "view_switch_to_board",
+          "returned_capability_id": "view_switch_to_board",
+          "score": 0.7796674966812134,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-029",
+          "text": "put the summary somewhere else",
+          "expected_capability_id": "widget_move_project_summary",
+          "returned_capability_id": "widget_move_project_summary",
+          "score": 0.7655404210090637,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-030",
+          "text": "overview sections in a new order",
+          "expected_capability_id": "widget_reorder_overview_sections",
+          "returned_capability_id": "widget_reorder_overview_sections",
+          "score": 0.8081018924713135,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-034",
+          "text": "Switch from Gantt back to a list",
+          "expected_capability_id": "view_switch_to_list",
+          "returned_capability_id": "view_switch_to_gantt",
+          "score": 0.739453911781311,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-035",
+          "text": "Show the grouping bar above the work packages",
+          "expected_capability_id": "view_toggle_grouping_row",
+          "returned_capability_id": "query_ungroup",
+          "score": 0.7649232149124146,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-036",
+          "text": "Remove the due date column from this view",
+          "expected_capability_id": "column_hide_due_date",
+          "returned_capability_id": "column_hide_due_date",
+          "score": 0.8478561639785767,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-037",
+          "text": "Show custom fields in my work-package columns",
+          "expected_capability_id": "column_manage_custom_fields",
+          "returned_capability_id": "column_manage_custom_fields",
+          "score": 0.8337702751159668,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-038",
+          "text": "Put the work-package chart beside the summary",
+          "expected_capability_id": "widget_move_work_package_chart",
+          "returned_capability_id": "widget_move_work_package_chart",
+          "score": 0.8180297613143921,
+          "bucket": "fallback"
+        },
+        {
+          "id": "C-056",
+          "text": "Move the project description widget",
+          "expected_capability_id": "widget_move_project_description",
+          "returned_capability_id": "widget_show_description",
+          "score": 0.898141622543335,
+          "bucket": "wrong_hit"
+        }
+      ]
+    }
+  },
+  "recommended_threshold_by_preregistered_rule": "0.80",
+  "authored_baseline_18_metrics": {
+    "0.75": {
+      "case_count": 18,
+      "counts": {
+        "correct_hit": 18,
+        "wrong_hit": 0,
+        "fallback": 0,
+        "permission_filtered": 0
+      },
+      "expected_permission_filtered_passes": 0,
+      "expected_permission_filtered_cases": 0,
+      "rates": {
+        "correct_hit_rate": {
+          "numerator": 18,
+          "denominator": 18,
+          "value": 1.0
+        },
+        "wrong_hit_rate": {
+          "numerator": 0,
+          "denominator": 18,
+          "value": 0.0
+        },
+        "fallback_rate": {
+          "numerator": 0,
+          "denominator": 18,
+          "value": 0.0
+        },
+        "permission_filtered_rate": {
+          "numerator": 0,
+          "denominator": 18,
+          "value": 0.0
+        },
+        "precision": {
+          "numerator": 18,
+          "denominator": 18,
+          "value": 1.0
+        }
+      },
+      "expected_pass_count": 18
+    },
+    "0.80": {
+      "case_count": 18,
+      "counts": {
+        "correct_hit": 18,
+        "wrong_hit": 0,
+        "fallback": 0,
+        "permission_filtered": 0
+      },
+      "expected_permission_filtered_passes": 0,
+      "expected_permission_filtered_cases": 0,
+      "rates": {
+        "correct_hit_rate": {
+          "numerator": 18,
+          "denominator": 18,
+          "value": 1.0
+        },
+        "wrong_hit_rate": {
+          "numerator": 0,
+          "denominator": 18,
+          "value": 0.0
+        },
+        "fallback_rate": {
+          "numerator": 0,
+          "denominator": 18,
+          "value": 0.0
+        },
+        "permission_filtered_rate": {
+          "numerator": 0,
+          "denominator": 18,
+          "value": 0.0
+        },
+        "precision": {
+          "numerator": 18,
+          "denominator": 18,
+          "value": 1.0
+        }
+      },
+      "expected_pass_count": 18
+    },
+    "0.85": {
+      "case_count": 18,
+      "counts": {
+        "correct_hit": 14,
+        "wrong_hit": 0,
+        "fallback": 4,
+        "permission_filtered": 0
+      },
+      "expected_permission_filtered_passes": 0,
+      "expected_permission_filtered_cases": 0,
+      "rates": {
+        "correct_hit_rate": {
+          "numerator": 14,
+          "denominator": 18,
+          "value": 0.7777777777777778
+        },
+        "wrong_hit_rate": {
+          "numerator": 0,
+          "denominator": 18,
+          "value": 0.0
+        },
+        "fallback_rate": {
+          "numerator": 4,
+          "denominator": 18,
+          "value": 0.2222222222222222
+        },
+        "permission_filtered_rate": {
+          "numerator": 0,
+          "denominator": 18,
+          "value": 0.0
+        },
+        "precision": {
+          "numerator": 14,
+          "denominator": 14,
+          "value": 1.0
+        }
+      },
+      "expected_pass_count": 14
+    }
+  },
+  "case_outcomes": {
+    "0.75": [
+      {
+        "id": "C-001",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_show_hide",
+        "score": 0.9484652280807495
+      },
+      {
+        "id": "C-002",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_hide",
+        "score": 0.8200243711471558
+      },
+      {
+        "id": "C-003",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_group_by_week",
+        "score": 0.9275243282318115
+      },
+      {
+        "id": "C-004",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_group_by_month",
+        "score": 0.8880228996276855
+      },
+      {
+        "id": "C-005",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_set_date_range",
+        "score": 0.9092984199523926
+      },
+      {
+        "id": "C-006",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_switch_to_list",
+        "score": 0.9336484670639038
+      },
+      {
+        "id": "C-007",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_switch_to_gantt",
+        "score": 0.8022549152374268
+      },
+      {
+        "id": "C-008",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_switch_to_board",
+        "score": 0.866533637046814
+      },
+      {
+        "id": "C-009",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_switch_to_calendar",
+        "score": 0.8386918902397156
+      },
+      {
+        "id": "C-010",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_toggle_grouping_row",
+        "score": 0.958066463470459
+      },
+      {
+        "id": "C-011",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_collapse_all_hierarchies",
+        "score": 0.8746021389961243
+      },
+      {
+        "id": "C-012",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_toggle_status",
+        "score": 0.8687174320220947
+      },
+      {
+        "id": "C-013",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_toggle_assignee",
+        "score": 0.9574778079986572
+      },
+      {
+        "id": "C-014",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_toggle_due_date",
+        "score": 0.8268680572509766
+      },
+      {
+        "id": "C-015",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_toggle_priority",
+        "score": 0.916114330291748
+      },
+      {
+        "id": "C-016",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_toggle_story_points",
+        "score": 0.9286389350891113
+      },
+      {
+        "id": "C-017",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_hide_status",
+        "score": 1.0
+      },
+      {
+        "id": "C-018",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "widget_move_project_description",
+        "score": 0.9486029148101807
+      },
+      {
+        "id": "C-019",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "widget_move_project_summary",
+        "score": 0.9168497920036316
+      },
+      {
+        "id": "C-020",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "widget_move_work_package_chart",
+        "score": 0.9401195645332336
+      },
+      {
+        "id": "C-021",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "widget_reorder_overview_sections",
+        "score": 0.8822110891342163
+      },
+      {
+        "id": "C-022",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "member_widget_manage",
+        "score": 0.9421020746231079
+      },
+      {
+        "id": "C-023",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "time_chart_set_date_range",
+        "score": 0.6463886499404907
+      },
+      {
+        "id": "C-024",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_group_by_week",
+        "score": 0.7610629796981812
+      },
+      {
+        "id": "C-025",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_switch_to_board",
+        "score": 0.7796674966812134
+      },
+      {
+        "id": "C-026",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_expand_all_hierarchies",
+        "score": 0.9914720058441162
+      },
+      {
+        "id": "C-027",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_hide_assignee",
+        "score": 0.8680126667022705
+      },
+      {
+        "id": "C-028",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_toggle_story_points",
+        "score": 1.0000001192092896
+      },
+      {
+        "id": "C-029",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "widget_move_project_summary",
+        "score": 0.7655404210090637
+      },
+      {
+        "id": "C-030",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "widget_reorder_overview_sections",
+        "score": 0.8081018924713135
+      },
+      {
+        "id": "C-031",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_hide",
+        "score": 0.9524981379508972
+      },
+      {
+        "id": "C-032",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_group_by_week",
+        "score": 0.8800300359725952
+      },
+      {
+        "id": "C-033",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_set_date_range",
+        "score": 0.9240814447402954
+      },
+      {
+        "id": "C-034",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "view_switch_to_gantt",
+        "score": 0.739453911781311
+      },
+      {
+        "id": "C-035",
+        "bucket": "wrong_hit",
+        "expected_pass": false,
+        "returned_capability_id": "query_ungroup",
+        "score": 0.7649232149124146
+      },
+      {
+        "id": "C-036",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_hide_due_date",
+        "score": 0.8478561639785767
+      },
+      {
+        "id": "C-037",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_manage_custom_fields",
+        "score": 0.8337702751159668
+      },
+      {
+        "id": "C-038",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "widget_move_work_package_chart",
+        "score": 0.8180297613143921
+      },
+      {
+        "id": "C-039",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "query_filter_created_by_me",
+        "score": 0.5484750270843506
+      },
+      {
+        "id": "C-040",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "query_filter_created_by_me",
+        "score": 0.5479539632797241
+      },
+      {
+        "id": "C-041",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "query_filter_overdue",
+        "score": 0.6802823543548584
+      },
+      {
+        "id": "C-042",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "column_hide_author",
+        "score": 0.6880176067352295
+      },
+      {
+        "id": "C-043",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "member_widget_manage",
+        "score": 0.5426278114318848
+      },
+      {
+        "id": "C-044",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "column_show_project",
+        "score": 0.4352487325668335
+      },
+      {
+        "id": "C-045",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_set_date_range",
+        "score": 0.40111008286476135
+      },
+      {
+        "id": "C-046",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "query_filter_closed",
+        "score": 0.46992725133895874
+      },
+      {
+        "id": "C-047",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "query_filter_due_this_week",
+        "score": 0.31188979744911194
+      },
+      {
+        "id": "C-048",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_group_by_week",
+        "score": 0.5639582872390747
+      },
+      {
+        "id": "C-049",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "column_hide_start_date",
+        "score": 0.5365073680877686
+      },
+      {
+        "id": "C-050",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "column_manage_custom_fields",
+        "score": 0.47854694724082947
+      },
+      {
+        "id": "C-051",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-052",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-053",
+        "bucket": "wrong_hit",
+        "expected_pass": false,
+        "returned_capability_id": "widget_show_description",
+        "score": 0.7545607089996338
+      },
+      {
+        "id": "C-054",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-055",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-056",
+        "bucket": "wrong_hit",
+        "expected_pass": false,
+        "returned_capability_id": "widget_show_description",
+        "score": 0.898141622543335
+      },
+      {
+        "id": "C-057",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-058",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-059",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-060",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      }
+    ],
+    "0.80": [
+      {
+        "id": "C-001",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_show_hide",
+        "score": 0.9484652280807495
+      },
+      {
+        "id": "C-002",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_hide",
+        "score": 0.8200243711471558
+      },
+      {
+        "id": "C-003",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_group_by_week",
+        "score": 0.9275243282318115
+      },
+      {
+        "id": "C-004",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_group_by_month",
+        "score": 0.8880228996276855
+      },
+      {
+        "id": "C-005",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_set_date_range",
+        "score": 0.9092984199523926
+      },
+      {
+        "id": "C-006",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_switch_to_list",
+        "score": 0.9336484670639038
+      },
+      {
+        "id": "C-007",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_switch_to_gantt",
+        "score": 0.8022549152374268
+      },
+      {
+        "id": "C-008",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_switch_to_board",
+        "score": 0.866533637046814
+      },
+      {
+        "id": "C-009",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_switch_to_calendar",
+        "score": 0.8386918902397156
+      },
+      {
+        "id": "C-010",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_toggle_grouping_row",
+        "score": 0.958066463470459
+      },
+      {
+        "id": "C-011",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_collapse_all_hierarchies",
+        "score": 0.8746021389961243
+      },
+      {
+        "id": "C-012",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_toggle_status",
+        "score": 0.8687174320220947
+      },
+      {
+        "id": "C-013",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_toggle_assignee",
+        "score": 0.9574778079986572
+      },
+      {
+        "id": "C-014",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_toggle_due_date",
+        "score": 0.8268680572509766
+      },
+      {
+        "id": "C-015",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_toggle_priority",
+        "score": 0.916114330291748
+      },
+      {
+        "id": "C-016",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_toggle_story_points",
+        "score": 0.9286389350891113
+      },
+      {
+        "id": "C-017",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_hide_status",
+        "score": 1.0
+      },
+      {
+        "id": "C-018",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "widget_move_project_description",
+        "score": 0.9486029148101807
+      },
+      {
+        "id": "C-019",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "widget_move_project_summary",
+        "score": 0.9168497920036316
+      },
+      {
+        "id": "C-020",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "widget_move_work_package_chart",
+        "score": 0.9401195645332336
+      },
+      {
+        "id": "C-021",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "widget_reorder_overview_sections",
+        "score": 0.8822110891342163
+      },
+      {
+        "id": "C-022",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "member_widget_manage",
+        "score": 0.9421020746231079
+      },
+      {
+        "id": "C-023",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "time_chart_set_date_range",
+        "score": 0.6463886499404907
+      },
+      {
+        "id": "C-024",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "time_chart_group_by_week",
+        "score": 0.7610629796981812
+      },
+      {
+        "id": "C-025",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "view_switch_to_board",
+        "score": 0.7796674966812134
+      },
+      {
+        "id": "C-026",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_expand_all_hierarchies",
+        "score": 0.9914720058441162
+      },
+      {
+        "id": "C-027",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_hide_assignee",
+        "score": 0.8680126667022705
+      },
+      {
+        "id": "C-028",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_toggle_story_points",
+        "score": 1.0000001192092896
+      },
+      {
+        "id": "C-029",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "widget_move_project_summary",
+        "score": 0.7655404210090637
+      },
+      {
+        "id": "C-030",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "widget_reorder_overview_sections",
+        "score": 0.8081018924713135
+      },
+      {
+        "id": "C-031",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_hide",
+        "score": 0.9524981379508972
+      },
+      {
+        "id": "C-032",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_group_by_week",
+        "score": 0.8800300359725952
+      },
+      {
+        "id": "C-033",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_set_date_range",
+        "score": 0.9240814447402954
+      },
+      {
+        "id": "C-034",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "view_switch_to_gantt",
+        "score": 0.739453911781311
+      },
+      {
+        "id": "C-035",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "query_ungroup",
+        "score": 0.7649232149124146
+      },
+      {
+        "id": "C-036",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_hide_due_date",
+        "score": 0.8478561639785767
+      },
+      {
+        "id": "C-037",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_manage_custom_fields",
+        "score": 0.8337702751159668
+      },
+      {
+        "id": "C-038",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "widget_move_work_package_chart",
+        "score": 0.8180297613143921
+      },
+      {
+        "id": "C-039",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "query_filter_created_by_me",
+        "score": 0.5484750270843506
+      },
+      {
+        "id": "C-040",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "query_filter_created_by_me",
+        "score": 0.5479539632797241
+      },
+      {
+        "id": "C-041",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "query_filter_overdue",
+        "score": 0.6802823543548584
+      },
+      {
+        "id": "C-042",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "column_hide_author",
+        "score": 0.6880176067352295
+      },
+      {
+        "id": "C-043",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "member_widget_manage",
+        "score": 0.5426278114318848
+      },
+      {
+        "id": "C-044",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "column_show_project",
+        "score": 0.4352487325668335
+      },
+      {
+        "id": "C-045",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_set_date_range",
+        "score": 0.40111008286476135
+      },
+      {
+        "id": "C-046",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "query_filter_closed",
+        "score": 0.46992725133895874
+      },
+      {
+        "id": "C-047",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "query_filter_due_this_week",
+        "score": 0.31188979744911194
+      },
+      {
+        "id": "C-048",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_group_by_week",
+        "score": 0.5639582872390747
+      },
+      {
+        "id": "C-049",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "column_hide_start_date",
+        "score": 0.5365073680877686
+      },
+      {
+        "id": "C-050",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "column_manage_custom_fields",
+        "score": 0.47854694724082947
+      },
+      {
+        "id": "C-051",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-052",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-053",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-054",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-055",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-056",
+        "bucket": "wrong_hit",
+        "expected_pass": false,
+        "returned_capability_id": "widget_show_description",
+        "score": 0.898141622543335
+      },
+      {
+        "id": "C-057",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-058",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-059",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-060",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      }
+    ],
+    "0.85": [
+      {
+        "id": "C-001",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_show_hide",
+        "score": 0.9484652280807495
+      },
+      {
+        "id": "C-002",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "time_chart_hide",
+        "score": 0.8200243711471558
+      },
+      {
+        "id": "C-003",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_group_by_week",
+        "score": 0.9275243282318115
+      },
+      {
+        "id": "C-004",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_group_by_month",
+        "score": 0.8880228996276855
+      },
+      {
+        "id": "C-005",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_set_date_range",
+        "score": 0.9092984199523926
+      },
+      {
+        "id": "C-006",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_switch_to_list",
+        "score": 0.9336484670639038
+      },
+      {
+        "id": "C-007",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "view_switch_to_gantt",
+        "score": 0.8022549152374268
+      },
+      {
+        "id": "C-008",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_switch_to_board",
+        "score": 0.866533637046814
+      },
+      {
+        "id": "C-009",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "view_switch_to_calendar",
+        "score": 0.8386918902397156
+      },
+      {
+        "id": "C-010",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_toggle_grouping_row",
+        "score": 0.958066463470459
+      },
+      {
+        "id": "C-011",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_collapse_all_hierarchies",
+        "score": 0.8746021389961243
+      },
+      {
+        "id": "C-012",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_toggle_status",
+        "score": 0.8687174320220947
+      },
+      {
+        "id": "C-013",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_toggle_assignee",
+        "score": 0.9574778079986572
+      },
+      {
+        "id": "C-014",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "column_toggle_due_date",
+        "score": 0.8268680572509766
+      },
+      {
+        "id": "C-015",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_toggle_priority",
+        "score": 0.916114330291748
+      },
+      {
+        "id": "C-016",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_toggle_story_points",
+        "score": 0.9286389350891113
+      },
+      {
+        "id": "C-017",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_hide_status",
+        "score": 1.0
+      },
+      {
+        "id": "C-018",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "widget_move_project_description",
+        "score": 0.9486029148101807
+      },
+      {
+        "id": "C-019",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "widget_move_project_summary",
+        "score": 0.9168497920036316
+      },
+      {
+        "id": "C-020",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "widget_move_work_package_chart",
+        "score": 0.9401195645332336
+      },
+      {
+        "id": "C-021",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "widget_reorder_overview_sections",
+        "score": 0.8822110891342163
+      },
+      {
+        "id": "C-022",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "member_widget_manage",
+        "score": 0.9421020746231079
+      },
+      {
+        "id": "C-023",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "time_chart_set_date_range",
+        "score": 0.6463886499404907
+      },
+      {
+        "id": "C-024",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "time_chart_group_by_week",
+        "score": 0.7610629796981812
+      },
+      {
+        "id": "C-025",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "view_switch_to_board",
+        "score": 0.7796674966812134
+      },
+      {
+        "id": "C-026",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "view_expand_all_hierarchies",
+        "score": 0.9914720058441162
+      },
+      {
+        "id": "C-027",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_hide_assignee",
+        "score": 0.8680126667022705
+      },
+      {
+        "id": "C-028",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "column_toggle_story_points",
+        "score": 1.0000001192092896
+      },
+      {
+        "id": "C-029",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "widget_move_project_summary",
+        "score": 0.7655404210090637
+      },
+      {
+        "id": "C-030",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "widget_reorder_overview_sections",
+        "score": 0.8081018924713135
+      },
+      {
+        "id": "C-031",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_hide",
+        "score": 0.9524981379508972
+      },
+      {
+        "id": "C-032",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_group_by_week",
+        "score": 0.8800300359725952
+      },
+      {
+        "id": "C-033",
+        "bucket": "correct_hit",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_set_date_range",
+        "score": 0.9240814447402954
+      },
+      {
+        "id": "C-034",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "view_switch_to_gantt",
+        "score": 0.739453911781311
+      },
+      {
+        "id": "C-035",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "query_ungroup",
+        "score": 0.7649232149124146
+      },
+      {
+        "id": "C-036",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "column_hide_due_date",
+        "score": 0.8478561639785767
+      },
+      {
+        "id": "C-037",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "column_manage_custom_fields",
+        "score": 0.8337702751159668
+      },
+      {
+        "id": "C-038",
+        "bucket": "fallback",
+        "expected_pass": false,
+        "returned_capability_id": "widget_move_work_package_chart",
+        "score": 0.8180297613143921
+      },
+      {
+        "id": "C-039",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "query_filter_created_by_me",
+        "score": 0.5484750270843506
+      },
+      {
+        "id": "C-040",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "query_filter_created_by_me",
+        "score": 0.5479539632797241
+      },
+      {
+        "id": "C-041",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "query_filter_overdue",
+        "score": 0.6802823543548584
+      },
+      {
+        "id": "C-042",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "column_hide_author",
+        "score": 0.6880176067352295
+      },
+      {
+        "id": "C-043",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "member_widget_manage",
+        "score": 0.5426278114318848
+      },
+      {
+        "id": "C-044",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "column_show_project",
+        "score": 0.4352487325668335
+      },
+      {
+        "id": "C-045",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_set_date_range",
+        "score": 0.40111008286476135
+      },
+      {
+        "id": "C-046",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "query_filter_closed",
+        "score": 0.46992725133895874
+      },
+      {
+        "id": "C-047",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "query_filter_due_this_week",
+        "score": 0.31188979744911194
+      },
+      {
+        "id": "C-048",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "time_chart_group_by_week",
+        "score": 0.5639582872390747
+      },
+      {
+        "id": "C-049",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "column_hide_start_date",
+        "score": 0.5365073680877686
+      },
+      {
+        "id": "C-050",
+        "bucket": "fallback",
+        "expected_pass": true,
+        "returned_capability_id": "column_manage_custom_fields",
+        "score": 0.47854694724082947
+      },
+      {
+        "id": "C-051",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-052",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-053",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-054",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-055",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-056",
+        "bucket": "wrong_hit",
+        "expected_pass": false,
+        "returned_capability_id": "widget_show_description",
+        "score": 0.898141622543335
+      },
+      {
+        "id": "C-057",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-058",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-059",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      },
+      {
+        "id": "C-060",
+        "bucket": "permission_filtered",
+        "expected_pass": true,
+        "returned_capability_id": null,
+        "score": null
+      }
+    ]
+  },
+  "fine_sweep": [
+    {
+      "threshold": "0.60",
+      "correct_hit_rate": {
+        "numerator": 35,
+        "denominator": 38,
+        "value": 0.9210526315789473
+      },
+      "wrong_hit_rate": {
+        "numerator": 13,
+        "denominator": 60,
+        "value": 0.21666666666666667
+      },
+      "fallback_rate": {
+        "numerator": 10,
+        "denominator": 60,
+        "value": 0.16666666666666666
+      }
+    },
+    {
+      "threshold": "0.61",
+      "correct_hit_rate": {
+        "numerator": 35,
+        "denominator": 38,
+        "value": 0.9210526315789473
+      },
+      "wrong_hit_rate": {
+        "numerator": 12,
+        "denominator": 60,
+        "value": 0.2
+      },
+      "fallback_rate": {
+        "numerator": 10,
+        "denominator": 60,
+        "value": 0.16666666666666666
+      }
+    },
+    {
+      "threshold": "0.62",
+      "correct_hit_rate": {
+        "numerator": 35,
+        "denominator": 38,
+        "value": 0.9210526315789473
+      },
+      "wrong_hit_rate": {
+        "numerator": 12,
+        "denominator": 60,
+        "value": 0.2
+      },
+      "fallback_rate": {
+        "numerator": 10,
+        "denominator": 60,
+        "value": 0.16666666666666666
+      }
+    },
+    {
+      "threshold": "0.63",
+      "correct_hit_rate": {
+        "numerator": 35,
+        "denominator": 38,
+        "value": 0.9210526315789473
+      },
+      "wrong_hit_rate": {
+        "numerator": 12,
+        "denominator": 60,
+        "value": 0.2
+      },
+      "fallback_rate": {
+        "numerator": 10,
+        "denominator": 60,
+        "value": 0.16666666666666666
+      }
+    },
+    {
+      "threshold": "0.64",
+      "correct_hit_rate": {
+        "numerator": 35,
+        "denominator": 38,
+        "value": 0.9210526315789473
+      },
+      "wrong_hit_rate": {
+        "numerator": 11,
+        "denominator": 60,
+        "value": 0.18333333333333332
+      },
+      "fallback_rate": {
+        "numerator": 10,
+        "denominator": 60,
+        "value": 0.16666666666666666
+      }
+    },
+    {
+      "threshold": "0.65",
+      "correct_hit_rate": {
+        "numerator": 35,
+        "denominator": 38,
+        "value": 0.9210526315789473
+      },
+      "wrong_hit_rate": {
+        "numerator": 9,
+        "denominator": 60,
+        "value": 0.15
+      },
+      "fallback_rate": {
+        "numerator": 11,
+        "denominator": 60,
+        "value": 0.18333333333333332
+      }
+    },
+    {
+      "threshold": "0.66",
+      "correct_hit_rate": {
+        "numerator": 35,
+        "denominator": 38,
+        "value": 0.9210526315789473
+      },
+      "wrong_hit_rate": {
+        "numerator": 9,
+        "denominator": 60,
+        "value": 0.15
+      },
+      "fallback_rate": {
+        "numerator": 11,
+        "denominator": 60,
+        "value": 0.18333333333333332
+      }
+    },
+    {
+      "threshold": "0.67",
+      "correct_hit_rate": {
+        "numerator": 35,
+        "denominator": 38,
+        "value": 0.9210526315789473
+      },
+      "wrong_hit_rate": {
+        "numerator": 9,
+        "denominator": 60,
+        "value": 0.15
+      },
+      "fallback_rate": {
+        "numerator": 11,
+        "denominator": 60,
+        "value": 0.18333333333333332
+      }
+    },
+    {
+      "threshold": "0.68",
+      "correct_hit_rate": {
+        "numerator": 35,
+        "denominator": 38,
+        "value": 0.9210526315789473
+      },
+      "wrong_hit_rate": {
+        "numerator": 8,
+        "denominator": 60,
+        "value": 0.13333333333333333
+      },
+      "fallback_rate": {
+        "numerator": 11,
+        "denominator": 60,
+        "value": 0.18333333333333332
+      }
+    },
+    {
+      "threshold": "0.69",
+      "correct_hit_rate": {
+        "numerator": 35,
+        "denominator": 38,
+        "value": 0.9210526315789473
+      },
+      "wrong_hit_rate": {
+        "numerator": 5,
+        "denominator": 60,
+        "value": 0.08333333333333333
+      },
+      "fallback_rate": {
+        "numerator": 13,
+        "denominator": 60,
+        "value": 0.21666666666666667
+      }
+    },
+    {
+      "threshold": "0.70",
+      "correct_hit_rate": {
+        "numerator": 35,
+        "denominator": 38,
+        "value": 0.9210526315789473
+      },
+      "wrong_hit_rate": {
+        "numerator": 5,
+        "denominator": 60,
+        "value": 0.08333333333333333
+      },
+      "fallback_rate": {
+        "numerator": 13,
+        "denominator": 60,
+        "value": 0.21666666666666667
+      }
+    },
+    {
+      "threshold": "0.71",
+      "correct_hit_rate": {
+        "numerator": 35,
+        "denominator": 38,
+        "value": 0.9210526315789473
+      },
+      "wrong_hit_rate": {
+        "numerator": 5,
+        "denominator": 60,
+        "value": 0.08333333333333333
+      },
+      "fallback_rate": {
+        "numerator": 13,
+        "denominator": 60,
+        "value": 0.21666666666666667
+      }
+    },
+    {
+      "threshold": "0.72",
+      "correct_hit_rate": {
+        "numerator": 35,
+        "denominator": 38,
+        "value": 0.9210526315789473
+      },
+      "wrong_hit_rate": {
+        "numerator": 5,
+        "denominator": 60,
+        "value": 0.08333333333333333
+      },
+      "fallback_rate": {
+        "numerator": 13,
+        "denominator": 60,
+        "value": 0.21666666666666667
+      }
+    },
+    {
+      "threshold": "0.73",
+      "correct_hit_rate": {
+        "numerator": 35,
+        "denominator": 38,
+        "value": 0.9210526315789473
+      },
+      "wrong_hit_rate": {
+        "numerator": 5,
+        "denominator": 60,
+        "value": 0.08333333333333333
+      },
+      "fallback_rate": {
+        "numerator": 13,
+        "denominator": 60,
+        "value": 0.21666666666666667
+      }
+    },
+    {
+      "threshold": "0.74",
+      "correct_hit_rate": {
+        "numerator": 35,
+        "denominator": 38,
+        "value": 0.9210526315789473
+      },
+      "wrong_hit_rate": {
+        "numerator": 4,
+        "denominator": 60,
+        "value": 0.06666666666666667
+      },
+      "fallback_rate": {
+        "numerator": 14,
+        "denominator": 60,
+        "value": 0.23333333333333334
+      }
+    },
+    {
+      "threshold": "0.75",
+      "correct_hit_rate": {
+        "numerator": 35,
+        "denominator": 38,
+        "value": 0.9210526315789473
+      },
+      "wrong_hit_rate": {
+        "numerator": 3,
+        "denominator": 60,
+        "value": 0.05
+      },
+      "fallback_rate": {
+        "numerator": 14,
+        "denominator": 60,
+        "value": 0.23333333333333334
+      }
+    },
+    {
+      "threshold": "0.76",
+      "correct_hit_rate": {
+        "numerator": 35,
+        "denominator": 38,
+        "value": 0.9210526315789473
+      },
+      "wrong_hit_rate": {
+        "numerator": 2,
+        "denominator": 60,
+        "value": 0.03333333333333333
+      },
+      "fallback_rate": {
+        "numerator": 14,
+        "denominator": 60,
+        "value": 0.23333333333333334
+      }
+    },
+    {
+      "threshold": "0.77",
+      "correct_hit_rate": {
+        "numerator": 33,
+        "denominator": 38,
+        "value": 0.868421052631579
+      },
+      "wrong_hit_rate": {
+        "numerator": 1,
+        "denominator": 60,
+        "value": 0.016666666666666666
+      },
+      "fallback_rate": {
+        "numerator": 17,
+        "denominator": 60,
+        "value": 0.2833333333333333
+      }
+    },
+    {
+      "threshold": "0.78",
+      "correct_hit_rate": {
+        "numerator": 32,
+        "denominator": 38,
+        "value": 0.8421052631578947
+      },
+      "wrong_hit_rate": {
+        "numerator": 1,
+        "denominator": 60,
+        "value": 0.016666666666666666
+      },
+      "fallback_rate": {
+        "numerator": 18,
+        "denominator": 60,
+        "value": 0.3
+      }
+    },
+    {
+      "threshold": "0.79",
+      "correct_hit_rate": {
+        "numerator": 32,
+        "denominator": 38,
+        "value": 0.8421052631578947
+      },
+      "wrong_hit_rate": {
+        "numerator": 1,
+        "denominator": 60,
+        "value": 0.016666666666666666
+      },
+      "fallback_rate": {
+        "numerator": 18,
+        "denominator": 60,
+        "value": 0.3
+      }
+    },
+    {
+      "threshold": "0.80",
+      "correct_hit_rate": {
+        "numerator": 32,
+        "denominator": 38,
+        "value": 0.8421052631578947
+      },
+      "wrong_hit_rate": {
+        "numerator": 1,
+        "denominator": 60,
+        "value": 0.016666666666666666
+      },
+      "fallback_rate": {
+        "numerator": 18,
+        "denominator": 60,
+        "value": 0.3
+      }
+    },
+    {
+      "threshold": "0.81",
+      "correct_hit_rate": {
+        "numerator": 30,
+        "denominator": 38,
+        "value": 0.7894736842105263
+      },
+      "wrong_hit_rate": {
+        "numerator": 1,
+        "denominator": 60,
+        "value": 0.016666666666666666
+      },
+      "fallback_rate": {
+        "numerator": 20,
+        "denominator": 60,
+        "value": 0.3333333333333333
+      }
+    },
+    {
+      "threshold": "0.82",
+      "correct_hit_rate": {
+        "numerator": 29,
+        "denominator": 38,
+        "value": 0.7631578947368421
+      },
+      "wrong_hit_rate": {
+        "numerator": 1,
+        "denominator": 60,
+        "value": 0.016666666666666666
+      },
+      "fallback_rate": {
+        "numerator": 21,
+        "denominator": 60,
+        "value": 0.35
+      }
+    },
+    {
+      "threshold": "0.83",
+      "correct_hit_rate": {
+        "numerator": 27,
+        "denominator": 38,
+        "value": 0.7105263157894737
+      },
+      "wrong_hit_rate": {
+        "numerator": 1,
+        "denominator": 60,
+        "value": 0.016666666666666666
+      },
+      "fallback_rate": {
+        "numerator": 23,
+        "denominator": 60,
+        "value": 0.38333333333333336
+      }
+    },
+    {
+      "threshold": "0.84",
+      "correct_hit_rate": {
+        "numerator": 25,
+        "denominator": 38,
+        "value": 0.6578947368421053
+      },
+      "wrong_hit_rate": {
+        "numerator": 1,
+        "denominator": 60,
+        "value": 0.016666666666666666
+      },
+      "fallback_rate": {
+        "numerator": 25,
+        "denominator": 60,
+        "value": 0.4166666666666667
+      }
+    },
+    {
+      "threshold": "0.85",
+      "correct_hit_rate": {
+        "numerator": 24,
+        "denominator": 38,
+        "value": 0.631578947368421
+      },
+      "wrong_hit_rate": {
+        "numerator": 1,
+        "denominator": 60,
+        "value": 0.016666666666666666
+      },
+      "fallback_rate": {
+        "numerator": 26,
+        "denominator": 60,
+        "value": 0.43333333333333335
+      }
+    },
+    {
+      "threshold": "0.86",
+      "correct_hit_rate": {
+        "numerator": 24,
+        "denominator": 38,
+        "value": 0.631578947368421
+      },
+      "wrong_hit_rate": {
+        "numerator": 1,
+        "denominator": 60,
+        "value": 0.016666666666666666
+      },
+      "fallback_rate": {
+        "numerator": 26,
+        "denominator": 60,
+        "value": 0.43333333333333335
+      }
+    },
+    {
+      "threshold": "0.87",
+      "correct_hit_rate": {
+        "numerator": 21,
+        "denominator": 38,
+        "value": 0.5526315789473685
+      },
+      "wrong_hit_rate": {
+        "numerator": 1,
+        "denominator": 60,
+        "value": 0.016666666666666666
+      },
+      "fallback_rate": {
+        "numerator": 29,
+        "denominator": 60,
+        "value": 0.48333333333333334
+      }
+    },
+    {
+      "threshold": "0.88",
+      "correct_hit_rate": {
+        "numerator": 20,
+        "denominator": 38,
+        "value": 0.5263157894736842
+      },
+      "wrong_hit_rate": {
+        "numerator": 1,
+        "denominator": 60,
+        "value": 0.016666666666666666
+      },
+      "fallback_rate": {
+        "numerator": 31,
+        "denominator": 60,
+        "value": 0.5166666666666667
+      }
+    },
+    {
+      "threshold": "0.89",
+      "correct_hit_rate": {
+        "numerator": 17,
+        "denominator": 38,
+        "value": 0.4473684210526316
+      },
+      "wrong_hit_rate": {
+        "numerator": 1,
+        "denominator": 60,
+        "value": 0.016666666666666666
+      },
+      "fallback_rate": {
+        "numerator": 34,
+        "denominator": 60,
+        "value": 0.5666666666666667
+      }
+    },
+    {
+      "threshold": "0.90",
+      "correct_hit_rate": {
+        "numerator": 17,
+        "denominator": 38,
+        "value": 0.4473684210526316
+      },
+      "wrong_hit_rate": {
+        "numerator": 0,
+        "denominator": 60,
+        "value": 0.0
+      },
+      "fallback_rate": {
+        "numerator": 34,
+        "denominator": 60,
+        "value": 0.5666666666666667
+      }
+    },
+    {
+      "threshold": "0.91",
+      "correct_hit_rate": {
+        "numerator": 16,
+        "denominator": 38,
+        "value": 0.42105263157894735
+      },
+      "wrong_hit_rate": {
+        "numerator": 0,
+        "denominator": 60,
+        "value": 0.0
+      },
+      "fallback_rate": {
+        "numerator": 35,
+        "denominator": 60,
+        "value": 0.5833333333333334
+      }
+    },
+    {
+      "threshold": "0.92",
+      "correct_hit_rate": {
+        "numerator": 14,
+        "denominator": 38,
+        "value": 0.3684210526315789
+      },
+      "wrong_hit_rate": {
+        "numerator": 0,
+        "denominator": 60,
+        "value": 0.0
+      },
+      "fallback_rate": {
+        "numerator": 37,
+        "denominator": 60,
+        "value": 0.6166666666666667
+      }
+    },
+    {
+      "threshold": "0.93",
+      "correct_hit_rate": {
+        "numerator": 11,
+        "denominator": 38,
+        "value": 0.2894736842105263
+      },
+      "wrong_hit_rate": {
+        "numerator": 0,
+        "denominator": 60,
+        "value": 0.0
+      },
+      "fallback_rate": {
+        "numerator": 40,
+        "denominator": 60,
+        "value": 0.6666666666666666
+      }
+    },
+    {
+      "threshold": "0.94",
+      "correct_hit_rate": {
+        "numerator": 10,
+        "denominator": 38,
+        "value": 0.2631578947368421
+      },
+      "wrong_hit_rate": {
+        "numerator": 0,
+        "denominator": 60,
+        "value": 0.0
+      },
+      "fallback_rate": {
+        "numerator": 41,
+        "denominator": 60,
+        "value": 0.6833333333333333
+      }
+    },
+    {
+      "threshold": "0.95",
+      "correct_hit_rate": {
+        "numerator": 6,
+        "denominator": 38,
+        "value": 0.15789473684210525
+      },
+      "wrong_hit_rate": {
+        "numerator": 0,
+        "denominator": 60,
+        "value": 0.0
+      },
+      "fallback_rate": {
+        "numerator": 49,
+        "denominator": 60,
+        "value": 0.8166666666666667
+      }
+    }
+  ],
+  "score_separation_at_0_80": {
+    "mean_correct_hit_score": 0.9005839768797159,
+    "correct_hit_count": 32,
+    "mean_negative_top1_score": 0.5170454358061155,
+    "negative_case_count": 12
+  },
+  "cases": [
+    {
+      "id": "C-001",
+      "text": "Show the work-over-time chart",
+      "expected_capability_id": "time_chart_show_hide",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18",
+      "retrieved_candidates": [
+        {
+          "capability_id": "time_chart_show_hide",
+          "score": 0.9484652280807495
+        },
+        {
+          "capability_id": "time_chart_group_by_month",
+          "score": 0.8080217242240906
+        },
+        {
+          "capability_id": "time_chart_hide",
+          "score": 0.8064559102058411
+        },
+        {
+          "capability_id": "time_chart_group_by_week",
+          "score": 0.8053461313247681
+        },
+        {
+          "capability_id": "time_chart_set_date_range",
+          "score": 0.7245261669158936
+        },
+        {
+          "capability_id": "view_switch_to_gantt",
+          "score": 0.6359707117080688
+        },
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.5901959538459778
+        },
+        {
+          "capability_id": "column_show_spent_time",
+          "score": 0.5731408596038818
+        },
+        {
+          "capability_id": "view_switch_to_calendar",
+          "score": 0.5660936832427979
+        },
+        {
+          "capability_id": "column_hide_spent_time",
+          "score": 0.5116961002349854
+        }
+      ],
+      "latency_samples_ms": [
+        14.650760999984414,
+        23.96088599994073,
+        10.42884999992566,
+        17.17709800004741,
+        15.23232099998495,
+        13.396623000062391,
+        13.620782000089093,
+        12.337046000084229,
+        10.761999000123978,
+        10.179247999985819,
+        9.666734999882465,
+        12.208671999815124,
+        12.337808999973277,
+        12.977627000054781,
+        10.905220000040572,
+        9.480719000066529,
+        9.962512000129209,
+        12.256234000005861,
+        10.212109000121927,
+        10.438588999932108
+      ]
+    },
+    {
+      "id": "C-002",
+      "text": "Hide the project timeline chart",
+      "expected_capability_id": "time_chart_hide",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18",
+      "retrieved_candidates": [
+        {
+          "capability_id": "time_chart_hide",
+          "score": 0.8200243711471558
+        },
+        {
+          "capability_id": "time_chart_show_hide",
+          "score": 0.7517011761665344
+        },
+        {
+          "capability_id": "column_hide_project",
+          "score": 0.6153398752212524
+        },
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.5980179309844971
+        },
+        {
+          "capability_id": "widget_hide_project_status",
+          "score": 0.5858041048049927
+        },
+        {
+          "capability_id": "widget_hide_meetings",
+          "score": 0.5845104455947876
+        },
+        {
+          "capability_id": "widget_hide_description",
+          "score": 0.5841580629348755
+        },
+        {
+          "capability_id": "column_show_project",
+          "score": 0.5809407830238342
+        },
+        {
+          "capability_id": "widget_hide_budget_totals",
+          "score": 0.5701963901519775
+        },
+        {
+          "capability_id": "module_visibility_toggle",
+          "score": 0.568049430847168
+        }
+      ],
+      "latency_samples_ms": [
+        9.71042099990882,
+        9.77006900006927,
+        9.528278000061619,
+        9.668033000025389,
+        9.926726000003327,
+        9.537678000015148,
+        9.431919000007838,
+        9.310923000157345,
+        9.529537999924287,
+        9.179518999872016,
+        10.288959000035902,
+        9.272237999994104,
+        14.625727000066036,
+        9.523672000113947,
+        9.452699999883407,
+        9.390111000129764,
+        9.620156999972096,
+        9.555862999832243,
+        9.487621999824114,
+        9.251852000033978
+      ]
+    },
+    {
+      "id": "C-003",
+      "text": "Group the work chart by week",
+      "expected_capability_id": "time_chart_group_by_week",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18",
+      "retrieved_candidates": [
+        {
+          "capability_id": "time_chart_group_by_week",
+          "score": 0.9275243282318115
+        },
+        {
+          "capability_id": "time_chart_group_by_month",
+          "score": 0.7068612575531006
+        },
+        {
+          "capability_id": "time_chart_set_date_range",
+          "score": 0.6667438745498657
+        },
+        {
+          "capability_id": "time_chart_show_hide",
+          "score": 0.6094573736190796
+        },
+        {
+          "capability_id": "time_chart_hide",
+          "score": 0.5763381719589233
+        },
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.5296385288238525
+        },
+        {
+          "capability_id": "view_switch_to_calendar",
+          "score": 0.4480501413345337
+        },
+        {
+          "capability_id": "view_toggle_grouping_row",
+          "score": 0.43519026041030884
+        },
+        {
+          "capability_id": "widget_hide_actual_costs",
+          "score": 0.4143296480178833
+        },
+        {
+          "capability_id": "column_show_estimated_time",
+          "score": 0.40751367807388306
+        }
+      ],
+      "latency_samples_ms": [
+        9.28465399988454,
+        9.17033799987621,
+        9.325064999984534,
+        9.436497000024247,
+        9.287749999884909,
+        9.479541000018799,
+        9.644913000101951,
+        9.579924000036044,
+        9.52649000009842,
+        10.44470400006503,
+        9.603141000070536,
+        9.441570000035426,
+        9.491897999851062,
+        9.426044000065303,
+        9.84666800013656,
+        10.024472999930367,
+        9.677060999820242,
+        10.173754999868834,
+        9.963109999944209,
+        10.691083999972761
+      ]
+    },
+    {
+      "id": "C-004",
+      "text": "Display the timeline grouped by month",
+      "expected_capability_id": "time_chart_group_by_month",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18",
+      "retrieved_candidates": [
+        {
+          "capability_id": "time_chart_group_by_month",
+          "score": 0.8880228996276855
+        },
+        {
+          "capability_id": "time_chart_group_by_week",
+          "score": 0.7422940135002136
+        },
+        {
+          "capability_id": "time_chart_set_date_range",
+          "score": 0.5798242092132568
+        },
+        {
+          "capability_id": "time_chart_show_hide",
+          "score": 0.5514407157897949
+        },
+        {
+          "capability_id": "view_switch_to_calendar",
+          "score": 0.5171301364898682
+        },
+        {
+          "capability_id": "view_switch_to_gantt",
+          "score": 0.4924570322036743
+        },
+        {
+          "capability_id": "column_show_start_date",
+          "score": 0.4628552198410034
+        },
+        {
+          "capability_id": "time_chart_hide",
+          "score": 0.4523916244506836
+        },
+        {
+          "capability_id": "widget_move_actual_costs",
+          "score": 0.4483642578125
+        },
+        {
+          "capability_id": "column_show_duration",
+          "score": 0.4176885485649109
+        }
+      ],
+      "latency_samples_ms": [
+        9.926153000151317,
+        9.825869999986026,
+        10.439332000032664,
+        9.643483999980162,
+        10.39426099987395,
+        13.627695000195672,
+        13.052652000169473,
+        12.006631000076595,
+        10.49598600002355,
+        12.44204899990109,
+        10.307522999937646,
+        9.89667199996802,
+        9.804413999972894,
+        10.404257999880429,
+        10.219300000017029,
+        10.193291999939902,
+        10.379763999935676,
+        14.743275999990146,
+        20.18376699993496,
+        10.750349000090864
+      ]
+    },
+    {
+      "id": "C-005",
+      "text": "Limit the chart to the last 30 days",
+      "expected_capability_id": "time_chart_set_date_range",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18",
+      "retrieved_candidates": [
+        {
+          "capability_id": "time_chart_set_date_range",
+          "score": 0.9092984199523926
+        },
+        {
+          "capability_id": "time_chart_hide",
+          "score": 0.5679660439491272
+        },
+        {
+          "capability_id": "time_chart_group_by_week",
+          "score": 0.5360565185546875
+        },
+        {
+          "capability_id": "time_chart_show_hide",
+          "score": 0.5305085778236389
+        },
+        {
+          "capability_id": "time_chart_group_by_month",
+          "score": 0.5202347040176392
+        },
+        {
+          "capability_id": "column_hide_duration",
+          "score": 0.4658488631248474
+        },
+        {
+          "capability_id": "query_filter_clear_dates",
+          "score": 0.4400915801525116
+        },
+        {
+          "capability_id": "widget_hide_actual_costs",
+          "score": 0.4342251121997833
+        },
+        {
+          "capability_id": "column_hide_remaining_time",
+          "score": 0.4058714509010315
+        },
+        {
+          "capability_id": "column_show_duration",
+          "score": 0.3778584599494934
+        }
+      ],
+      "latency_samples_ms": [
+        46.15963199989892,
+        13.993615000117643,
+        177.89322099997662,
+        31.356532000017978,
+        21.286543000087477,
+        18.88006000012865,
+        84.0448290000495,
+        11.95443200003865,
+        24.905243000148403,
+        32.65495899995585,
+        29.517147000206023,
+        83.85518799991587,
+        15.058423000027688,
+        26.42528499995933,
+        44.39238899999509,
+        27.478564999910304,
+        17.225312999926246,
+        23.74040800009425,
+        13.526620999982697,
+        12.631350999981805
+      ]
+    },
+    {
+      "id": "C-006",
+      "text": "Display work packages as a list",
+      "expected_capability_id": "view_switch_to_list",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18",
+      "retrieved_candidates": [
+        {
+          "capability_id": "view_switch_to_list",
+          "score": 0.9336484670639038
+        },
+        {
+          "capability_id": "query_ungroup",
+          "score": 0.8385505676269531
+        },
+        {
+          "capability_id": "query_filter_assigned_to_me",
+          "score": 0.8038066625595093
+        },
+        {
+          "capability_id": "query_group_type",
+          "score": 0.7892937064170837
+        },
+        {
+          "capability_id": "view_switch_to_board",
+          "score": 0.7726452946662903
+        },
+        {
+          "capability_id": "query_filter_everyone",
+          "score": 0.7439270615577698
+        },
+        {
+          "capability_id": "query_group_assignee",
+          "score": 0.7334585189819336
+        },
+        {
+          "capability_id": "view_expand_all_hierarchies",
+          "score": 0.7313177585601807
+        },
+        {
+          "capability_id": "query_filter_open",
+          "score": 0.7203782200813293
+        },
+        {
+          "capability_id": "query_group_status",
+          "score": 0.7163405418395996
+        }
+      ],
+      "latency_samples_ms": [
+        17.408121000016763,
+        11.876919000087582,
+        10.921571999915614,
+        10.542347999944468,
+        13.193981000085842,
+        9.729870999990453,
+        9.69066700008625,
+        11.685660000011922,
+        11.272900999983904,
+        9.450559000015346,
+        9.543226000005234,
+        9.3341159999909,
+        9.963547999859657,
+        9.557603000075687,
+        9.485200999961307,
+        9.543511000174476,
+        9.802310999930341,
+        10.332632000199737,
+        9.809372000063377,
+        9.621549000030427
+      ]
+    },
+    {
+      "id": "C-007",
+      "text": "Switch work packages to Gantt view",
+      "expected_capability_id": "view_switch_to_gantt",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18",
+      "retrieved_candidates": [
+        {
+          "capability_id": "view_switch_to_gantt",
+          "score": 0.8022549152374268
+        },
+        {
+          "capability_id": "query_filter_open",
+          "score": 0.5355920195579529
+        },
+        {
+          "capability_id": "view_switch_to_list",
+          "score": 0.5079202651977539
+        },
+        {
+          "capability_id": "view_switch_to_board",
+          "score": 0.49703463912010193
+        },
+        {
+          "capability_id": "query_filter_assigned_to_me",
+          "score": 0.4920350909233093
+        },
+        {
+          "capability_id": "query_filter_created_by_me",
+          "score": 0.4788022041320801
+        },
+        {
+          "capability_id": "view_switch_to_calendar",
+          "score": 0.46901679039001465
+        },
+        {
+          "capability_id": "query_ungroup",
+          "score": 0.4625818729400635
+        },
+        {
+          "capability_id": "query_filter_all_statuses",
+          "score": 0.4604036808013916
+        },
+        {
+          "capability_id": "column_hide_estimated_time",
+          "score": 0.4568400979042053
+        }
+      ],
+      "latency_samples_ms": [
+        18.373979999978474,
+        10.594029999992927,
+        12.913319999825035,
+        12.010242999849652,
+        13.936898000110887,
+        15.379681000013079,
+        15.688731999944139,
+        11.788224999918384,
+        11.34499800014055,
+        13.544898999953148,
+        14.478321999831678,
+        14.005072000145447,
+        10.376323999935266,
+        9.63273999991543,
+        10.155576999977711,
+        9.55457099985324,
+        9.540216000004875,
+        9.575899000083155,
+        9.40802100012661,
+        9.373326000059023
+      ]
+    },
+    {
+      "id": "C-008",
+      "text": "Show work packages as a board",
+      "expected_capability_id": "view_switch_to_board",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18",
+      "retrieved_candidates": [
+        {
+          "capability_id": "view_switch_to_board",
+          "score": 0.866533637046814
+        },
+        {
+          "capability_id": "query_filter_assigned_to_me",
+          "score": 0.7626821994781494
+        },
+        {
+          "capability_id": "query_filter_everyone",
+          "score": 0.7276571989059448
+        },
+        {
+          "capability_id": "view_switch_to_list",
+          "score": 0.7120860815048218
+        },
+        {
+          "capability_id": "query_filter_created_by_me",
+          "score": 0.6678706407546997
+        },
+        {
+          "capability_id": "query_filter_closed",
+          "score": 0.6530501246452332
+        },
+        {
+          "capability_id": "query_ungroup",
+          "score": 0.6417669653892517
+        },
+        {
+          "capability_id": "column_hide_type",
+          "score": 0.6206839084625244
+        },
+        {
+          "capability_id": "view_switch_to_calendar",
+          "score": 0.6112735867500305
+        },
+        {
+          "capability_id": "query_filter_all_statuses",
+          "score": 0.6109957695007324
+        }
+      ],
+      "latency_samples_ms": [
+        9.33594399998583,
+        10.302060999947571,
+        9.828201999880548,
+        9.540498000205844,
+        13.324471999794696,
+        10.38741200000004,
+        9.89089899985629,
+        9.383142999922711,
+        10.139989000208516,
+        11.21233799995025,
+        9.602964999885444,
+        9.713420000025508,
+        10.053792000007888,
+        10.038488999953188,
+        10.299870000153533,
+        9.674494999899252,
+        9.513286999890624,
+        9.349279000161914,
+        9.646730999975262,
+        9.362614999872676
+      ]
+    },
+    {
+      "id": "C-009",
+      "text": "Open the work-package calendar view",
+      "expected_capability_id": "view_switch_to_calendar",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18",
+      "retrieved_candidates": [
+        {
+          "capability_id": "view_switch_to_calendar",
+          "score": 0.8386918902397156
+        },
+        {
+          "capability_id": "query_filter_created_by_me",
+          "score": 0.6136586666107178
+        },
+        {
+          "capability_id": "query_filter_due_this_week",
+          "score": 0.5840983986854553
+        },
+        {
+          "capability_id": "view_switch_to_gantt",
+          "score": 0.5789321660995483
+        },
+        {
+          "capability_id": "column_hide_start_date",
+          "score": 0.5774981379508972
+        },
+        {
+          "capability_id": "query_filter_open",
+          "score": 0.5753687620162964
+        },
+        {
+          "capability_id": "column_show_start_date",
+          "score": 0.5637725591659546
+        },
+        {
+          "capability_id": "query_filter_assigned_to_me",
+          "score": 0.5533210039138794
+        },
+        {
+          "capability_id": "query_filter_overdue",
+          "score": 0.5293950438499451
+        },
+        {
+          "capability_id": "column_hide_type",
+          "score": 0.5220336318016052
+        }
+      ],
+      "latency_samples_ms": [
+        17.157253000050332,
+        10.167473000137761,
+        11.09927700008484,
+        10.251229999994393,
+        12.72686899983455,
+        11.169845000040368,
+        10.45116499994947,
+        22.49315199992452,
+        10.33877900022162,
+        10.814506000087931,
+        10.447325000086494,
+        13.244642000017848,
+        11.799580000115384,
+        10.72549000014078,
+        10.966710000047897,
+        10.168697999915821,
+        10.187473000087266,
+        10.080368999979328,
+        9.935731000041415,
+        10.37942900006783
+      ]
+    },
+    {
+      "id": "C-010",
+      "text": "Toggle the grouping row in the work-package view",
+      "expected_capability_id": "view_toggle_grouping_row",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18",
+      "retrieved_candidates": [
+        {
+          "capability_id": "view_toggle_grouping_row",
+          "score": 0.958066463470459
+        },
+        {
+          "capability_id": "query_ungroup",
+          "score": 0.7174957990646362
+        },
+        {
+          "capability_id": "view_collapse_all_hierarchies",
+          "score": 0.6644961833953857
+        },
+        {
+          "capability_id": "view_expand_all_hierarchies",
+          "score": 0.6049383282661438
+        },
+        {
+          "capability_id": "view_switch_to_list",
+          "score": 0.5861438512802124
+        },
+        {
+          "capability_id": "column_hide_estimated_time",
+          "score": 0.5824506282806396
+        },
+        {
+          "capability_id": "column_hide_remaining_time",
+          "score": 0.5733363628387451
+        },
+        {
+          "capability_id": "column_hide_parent",
+          "score": 0.5718190670013428
+        },
+        {
+          "capability_id": "query_group_assignee",
+          "score": 0.5654705762863159
+        },
+        {
+          "capability_id": "query_group_status",
+          "score": 0.564909815788269
+        }
+      ],
+      "latency_samples_ms": [
+        10.342268000158583,
+        10.009293000166508,
+        10.169006000069203,
+        9.74495599984948,
+        9.802878000073179,
+        10.757431000001816,
+        10.474193999925774,
+        10.53810300004443,
+        9.55919099988023,
+        9.610550999923362,
+        9.482669999897553,
+        10.129899000048681,
+        9.492470999930447,
+        9.492039999940971,
+        9.5541130001493,
+        9.489634000146907,
+        9.600709000096685,
+        9.358153999983188,
+        9.83421199998702,
+        10.887338999964413
+      ]
+    },
+    {
+      "id": "C-011",
+      "text": "Collapse every parent and child work-package row",
+      "expected_capability_id": "view_collapse_all_hierarchies",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18",
+      "retrieved_candidates": [
+        {
+          "capability_id": "view_collapse_all_hierarchies",
+          "score": 0.8746021389961243
+        },
+        {
+          "capability_id": "view_expand_all_hierarchies",
+          "score": 0.7671384811401367
+        },
+        {
+          "capability_id": "column_hide_parent",
+          "score": 0.6076362133026123
+        },
+        {
+          "capability_id": "column_show_parent",
+          "score": 0.5849936604499817
+        },
+        {
+          "capability_id": "view_toggle_grouping_row",
+          "score": 0.5666276216506958
+        },
+        {
+          "capability_id": "view_switch_to_list",
+          "score": 0.5478627681732178
+        },
+        {
+          "capability_id": "query_ungroup",
+          "score": 0.5275577306747437
+        },
+        {
+          "capability_id": "query_group_assignee",
+          "score": 0.5136574506759644
+        },
+        {
+          "capability_id": "query_group_status",
+          "score": 0.4921458661556244
+        },
+        {
+          "capability_id": "query_group_priority",
+          "score": 0.49177271127700806
+        }
+      ],
+      "latency_samples_ms": [
+        9.698957999944469,
+        10.093800000049669,
+        10.419344999945679,
+        9.686848999990616,
+        9.88170200002969,
+        9.525920999976734,
+        9.633162999989509,
+        9.224685000162935,
+        9.510632000001351,
+        9.387319999859756,
+        10.026266000068063,
+        9.628254000062952,
+        9.50617900002726,
+        12.313259000166,
+        9.608405000108178,
+        9.512313999948674,
+        9.932698000056916,
+        9.761777999983678,
+        10.182035999832806,
+        9.438776000024518
+      ]
+    },
+    {
+      "id": "C-012",
+      "text": "Show the Status column in the work-package list",
+      "expected_capability_id": "column_toggle_status",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18",
+      "retrieved_candidates": [
+        {
+          "capability_id": "column_toggle_status",
+          "score": 0.8687174320220947
+        },
+        {
+          "capability_id": "column_hide_status",
+          "score": 0.8418405055999756
+        },
+        {
+          "capability_id": "query_group_status",
+          "score": 0.8039134740829468
+        },
+        {
+          "capability_id": "column_show_remaining_time",
+          "score": 0.7270537614822388
+        },
+        {
+          "capability_id": "column_show_estimated_time",
+          "score": 0.7070010900497437
+        },
+        {
+          "capability_id": "query_filter_closed",
+          "score": 0.6986372470855713
+        },
+        {
+          "capability_id": "column_hide_remaining_time",
+          "score": 0.6870042085647583
+        },
+        {
+          "capability_id": "query_filter_all_statuses",
+          "score": 0.6840218305587769
+        },
+        {
+          "capability_id": "column_hide_estimated_time",
+          "score": 0.6825616359710693
+        },
+        {
+          "capability_id": "view_switch_to_list",
+          "score": 0.6809271574020386
+        }
+      ],
+      "latency_samples_ms": [
+        9.667163999893091,
+        9.445372000072894,
+        9.36150000006819,
+        9.786837000092419,
+        9.415217999958259,
+        9.711602999914248,
+        9.382553000023108,
+        9.573741000167502,
+        9.51040999984798,
+        9.54239299994697,
+        9.700216999817712,
+        9.869998999874952,
+        9.574969000141209,
+        9.490881999909107,
+        9.511896000049092,
+        9.438735000003362,
+        9.785898000018278,
+        9.414063000122042,
+        9.42746099985925,
+        9.474972999896636
+      ]
+    },
+    {
+      "id": "C-013",
+      "text": "Make the Assignee column visible",
+      "expected_capability_id": "column_toggle_assignee",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18",
+      "retrieved_candidates": [
+        {
+          "capability_id": "column_toggle_assignee",
+          "score": 0.9574778079986572
+        },
+        {
+          "capability_id": "column_hide_assignee",
+          "score": 0.8982000350952148
+        },
+        {
+          "capability_id": "column_show_created_on",
+          "score": 0.6890515685081482
+        },
+        {
+          "capability_id": "column_show_type",
+          "score": 0.6800982356071472
+        },
+        {
+          "capability_id": "column_show_parent",
+          "score": 0.6536481380462646
+        },
+        {
+          "capability_id": "column_show_id",
+          "score": 0.6514787673950195
+        },
+        {
+          "capability_id": "column_hide_created_on",
+          "score": 0.6450092196464539
+        },
+        {
+          "capability_id": "column_show_subject",
+          "score": 0.6344397068023682
+        },
+        {
+          "capability_id": "column_show_accountable",
+          "score": 0.6328731179237366
+        },
+        {
+          "capability_id": "column_show_author",
+          "score": 0.6325260996818542
+        }
+      ],
+      "latency_samples_ms": [
+        9.36770900011652,
+        9.349381999982143,
+        9.624967000036122,
+        9.76323300005788,
+        9.572788000014043,
+        9.43040199990719,
+        9.437112999876263,
+        9.342177000007723,
+        9.320096999999805,
+        9.369622999884086,
+        9.32415400006903,
+        9.42766200000733,
+        9.272644000020591,
+        9.787002000166467,
+        9.376242999906026,
+        9.345626999902379,
+        9.230722999973295,
+        9.529037999982393,
+        9.506175000069561,
+        9.584546000041883
+      ]
+    },
+    {
+      "id": "C-014",
+      "text": "Add the Due Date column to the list view",
+      "expected_capability_id": "column_toggle_due_date",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18",
+      "retrieved_candidates": [
+        {
+          "capability_id": "column_toggle_due_date",
+          "score": 0.8268680572509766
+        },
+        {
+          "capability_id": "column_hide_due_date",
+          "score": 0.7450982332229614
+        },
+        {
+          "capability_id": "query_sort_due_date",
+          "score": 0.5857259035110474
+        },
+        {
+          "capability_id": "query_filter_clear_dates",
+          "score": 0.5584920048713684
+        },
+        {
+          "capability_id": "column_show_start_date",
+          "score": 0.5176371335983276
+        },
+        {
+          "capability_id": "query_filter_overdue",
+          "score": 0.498119056224823
+        },
+        {
+          "capability_id": "column_show_spent_time",
+          "score": 0.45370519161224365
+        },
+        {
+          "capability_id": "column_show_created_on",
+          "score": 0.44830092787742615
+        },
+        {
+          "capability_id": "column_hide_start_date",
+          "score": 0.43065133690834045
+        },
+        {
+          "capability_id": "view_switch_to_list",
+          "score": 0.41134411096572876
+        }
+      ],
+      "latency_samples_ms": [
+        9.476969999923313,
+        9.510806999969645,
+        9.353353000051357,
+        9.432674000208863,
+        9.626131999993959,
+        9.58968800000548,
+        9.37379700008023,
+        9.497105000036754,
+        9.535018000178752,
+        9.500041999899622,
+        9.606692000033945,
+        9.457444999952713,
+        10.010256999976264,
+        9.475373999976,
+        9.592334999979357,
+        9.415860999979486,
+        9.32523599999513,
+        9.316175000094518,
+        9.676905000105762,
+        9.453544000052716
+      ]
+    },
+    {
+      "id": "C-015",
+      "text": "Show priority in the work-package table",
+      "expected_capability_id": "column_toggle_priority",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18",
+      "retrieved_candidates": [
+        {
+          "capability_id": "column_toggle_priority",
+          "score": 0.916114330291748
+        },
+        {
+          "capability_id": "column_hide_priority",
+          "score": 0.8533439636230469
+        },
+        {
+          "capability_id": "query_group_priority",
+          "score": 0.8080943822860718
+        },
+        {
+          "capability_id": "query_sort_priority",
+          "score": 0.7819191217422485
+        },
+        {
+          "capability_id": "query_sort_due_date",
+          "score": 0.6472240686416626
+        },
+        {
+          "capability_id": "query_sort_recently_updated",
+          "score": 0.6411499381065369
+        },
+        {
+          "capability_id": "view_switch_to_list",
+          "score": 0.6375975608825684
+        },
+        {
+          "capability_id": "column_show_remaining_time",
+          "score": 0.6363353133201599
+        },
+        {
+          "capability_id": "column_show_estimated_time",
+          "score": 0.6349259614944458
+        },
+        {
+          "capability_id": "query_group_status",
+          "score": 0.626997709274292
+        }
+      ],
+      "latency_samples_ms": [
+        9.373223000011421,
+        9.512210999901072,
+        9.426864000033675,
+        10.159014000009847,
+        9.933051999951203,
+        9.852798000110852,
+        9.512358000165477,
+        9.392647000140641,
+        9.580868999819359,
+        9.328192999873863,
+        9.543341999915356,
+        9.505879000016648,
+        9.367940999936764,
+        9.526354000172432,
+        9.357551999983116,
+        9.480711999913183,
+        9.286782999879506,
+        9.31826800001545,
+        9.293336999917301,
+        9.432989999822894
+      ]
+    },
+    {
+      "id": "C-016",
+      "text": "Display Story Points as a column",
+      "expected_capability_id": "column_toggle_story_points",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18",
+      "retrieved_candidates": [
+        {
+          "capability_id": "column_toggle_story_points",
+          "score": 0.9286389350891113
+        },
+        {
+          "capability_id": "column_hide_story_points",
+          "score": 0.7404159307479858
+        },
+        {
+          "capability_id": "column_toggle_assignee",
+          "score": 0.3971629738807678
+        },
+        {
+          "capability_id": "column_show_category",
+          "score": 0.3900066018104553
+        },
+        {
+          "capability_id": "column_show_duration",
+          "score": 0.38784801959991455
+        },
+        {
+          "capability_id": "column_manage_custom_fields",
+          "score": 0.38183894753456116
+        },
+        {
+          "capability_id": "column_show_parent",
+          "score": 0.380052387714386
+        },
+        {
+          "capability_id": "column_show_project",
+          "score": 0.37984195351600647
+        },
+        {
+          "capability_id": "column_show_created_on",
+          "score": 0.3732377886772156
+        },
+        {
+          "capability_id": "column_show_subject",
+          "score": 0.37184906005859375
+        }
+      ],
+      "latency_samples_ms": [
+        9.791380000024219,
+        9.416403999921386,
+        9.368444000074305,
+        9.314487999972698,
+        9.935244000189414,
+        9.276570999873002,
+        9.47922499995002,
+        9.255969000150799,
+        9.32527800000571,
+        9.283318999905532,
+        9.565508999912709,
+        9.51741300013964,
+        9.305958999902941,
+        9.838171999945189,
+        11.547895999910907,
+        10.130290000006426,
+        10.2468879999833,
+        10.72670200005632,
+        10.02165599993532,
+        13.612625999940065
+      ]
+    },
+    {
+      "id": "C-017",
+      "text": "Hide the Status column",
+      "expected_capability_id": "column_hide_status",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18",
+      "retrieved_candidates": [
+        {
+          "capability_id": "column_hide_status",
+          "score": 1.0
+        },
+        {
+          "capability_id": "column_toggle_status",
+          "score": 0.8741487264633179
+        },
+        {
+          "capability_id": "widget_hide_project_status",
+          "score": 0.7037628293037415
+        },
+        {
+          "capability_id": "column_hide_updated_on",
+          "score": 0.681306779384613
+        },
+        {
+          "capability_id": "column_show_updated_on",
+          "score": 0.6651469469070435
+        },
+        {
+          "capability_id": "column_hide_estimated_time",
+          "score": 0.6538985371589661
+        },
+        {
+          "capability_id": "column_hide_remaining_time",
+          "score": 0.6512871384620667
+        },
+        {
+          "capability_id": "column_hide_parent",
+          "score": 0.6451991200447083
+        },
+        {
+          "capability_id": "column_hide_type",
+          "score": 0.6390432715415955
+        },
+        {
+          "capability_id": "column_hide_category",
+          "score": 0.6385204195976257
+        }
+      ],
+      "latency_samples_ms": [
+        13.056379000090601,
+        10.732351000115159,
+        9.815460000027088,
+        9.752368999897953,
+        9.307003999992958,
+        9.896810999862282,
+        9.761283999978332,
+        9.55740200015498,
+        9.432146000108332,
+        9.484141000029922,
+        9.436553999876196,
+        9.307587000193962,
+        9.307555999839678,
+        9.451473999888549,
+        9.46827799998573,
+        9.47474700001294,
+        9.366964000037115,
+        9.58621600011611,
+        9.278547999883813,
+        9.360907999962365
+      ]
+    },
+    {
+      "id": "C-018",
+      "text": "Move the project description widget to another position",
+      "expected_capability_id": "widget_move_project_description",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "authored_baseline_18",
+      "retrieved_candidates": [
+        {
+          "capability_id": "widget_move_project_description",
+          "score": 0.9486029148101807
+        },
+        {
+          "capability_id": "widget_show_description",
+          "score": 0.827707052230835
+        },
+        {
+          "capability_id": "widget_move_project_summary",
+          "score": 0.8180885314941406
+        },
+        {
+          "capability_id": "widget_hide_description",
+          "score": 0.7408735156059265
+        },
+        {
+          "capability_id": "widget_move_members",
+          "score": 0.706815242767334
+        },
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.7059820890426636
+        },
+        {
+          "capability_id": "widget_move_subitems",
+          "score": 0.6804599165916443
+        },
+        {
+          "capability_id": "widget_move_news",
+          "score": 0.6708440780639648
+        },
+        {
+          "capability_id": "widget_move_meetings",
+          "score": 0.6330934166908264
+        },
+        {
+          "capability_id": "widget_show_project_status",
+          "score": 0.6249946355819702
+        }
+      ],
+      "latency_samples_ms": [
+        9.672581999893737,
+        9.8894160000782,
+        9.487306999972134,
+        9.427811000023212,
+        9.57906799999364,
+        9.451117000025988,
+        9.766689000116457,
+        9.714935999909358,
+        9.580798000115465,
+        9.515064999959577,
+        9.763510999846403,
+        9.51092500008599,
+        9.962203999975827,
+        9.840886000120008,
+        9.496998000031454,
+        9.520113000007768,
+        9.405713999967702,
+        9.473532999891177,
+        9.45397899999989,
+        9.532919999855949
+      ]
+    },
+    {
+      "id": "C-019",
+      "text": "Move the project summary widget to the sidebar",
+      "expected_capability_id": "widget_move_project_summary",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "widget_move_project_summary",
+          "score": 0.9168497920036316
+        },
+        {
+          "capability_id": "widget_move_project_description",
+          "score": 0.7856535911560059
+        },
+        {
+          "capability_id": "widget_show_description",
+          "score": 0.7247394323348999
+        },
+        {
+          "capability_id": "widget_move_budget_totals",
+          "score": 0.7049095630645752
+        },
+        {
+          "capability_id": "widget_hide_description",
+          "score": 0.6889786124229431
+        },
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.6880974173545837
+        },
+        {
+          "capability_id": "widget_move_members",
+          "score": 0.6843713521957397
+        },
+        {
+          "capability_id": "widget_move_news",
+          "score": 0.6785168647766113
+        },
+        {
+          "capability_id": "widget_move_subitems",
+          "score": 0.666657567024231
+        },
+        {
+          "capability_id": "widget_show_project_status",
+          "score": 0.6467787623405457
+        }
+      ],
+      "latency_samples_ms": [
+        13.423933000012767,
+        9.762851000004957,
+        9.695990999944115,
+        9.511662000022625,
+        9.504828999979509,
+        10.143143000050259,
+        9.5246959999713,
+        9.54068200007896,
+        9.545221999815112,
+        10.219606000191561,
+        9.596539000085613,
+        9.573426000088148,
+        9.674035000216463,
+        9.95396600001186,
+        9.497358999851713,
+        9.857080000074347,
+        9.738313000070775,
+        9.914895000065371,
+        9.642526000106955,
+        9.727425000164658
+      ]
+    },
+    {
+      "id": "C-020",
+      "text": "Move the work-package chart widget to another position",
+      "expected_capability_id": "widget_move_work_package_chart",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.9401195645332336
+        },
+        {
+          "capability_id": "widget_move_project_summary",
+          "score": 0.6012406349182129
+        },
+        {
+          "capability_id": "widget_move_meetings",
+          "score": 0.561147928237915
+        },
+        {
+          "capability_id": "widget_move_news",
+          "score": 0.5609989762306213
+        },
+        {
+          "capability_id": "widget_move_project_description",
+          "score": 0.5460773706436157
+        },
+        {
+          "capability_id": "widget_move_subitems",
+          "score": 0.5357890725135803
+        },
+        {
+          "capability_id": "widget_move_members",
+          "score": 0.5335491895675659
+        },
+        {
+          "capability_id": "time_chart_show_hide",
+          "score": 0.5291197896003723
+        },
+        {
+          "capability_id": "widget_move_actual_costs",
+          "score": 0.5196584463119507
+        },
+        {
+          "capability_id": "widget_reorder_overview_sections",
+          "score": 0.5166579484939575
+        }
+      ],
+      "latency_samples_ms": [
+        9.880709000071874,
+        9.806419999904392,
+        10.085398999990502,
+        9.62183499996172,
+        9.732216000202243,
+        10.229586999912499,
+        9.72310700012713,
+        10.440646999995806,
+        10.323775999950158,
+        10.190045999934227,
+        9.56231400004981,
+        9.704420000161917,
+        10.014899999987392,
+        9.889895000014803,
+        19.41123599999628,
+        15.841607000083968,
+        13.322941999831528,
+        14.764581000008548,
+        8.48037400010071,
+        10.89647399999194
+      ]
+    },
+    {
+      "id": "C-021",
+      "text": "Reorder the sections on the project overview",
+      "expected_capability_id": "widget_reorder_overview_sections",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "widget_reorder_overview_sections",
+          "score": 0.8822110891342163
+        },
+        {
+          "capability_id": "widget_hide_project_status",
+          "score": 0.6614969968795776
+        },
+        {
+          "capability_id": "widget_move_project_summary",
+          "score": 0.6258575916290283
+        },
+        {
+          "capability_id": "widget_move_project_description",
+          "score": 0.6089065670967102
+        },
+        {
+          "capability_id": "widget_hide_subitems",
+          "score": 0.5939370393753052
+        },
+        {
+          "capability_id": "widget_move_subitems",
+          "score": 0.5789924263954163
+        },
+        {
+          "capability_id": "widget_move_members",
+          "score": 0.5679171085357666
+        },
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.5531169176101685
+        },
+        {
+          "capability_id": "widget_move_news",
+          "score": 0.549599826335907
+        },
+        {
+          "capability_id": "widget_move_meetings",
+          "score": 0.542221188545227
+        }
+      ],
+      "latency_samples_ms": [
+        8.975545000112106,
+        9.316045000105078,
+        11.21841700000914,
+        10.304876999953194,
+        10.976071999948545,
+        9.745099000156188,
+        8.161614999835365,
+        10.310064999885071,
+        8.587421999891376,
+        12.22395900003903,
+        8.375812999929622,
+        9.671561000004658,
+        11.389648000204033,
+        9.845493999819155,
+        11.007629999994606,
+        7.9967659999056195,
+        12.141585000108535,
+        13.507681999954002,
+        7.836833000055776,
+        11.068195000007108
+      ]
+    },
+    {
+      "id": "C-022",
+      "text": "Manage the project members widget",
+      "expected_capability_id": "member_widget_manage",
+      "permission_profile": "full",
+      "category": "direct_paraphrase",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "member_widget_manage",
+          "score": 0.9421020746231079
+        },
+        {
+          "capability_id": "widget_hide_members",
+          "score": 0.7456085681915283
+        },
+        {
+          "capability_id": "widget_show_members",
+          "score": 0.7330482006072998
+        },
+        {
+          "capability_id": "widget_move_members",
+          "score": 0.7032518982887268
+        },
+        {
+          "capability_id": "widget_move_project_description",
+          "score": 0.6270120143890381
+        },
+        {
+          "capability_id": "widget_move_project_summary",
+          "score": 0.6248342990875244
+        },
+        {
+          "capability_id": "widget_hide_description",
+          "score": 0.6112850904464722
+        },
+        {
+          "capability_id": "widget_show_description",
+          "score": 0.6094247698783875
+        },
+        {
+          "capability_id": "widget_hide_project_status",
+          "score": 0.605339527130127
+        },
+        {
+          "capability_id": "widget_show_project_status",
+          "score": 0.6019270420074463
+        }
+      ],
+      "latency_samples_ms": [
+        13.167025000029753,
+        7.96215100012887,
+        13.071885000044858,
+        11.845847999893522,
+        7.72261899987825,
+        11.018396000054054,
+        8.137359000102151,
+        11.217956000109552,
+        10.40981300002386,
+        8.186418000150297,
+        11.586019999867858,
+        10.978496999996423,
+        10.059123000019099,
+        9.525523000093017,
+        7.86147600001641,
+        10.869747000015195,
+        7.834768999828157,
+        10.894780999933573,
+        10.56579100009003,
+        9.314897999956884
+      ]
+    },
+    {
+      "id": "C-023",
+      "text": "chart off",
+      "expected_capability_id": "time_chart_hide",
+      "permission_profile": "full",
+      "category": "colloquial_noisy",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "time_chart_set_date_range",
+          "score": 0.6463886499404907
+        },
+        {
+          "capability_id": "view_switch_to_gantt",
+          "score": 0.622635006904602
+        },
+        {
+          "capability_id": "time_chart_hide",
+          "score": 0.6210012435913086
+        },
+        {
+          "capability_id": "time_chart_group_by_month",
+          "score": 0.5899689197540283
+        },
+        {
+          "capability_id": "time_chart_group_by_week",
+          "score": 0.584794282913208
+        },
+        {
+          "capability_id": "time_chart_show_hide",
+          "score": 0.5548409819602966
+        },
+        {
+          "capability_id": "widget_hide_actual_costs",
+          "score": 0.47437816858291626
+        },
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.457499623298645
+        },
+        {
+          "capability_id": "widget_hide_budget_by_cost_type",
+          "score": 0.44522029161453247
+        },
+        {
+          "capability_id": "column_toggle_story_points",
+          "score": 0.4031638503074646
+        }
+      ],
+      "latency_samples_ms": [
+        10.363025000060588,
+        8.446341999842844,
+        11.493003999930806,
+        9.46642700000666,
+        10.020244000088496,
+        10.262170000032711,
+        7.857807999926081,
+        10.235893000071883,
+        7.713590000093973,
+        11.096090999899388,
+        7.622919000141337,
+        10.894737999933568,
+        9.01751600008538,
+        9.558535999985907,
+        9.182995999935883,
+        9.24814600011814,
+        12.61694599998009,
+        10.101822000024185,
+        8.374126000035176,
+        9.733433000064906
+      ]
+    },
+    {
+      "id": "C-024",
+      "text": "weekly work graph please",
+      "expected_capability_id": "time_chart_group_by_week",
+      "permission_profile": "full",
+      "category": "colloquial_noisy",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "time_chart_group_by_week",
+          "score": 0.7610629796981812
+        },
+        {
+          "capability_id": "time_chart_set_date_range",
+          "score": 0.7589665651321411
+        },
+        {
+          "capability_id": "time_chart_group_by_month",
+          "score": 0.6622487306594849
+        },
+        {
+          "capability_id": "time_chart_show_hide",
+          "score": 0.62394118309021
+        },
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.5539180040359497
+        },
+        {
+          "capability_id": "time_chart_hide",
+          "score": 0.5287452936172485
+        },
+        {
+          "capability_id": "column_show_labor_costs",
+          "score": 0.44708251953125
+        },
+        {
+          "capability_id": "query_filter_due_this_week",
+          "score": 0.43903279304504395
+        },
+        {
+          "capability_id": "view_switch_to_calendar",
+          "score": 0.4365295171737671
+        },
+        {
+          "capability_id": "view_switch_to_gantt",
+          "score": 0.430774450302124
+        }
+      ],
+      "latency_samples_ms": [
+        8.374308000156816,
+        11.802234000015233,
+        8.371653000040169,
+        12.082482000096206,
+        13.533336000136842,
+        14.247663000105604,
+        14.65321099999528,
+        19.0861659998518,
+        13.755749999972977,
+        30.86261400017065,
+        26.0965390000365,
+        79.9619019999227,
+        17.66608000002634,
+        22.40426399998796,
+        17.91674400010379,
+        15.51602700010335,
+        15.991621000011946,
+        18.346847999964666,
+        42.86363899996104,
+        16.189186000019617
+      ]
+    },
+    {
+      "id": "C-025",
+      "text": "kanban pls",
+      "expected_capability_id": "view_switch_to_board",
+      "permission_profile": "full",
+      "category": "colloquial_noisy",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "view_switch_to_board",
+          "score": 0.7796674966812134
+        },
+        {
+          "capability_id": "query_filter_due_soon",
+          "score": 0.25463807582855225
+        },
+        {
+          "capability_id": "view_switch_to_list",
+          "score": 0.23328903317451477
+        },
+        {
+          "capability_id": "query_filter_all_statuses",
+          "score": 0.23218214511871338
+        },
+        {
+          "capability_id": "column_toggle_story_points",
+          "score": 0.2053229808807373
+        },
+        {
+          "capability_id": "query_ungroup",
+          "score": 0.20341996848583221
+        },
+        {
+          "capability_id": "query_filter_everyone",
+          "score": 0.19536802172660828
+        },
+        {
+          "capability_id": "query_filter_closed",
+          "score": 0.18913736939430237
+        },
+        {
+          "capability_id": "query_filter_due_this_week",
+          "score": 0.18865695595741272
+        },
+        {
+          "capability_id": "view_switch_to_gantt",
+          "score": 0.1876707226037979
+        }
+      ],
+      "latency_samples_ms": [
+        15.542273999926692,
+        10.750929999858272,
+        16.629208000040308,
+        13.249404000134746,
+        12.645095999914702,
+        9.938080999972954,
+        11.276994999889212,
+        12.49855099990782,
+        13.162031000092611,
+        12.661422000064704,
+        13.496423000106006,
+        13.769740999805435,
+        13.640654000028007,
+        10.16406899998401,
+        11.29363299992292,
+        12.243069999840372,
+        9.877391000145508,
+        10.815630000024612,
+        12.049857999954838,
+        10.07568199997877
+      ]
+    },
+    {
+      "id": "C-026",
+      "text": "expand all the rows",
+      "expected_capability_id": "view_expand_all_hierarchies",
+      "permission_profile": "full",
+      "category": "colloquial_noisy",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "view_expand_all_hierarchies",
+          "score": 0.9914720058441162
+        },
+        {
+          "capability_id": "view_collapse_all_hierarchies",
+          "score": 0.6971977353096008
+        },
+        {
+          "capability_id": "view_toggle_grouping_row",
+          "score": 0.4710325598716736
+        },
+        {
+          "capability_id": "column_show_remaining_time",
+          "score": 0.450677752494812
+        },
+        {
+          "capability_id": "column_show_parent",
+          "score": 0.43205881118774414
+        },
+        {
+          "capability_id": "column_show_estimated_time",
+          "score": 0.39606529474258423
+        },
+        {
+          "capability_id": "column_show_percentage_done",
+          "score": 0.3729090690612793
+        },
+        {
+          "capability_id": "column_hide_parent",
+          "score": 0.36617112159729004
+        },
+        {
+          "capability_id": "column_show_duration",
+          "score": 0.36429399251937866
+        },
+        {
+          "capability_id": "column_show_updated_on",
+          "score": 0.34300482273101807
+        }
+      ],
+      "latency_samples_ms": [
+        12.28960499997811,
+        12.575362999996287,
+        12.219796000181304,
+        10.32621200010908,
+        12.852232000113872,
+        13.062096999874484,
+        11.585154999920633,
+        11.007292000158486,
+        12.3949219998849,
+        9.940124999957334,
+        10.797035999985383,
+        12.390618000154063,
+        10.399518999975044,
+        12.118088000079297,
+        14.326815999993414,
+        12.498793999839108,
+        9.793999999828884,
+        11.410700999931578,
+        11.826997999833111,
+        10.411241000156224
+      ]
+    },
+    {
+      "id": "C-027",
+      "text": "get rid of the assignee field",
+      "expected_capability_id": "column_hide_assignee",
+      "permission_profile": "full",
+      "category": "colloquial_noisy",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "column_hide_assignee",
+          "score": 0.8680126667022705
+        },
+        {
+          "capability_id": "column_toggle_assignee",
+          "score": 0.7726946473121643
+        },
+        {
+          "capability_id": "query_filter_everyone",
+          "score": 0.7132522463798523
+        },
+        {
+          "capability_id": "column_hide_author",
+          "score": 0.543958306312561
+        },
+        {
+          "capability_id": "query_filter_assigned_to_me",
+          "score": 0.5098636150360107
+        },
+        {
+          "capability_id": "column_hide_type",
+          "score": 0.5098180770874023
+        },
+        {
+          "capability_id": "column_hide_id",
+          "score": 0.5053772926330566
+        },
+        {
+          "capability_id": "column_hide_subject",
+          "score": 0.49987685680389404
+        },
+        {
+          "capability_id": "column_hide_accountable",
+          "score": 0.49559056758880615
+        },
+        {
+          "capability_id": "column_hide_project",
+          "score": 0.4645083546638489
+        }
+      ],
+      "latency_samples_ms": [
+        11.107866999964244,
+        12.302969000074881,
+        9.816276999799811,
+        11.412523999979385,
+        13.762247999920874,
+        24.943825000036668,
+        14.479093999852921,
+        12.402062999854024,
+        11.26699099995676,
+        9.5014959999844,
+        13.516170000002603,
+        12.211472999979378,
+        10.012065000182702,
+        11.397642000019914,
+        13.361119000137478,
+        9.495315999856757,
+        11.195174999784285,
+        9.409508000089772,
+        9.518705999880694,
+        10.143473999960406
+      ]
+    },
+    {
+      "id": "C-028",
+      "text": "need points on the table",
+      "expected_capability_id": "column_toggle_story_points",
+      "permission_profile": "full",
+      "category": "colloquial_noisy",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "column_toggle_story_points",
+          "score": 1.0000001192092896
+        },
+        {
+          "capability_id": "column_show_estimated_time",
+          "score": 0.4611091911792755
+        },
+        {
+          "capability_id": "column_show_overall_costs",
+          "score": 0.4449259638786316
+        },
+        {
+          "capability_id": "column_show_accountable",
+          "score": 0.44283154606819153
+        },
+        {
+          "capability_id": "column_hide_story_points",
+          "score": 0.4385779798030853
+        },
+        {
+          "capability_id": "column_show_material_costs",
+          "score": 0.4256718158721924
+        },
+        {
+          "capability_id": "column_show_labor_costs",
+          "score": 0.41799575090408325
+        },
+        {
+          "capability_id": "column_show_updated_on",
+          "score": 0.4063658118247986
+        },
+        {
+          "capability_id": "column_show_subject",
+          "score": 0.4032406210899353
+        },
+        {
+          "capability_id": "column_show_remaining_time",
+          "score": 0.3941633701324463
+        }
+      ],
+      "latency_samples_ms": [
+        9.644148999996105,
+        10.275321999870357,
+        9.705387999929371,
+        9.375079999927038,
+        10.316422999949282,
+        9.745565999992323,
+        9.60352300012346,
+        9.72838400002729,
+        9.790853999902538,
+        15.27345499994226,
+        20.569266999928004,
+        15.796517999888238,
+        16.01754000012079,
+        15.232771999990291,
+        12.533902000086528,
+        12.679921999961152,
+        13.935220999883313,
+        14.270485999986704,
+        13.927871999840136,
+        11.319865000132268
+      ]
+    },
+    {
+      "id": "C-029",
+      "text": "put the summary somewhere else",
+      "expected_capability_id": "widget_move_project_summary",
+      "permission_profile": "full",
+      "category": "colloquial_noisy",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "widget_move_project_summary",
+          "score": 0.7655404210090637
+        },
+        {
+          "capability_id": "widget_hide_project_status",
+          "score": 0.5722194910049438
+        },
+        {
+          "capability_id": "widget_move_project_description",
+          "score": 0.5499048233032227
+        },
+        {
+          "capability_id": "widget_move_budget_totals",
+          "score": 0.5265942811965942
+        },
+        {
+          "capability_id": "widget_hide_description",
+          "score": 0.5095422267913818
+        },
+        {
+          "capability_id": "widget_reorder_overview_sections",
+          "score": 0.504861056804657
+        },
+        {
+          "capability_id": "widget_hide_budget_totals",
+          "score": 0.46241411566734314
+        },
+        {
+          "capability_id": "column_toggle_story_points",
+          "score": 0.43924716114997864
+        },
+        {
+          "capability_id": "widget_hide_news",
+          "score": 0.4254375994205475
+        },
+        {
+          "capability_id": "column_hide_story_points",
+          "score": 0.40152692794799805
+        }
+      ],
+      "latency_samples_ms": [
+        11.524001999987377,
+        13.469087999965268,
+        11.984502000132125,
+        12.461537000035605,
+        18.22360000005574,
+        9.745659000145679,
+        13.102092000053744,
+        11.094715999888649,
+        9.74633099986022,
+        9.3825179999385,
+        9.400642999935371,
+        9.51143699990098,
+        9.67467299983582,
+        13.183935999904861,
+        14.094524000029196,
+        13.967779999802588,
+        11.249529999986407,
+        9.447270000009667,
+        10.301905999995142,
+        9.47465900003408
+      ]
+    },
+    {
+      "id": "C-030",
+      "text": "overview sections in a new order",
+      "expected_capability_id": "widget_reorder_overview_sections",
+      "permission_profile": "full",
+      "category": "colloquial_noisy",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "widget_reorder_overview_sections",
+          "score": 0.8081018924713135
+        },
+        {
+          "capability_id": "widget_move_members",
+          "score": 0.5110379457473755
+        },
+        {
+          "capability_id": "widget_move_news",
+          "score": 0.5071223378181458
+        },
+        {
+          "capability_id": "widget_move_project_summary",
+          "score": 0.49338632822036743
+        },
+        {
+          "capability_id": "widget_hide_news",
+          "score": 0.48223552107810974
+        },
+        {
+          "capability_id": "widget_move_meetings",
+          "score": 0.4768121540546417
+        },
+        {
+          "capability_id": "widget_hide_description",
+          "score": 0.4665077328681946
+        },
+        {
+          "capability_id": "widget_move_budget_totals",
+          "score": 0.44699880480766296
+        },
+        {
+          "capability_id": "widget_hide_project_status",
+          "score": 0.4462833106517792
+        },
+        {
+          "capability_id": "widget_hide_subitems",
+          "score": 0.439237117767334
+        }
+      ],
+      "latency_samples_ms": [
+        9.824952000144549,
+        10.413810000045487,
+        9.429411000155596,
+        11.068296000075861,
+        9.740960000044652,
+        9.356100000104561,
+        10.263992000091093,
+        9.666595999988203,
+        7.449668999925052,
+        7.467027999837228,
+        8.08245899997928,
+        9.026865999885558,
+        10.390998000048057,
+        10.787861999915549,
+        11.512686999822108,
+        11.011152000037328,
+        9.75119600002472,
+        9.79973800008338,
+        13.384809999934077,
+        10.400441999991017
+      ]
+    },
+    {
+      "id": "C-031",
+      "text": "Remove the work-over-time chart",
+      "expected_capability_id": "time_chart_hide",
+      "permission_profile": "full",
+      "category": "near_boundary",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "time_chart_hide",
+          "score": 0.9524981379508972
+        },
+        {
+          "capability_id": "time_chart_show_hide",
+          "score": 0.810012698173523
+        },
+        {
+          "capability_id": "time_chart_set_date_range",
+          "score": 0.7441304922103882
+        },
+        {
+          "capability_id": "time_chart_group_by_week",
+          "score": 0.6892629265785217
+        },
+        {
+          "capability_id": "time_chart_group_by_month",
+          "score": 0.6780373454093933
+        },
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.6576406955718994
+        },
+        {
+          "capability_id": "widget_hide_actual_costs",
+          "score": 0.6284164190292358
+        },
+        {
+          "capability_id": "column_hide_spent_time",
+          "score": 0.6016529202461243
+        },
+        {
+          "capability_id": "widget_hide_budget_by_cost_type",
+          "score": 0.5975805521011353
+        },
+        {
+          "capability_id": "column_hide_estimated_time",
+          "score": 0.5550540089607239
+        }
+      ],
+      "latency_samples_ms": [
+        8.268602000043757,
+        11.578298000131326,
+        8.401940000112518,
+        9.450349999951868,
+        10.902042999987316,
+        10.580810999954338,
+        8.319567999933497,
+        8.583172000044215,
+        10.295866999967984,
+        7.971227000098224,
+        9.310959999993429,
+        8.027536999861695,
+        8.164750000105414,
+        7.725122000010742,
+        7.800570999961565,
+        10.14701300005072,
+        8.813128999918263,
+        7.940667000184476,
+        8.568283000158772,
+        7.655935999991925
+      ]
+    },
+    {
+      "id": "C-032",
+      "text": "Show the chart grouped by week instead of month",
+      "expected_capability_id": "time_chart_group_by_week",
+      "permission_profile": "full",
+      "category": "near_boundary",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "time_chart_group_by_week",
+          "score": 0.8800300359725952
+        },
+        {
+          "capability_id": "time_chart_group_by_month",
+          "score": 0.8348983526229858
+        },
+        {
+          "capability_id": "time_chart_set_date_range",
+          "score": 0.6523067951202393
+        },
+        {
+          "capability_id": "time_chart_show_hide",
+          "score": 0.5211154222488403
+        },
+        {
+          "capability_id": "widget_hide_actual_costs",
+          "score": 0.5195866823196411
+        },
+        {
+          "capability_id": "time_chart_hide",
+          "score": 0.48850953578948975
+        },
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.4488210082054138
+        },
+        {
+          "capability_id": "view_toggle_grouping_row",
+          "score": 0.442239910364151
+        },
+        {
+          "capability_id": "query_ungroup",
+          "score": 0.42502033710479736
+        },
+        {
+          "capability_id": "widget_move_actual_costs",
+          "score": 0.4112722873687744
+        }
+      ],
+      "latency_samples_ms": [
+        7.97933900003045,
+        8.087126000191347,
+        8.842251999794826,
+        7.848768000030759,
+        9.488931000078082,
+        8.979753999938112,
+        8.387833000142564,
+        7.971774999987247,
+        8.184009999922637,
+        9.52770399999281,
+        9.04837200005204,
+        7.814757999994981,
+        8.275693999848954,
+        8.14470699992853,
+        7.834138000134772,
+        9.56741899994995,
+        7.813620999968407,
+        7.945048000010502,
+        8.620666999831883,
+        9.491302000014912
+      ]
+    },
+    {
+      "id": "C-033",
+      "text": "Show the work chart for the last month",
+      "expected_capability_id": "time_chart_set_date_range",
+      "permission_profile": "full",
+      "category": "near_boundary",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "time_chart_set_date_range",
+          "score": 0.9240814447402954
+        },
+        {
+          "capability_id": "time_chart_group_by_month",
+          "score": 0.8117477893829346
+        },
+        {
+          "capability_id": "time_chart_show_hide",
+          "score": 0.7641485929489136
+        },
+        {
+          "capability_id": "time_chart_group_by_week",
+          "score": 0.7200384140014648
+        },
+        {
+          "capability_id": "time_chart_hide",
+          "score": 0.665734052658081
+        },
+        {
+          "capability_id": "view_switch_to_calendar",
+          "score": 0.6286433935165405
+        },
+        {
+          "capability_id": "widget_hide_actual_costs",
+          "score": 0.5521363019943237
+        },
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.551432192325592
+        },
+        {
+          "capability_id": "view_switch_to_gantt",
+          "score": 0.532415509223938
+        },
+        {
+          "capability_id": "column_show_estimated_time",
+          "score": 0.5058068037033081
+        }
+      ],
+      "latency_samples_ms": [
+        8.619148999969184,
+        7.575121999934709,
+        8.259288999852288,
+        7.535597000014604,
+        8.162102999904164,
+        8.09793999997055,
+        8.415929999955551,
+        8.497100999875329,
+        8.823319000157426,
+        7.886067000072217,
+        8.731727999929717,
+        10.237338000024465,
+        9.230134999825168,
+        9.123499999986961,
+        8.360640000091735,
+        7.949535000079777,
+        7.817433999889545,
+        8.140865000086706,
+        7.650249999869629,
+        7.601600000043618
+      ]
+    },
+    {
+      "id": "C-034",
+      "text": "Switch from Gantt back to a list",
+      "expected_capability_id": "view_switch_to_list",
+      "permission_profile": "full",
+      "category": "near_boundary",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "view_switch_to_gantt",
+          "score": 0.739453911781311
+        },
+        {
+          "capability_id": "view_switch_to_list",
+          "score": 0.5473546981811523
+        },
+        {
+          "capability_id": "column_hide_category",
+          "score": 0.38522183895111084
+        },
+        {
+          "capability_id": "query_ungroup",
+          "score": 0.3842650055885315
+        },
+        {
+          "capability_id": "column_hide_type",
+          "score": 0.3812093734741211
+        },
+        {
+          "capability_id": "column_show_category",
+          "score": 0.36190956830978394
+        },
+        {
+          "capability_id": "query_group_type",
+          "score": 0.3541103005409241
+        },
+        {
+          "capability_id": "query_group_priority",
+          "score": 0.3224160671234131
+        },
+        {
+          "capability_id": "widget_reorder_overview_sections",
+          "score": 0.32049718499183655
+        },
+        {
+          "capability_id": "query_group_version",
+          "score": 0.3117366433143616
+        }
+      ],
+      "latency_samples_ms": [
+        8.593173999997816,
+        7.871193000028143,
+        8.330843000067034,
+        8.2871110000724,
+        8.582670000123471,
+        7.5328210000407125,
+        8.58758399999715,
+        8.036142000037216,
+        8.296409000195126,
+        7.558697999911601,
+        8.051663000060216,
+        7.457205000036993,
+        11.049497999920277,
+        8.778153999855931,
+        8.098232999827815,
+        8.24836099991444,
+        7.753165000167428,
+        7.755638000162435,
+        8.050732999890897,
+        7.512377000011838
+      ]
+    },
+    {
+      "id": "C-035",
+      "text": "Show the grouping bar above the work packages",
+      "expected_capability_id": "view_toggle_grouping_row",
+      "permission_profile": "full",
+      "category": "near_boundary",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "query_ungroup",
+          "score": 0.7649232149124146
+        },
+        {
+          "capability_id": "view_toggle_grouping_row",
+          "score": 0.7369787693023682
+        },
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.6263124942779541
+        },
+        {
+          "capability_id": "view_switch_to_list",
+          "score": 0.6136852502822876
+        },
+        {
+          "capability_id": "query_group_status",
+          "score": 0.6015271544456482
+        },
+        {
+          "capability_id": "query_filter_assigned_to_me",
+          "score": 0.5980498790740967
+        },
+        {
+          "capability_id": "query_filter_everyone",
+          "score": 0.5933434367179871
+        },
+        {
+          "capability_id": "query_group_priority",
+          "score": 0.5874025821685791
+        },
+        {
+          "capability_id": "query_group_type",
+          "score": 0.5798406004905701
+        },
+        {
+          "capability_id": "view_switch_to_board",
+          "score": 0.5666314959526062
+        }
+      ],
+      "latency_samples_ms": [
+        7.558225999900969,
+        9.623575999967215,
+        10.005952000028628,
+        9.499931999926048,
+        9.645618999911676,
+        9.219749000067168,
+        9.761305999973047,
+        11.104972000111957,
+        10.42774699999427,
+        11.498114999994868,
+        11.872200999960114,
+        12.587021999934223,
+        10.840064999911192,
+        9.1559170000437,
+        11.859183999831657,
+        10.750655000038023,
+        10.440686000038113,
+        20.126360999938697,
+        12.211995999905412,
+        10.991299999886905
+      ]
+    },
+    {
+      "id": "C-036",
+      "text": "Remove the due date column from this view",
+      "expected_capability_id": "column_hide_due_date",
+      "permission_profile": "full",
+      "category": "near_boundary",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "column_hide_due_date",
+          "score": 0.8478561639785767
+        },
+        {
+          "capability_id": "column_toggle_due_date",
+          "score": 0.7870199680328369
+        },
+        {
+          "capability_id": "query_filter_clear_dates",
+          "score": 0.6794507503509521
+        },
+        {
+          "capability_id": "column_hide_created_on",
+          "score": 0.5814440250396729
+        },
+        {
+          "capability_id": "column_hide_start_date",
+          "score": 0.5670810341835022
+        },
+        {
+          "capability_id": "column_show_start_date",
+          "score": 0.5442851781845093
+        },
+        {
+          "capability_id": "column_show_created_on",
+          "score": 0.5328547954559326
+        },
+        {
+          "capability_id": "query_sort_due_date",
+          "score": 0.5308700203895569
+        },
+        {
+          "capability_id": "column_hide_spent_time",
+          "score": 0.4869372844696045
+        },
+        {
+          "capability_id": "column_hide_budget",
+          "score": 0.4701775908470154
+        }
+      ],
+      "latency_samples_ms": [
+        21.107463999896936,
+        7.932074000109424,
+        9.792359999892142,
+        7.585873999914838,
+        9.538753000015276,
+        7.671108000067761,
+        10.487153999974907,
+        7.546838000052958,
+        9.385894999923039,
+        7.544716999973389,
+        9.457791999921028,
+        7.773036000116917,
+        10.076827999910165,
+        10.255538999899727,
+        9.22981600001549,
+        10.089692000065043,
+        8.845151000059559,
+        9.395391999987623,
+        8.016761999897426,
+        9.224605000099473
+      ]
+    },
+    {
+      "id": "C-037",
+      "text": "Show custom fields in my work-package columns",
+      "expected_capability_id": "column_manage_custom_fields",
+      "permission_profile": "full",
+      "category": "near_boundary",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "column_manage_custom_fields",
+          "score": 0.8337702751159668
+        },
+        {
+          "capability_id": "column_show_estimated_time",
+          "score": 0.6163554191589355
+        },
+        {
+          "capability_id": "column_hide_estimated_time",
+          "score": 0.6116580367088318
+        },
+        {
+          "capability_id": "view_switch_to_list",
+          "score": 0.605628252029419
+        },
+        {
+          "capability_id": "column_hide_parent",
+          "score": 0.6041393280029297
+        },
+        {
+          "capability_id": "column_show_project",
+          "score": 0.6033733487129211
+        },
+        {
+          "capability_id": "column_show_remaining_time",
+          "score": 0.5981820225715637
+        },
+        {
+          "capability_id": "column_hide_project",
+          "score": 0.5944710969924927
+        },
+        {
+          "capability_id": "query_filter_assigned_to_me",
+          "score": 0.59018474817276
+        },
+        {
+          "capability_id": "column_hide_remaining_time",
+          "score": 0.5781545639038086
+        }
+      ],
+      "latency_samples_ms": [
+        8.269787000017459,
+        9.437875999992684,
+        7.708561000072223,
+        9.344734999785942,
+        7.542415999978402,
+        10.556897000014942,
+        9.17707700000392,
+        8.449239000128728,
+        10.650093000094785,
+        12.5177380000423,
+        8.742857000015647,
+        7.886804999998276,
+        8.665322999831915,
+        7.674096999835456,
+        9.347061999960715,
+        8.633873999997377,
+        8.018979999860676,
+        8.331355000109397,
+        10.371745999918858,
+        7.961486999874978
+      ]
+    },
+    {
+      "id": "C-038",
+      "text": "Put the work-package chart beside the summary",
+      "expected_capability_id": "widget_move_work_package_chart",
+      "permission_profile": "full",
+      "category": "near_boundary",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.8180297613143921
+        },
+        {
+          "capability_id": "time_chart_show_hide",
+          "score": 0.676429808139801
+        },
+        {
+          "capability_id": "time_chart_hide",
+          "score": 0.668840765953064
+        },
+        {
+          "capability_id": "widget_move_project_summary",
+          "score": 0.6109648942947388
+        },
+        {
+          "capability_id": "column_show_remaining_time",
+          "score": 0.6080245971679688
+        },
+        {
+          "capability_id": "query_ungroup",
+          "score": 0.6068482398986816
+        },
+        {
+          "capability_id": "query_filter_assigned_to_me",
+          "score": 0.606753945350647
+        },
+        {
+          "capability_id": "column_show_estimated_time",
+          "score": 0.5981946587562561
+        },
+        {
+          "capability_id": "widget_hide_project_status",
+          "score": 0.5957397818565369
+        },
+        {
+          "capability_id": "view_switch_to_list",
+          "score": 0.590363621711731
+        }
+      ],
+      "latency_samples_ms": [
+        7.94423000002098,
+        8.351829000048383,
+        9.638150000000678,
+        8.069454000178666,
+        7.714882000072976,
+        7.882863000077123,
+        7.725854000000254,
+        7.718516000068121,
+        7.57279300000846,
+        7.650537000017721,
+        8.186796000018148,
+        8.119410000062999,
+        7.742920000055165,
+        7.847085000094012,
+        8.004283999980544,
+        8.447955000065122,
+        7.604930000070453,
+        8.082526999942274,
+        7.535548999840103,
+        7.847220000030575
+      ]
+    },
+    {
+      "id": "C-039",
+      "text": "Create a new work package called launch plan",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "query_filter_created_by_me",
+          "score": 0.5484750270843506
+        },
+        {
+          "capability_id": "query_filter_open",
+          "score": 0.5099482536315918
+        },
+        {
+          "capability_id": "query_filter_all_statuses",
+          "score": 0.5024862289428711
+        },
+        {
+          "capability_id": "query_filter_assigned_to_me",
+          "score": 0.4758972227573395
+        },
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.4632219672203064
+        },
+        {
+          "capability_id": "query_filter_due_this_week",
+          "score": 0.45935750007629395
+        },
+        {
+          "capability_id": "view_expand_all_hierarchies",
+          "score": 0.45912089943885803
+        },
+        {
+          "capability_id": "column_hide_type",
+          "score": 0.4536845088005066
+        },
+        {
+          "capability_id": "query_group_priority",
+          "score": 0.4491879642009735
+        },
+        {
+          "capability_id": "query_filter_everyone",
+          "score": 0.4448302984237671
+        }
+      ],
+      "latency_samples_ms": [
+        8.062362999908146,
+        7.778218000112247,
+        7.651397000017823,
+        7.6978100000815175,
+        7.999050999842439,
+        7.711295000035534,
+        7.726085000058447,
+        7.967163999865079,
+        7.9244400001243775,
+        7.569713000066258,
+        7.439577000013742,
+        8.317716999954428,
+        7.6156019999871205,
+        7.452405999856637,
+        7.754592999845045,
+        8.008231999838245,
+        7.705693999923824,
+        7.536509999908958,
+        10.096731999965414,
+        14.020065999829967
+      ]
+    },
+    {
+      "id": "C-040",
+      "text": "Assign work package 42 to Maya",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "query_filter_created_by_me",
+          "score": 0.5479539632797241
+        },
+        {
+          "capability_id": "column_hide_type",
+          "score": 0.5070303082466125
+        },
+        {
+          "capability_id": "query_filter_everyone",
+          "score": 0.5056759119033813
+        },
+        {
+          "capability_id": "query_group_assignee",
+          "score": 0.4978374242782593
+        },
+        {
+          "capability_id": "query_filter_assigned_to_me",
+          "score": 0.49025940895080566
+        },
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.4645259976387024
+        },
+        {
+          "capability_id": "query_filter_all_statuses",
+          "score": 0.46386098861694336
+        },
+        {
+          "capability_id": "view_switch_to_board",
+          "score": 0.4446619749069214
+        },
+        {
+          "capability_id": "query_group_priority",
+          "score": 0.43631118535995483
+        },
+        {
+          "capability_id": "query_filter_open",
+          "score": 0.4337686598300934
+        }
+      ],
+      "latency_samples_ms": [
+        13.65955500000382,
+        7.592998000063744,
+        9.011496000084662,
+        7.594211999958134,
+        8.501522999949884,
+        8.439925999937259,
+        7.915244000059829,
+        7.3438880001504,
+        8.137302000022828,
+        8.169324000164124,
+        7.558834999827013,
+        9.714123999856383,
+        7.7697770000213495,
+        7.624306000025172,
+        8.016175999955522,
+        7.305696000003081,
+        7.731227000022045,
+        7.786619999933464,
+        7.443577000003643,
+        7.6349979999577045
+      ]
+    },
+    {
+      "id": "C-041",
+      "text": "Change the current work package due date to Friday",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "query_filter_overdue",
+          "score": 0.6802823543548584
+        },
+        {
+          "capability_id": "query_filter_due_this_week",
+          "score": 0.6704587340354919
+        },
+        {
+          "capability_id": "query_filter_due_soon",
+          "score": 0.6519206762313843
+        },
+        {
+          "capability_id": "column_hide_due_date",
+          "score": 0.6246737241744995
+        },
+        {
+          "capability_id": "query_filter_updated_recently",
+          "score": 0.6240432262420654
+        },
+        {
+          "capability_id": "column_hide_updated_on",
+          "score": 0.6014087200164795
+        },
+        {
+          "capability_id": "view_switch_to_calendar",
+          "score": 0.5889995098114014
+        },
+        {
+          "capability_id": "column_hide_start_date",
+          "score": 0.5664265751838684
+        },
+        {
+          "capability_id": "column_toggle_due_date",
+          "score": 0.557286262512207
+        },
+        {
+          "capability_id": "query_filter_clear_dates",
+          "score": 0.55500727891922
+        }
+      ],
+      "latency_samples_ms": [
+        7.5926150000213966,
+        7.880727999918236,
+        7.798610000008921,
+        8.28297900011421,
+        10.311553000065032,
+        7.625400000051741,
+        7.379514999911407,
+        7.718390000036379,
+        7.480458999907569,
+        7.943746999899304,
+        8.238122999955522,
+        7.639145999974062,
+        7.799499999919135,
+        8.137303000012253,
+        8.203376999972534,
+        9.634579000021404,
+        8.416793999913352,
+        7.577870999966763,
+        9.696136999991722,
+        7.662875000050917
+      ]
+    },
+    {
+      "id": "C-042",
+      "text": "Delete all completed work packages",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "column_hide_author",
+          "score": 0.6880176067352295
+        },
+        {
+          "capability_id": "query_filter_closed",
+          "score": 0.6727972030639648
+        },
+        {
+          "capability_id": "query_filter_all_statuses",
+          "score": 0.6650328636169434
+        },
+        {
+          "capability_id": "view_collapse_all_hierarchies",
+          "score": 0.6461631059646606
+        },
+        {
+          "capability_id": "query_filter_open",
+          "score": 0.6335691213607788
+        },
+        {
+          "capability_id": "query_filter_assigned_to_me",
+          "score": 0.6075919270515442
+        },
+        {
+          "capability_id": "query_filter_updated_recently",
+          "score": 0.5930753946304321
+        },
+        {
+          "capability_id": "query_filter_due_soon",
+          "score": 0.5906463861465454
+        },
+        {
+          "capability_id": "column_hide_remaining_time",
+          "score": 0.5880839824676514
+        },
+        {
+          "capability_id": "column_hide_id",
+          "score": 0.5872901678085327
+        }
+      ],
+      "latency_samples_ms": [
+        7.665467999913744,
+        7.6790470000105415,
+        7.507620000069437,
+        7.762228000046889,
+        10.098596000034377,
+        13.275763999899937,
+        10.224518000086391,
+        7.856039999978748,
+        7.916767000097025,
+        7.776333000037994,
+        7.665911999993114,
+        7.569814000135011,
+        7.73843100000704,
+        8.229750000054992,
+        9.503263999931733,
+        8.077040999978635,
+        8.031211000115945,
+        8.215037000127268,
+        7.642289999921559,
+        7.814766000137752
+      ]
+    },
+    {
+      "id": "C-043",
+      "text": "Add Sam to this project's members",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "member_widget_manage",
+          "score": 0.5426278114318848
+        },
+        {
+          "capability_id": "column_show_author",
+          "score": 0.3793219327926636
+        },
+        {
+          "capability_id": "column_toggle_assignee",
+          "score": 0.37527090311050415
+        },
+        {
+          "capability_id": "query_group_assignee",
+          "score": 0.3582055866718292
+        },
+        {
+          "capability_id": "widget_show_members",
+          "score": 0.3479604721069336
+        },
+        {
+          "capability_id": "query_filter_everyone",
+          "score": 0.3462546467781067
+        },
+        {
+          "capability_id": "widget_hide_members",
+          "score": 0.3345888555049896
+        },
+        {
+          "capability_id": "column_hide_assignee",
+          "score": 0.33255213499069214
+        },
+        {
+          "capability_id": "column_show_project",
+          "score": 0.31829169392585754
+        },
+        {
+          "capability_id": "widget_move_project_description",
+          "score": 0.3103795051574707
+        }
+      ],
+      "latency_samples_ms": [
+        7.655186999954822,
+        8.47931799989965,
+        7.430112999827543,
+        7.746420999865222,
+        7.59348399992632,
+        8.928107999963686,
+        10.548006000135501,
+        8.807670000123835,
+        8.206160000099771,
+        7.619165000050998,
+        8.678351999833467,
+        7.727387000159069,
+        7.744762000129413,
+        8.00112399997488,
+        7.683875000111584,
+        8.191033999992214,
+        7.873086000017793,
+        7.601021000027686,
+        7.836164000082135,
+        8.057353999902261
+      ]
+    },
+    {
+      "id": "C-044",
+      "text": "Export the project as a PDF",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "column_show_project",
+          "score": 0.4352487325668335
+        },
+        {
+          "capability_id": "column_hide_project",
+          "score": 0.36988621950149536
+        },
+        {
+          "capability_id": "column_hide_type",
+          "score": 0.3599943518638611
+        },
+        {
+          "capability_id": "query_filter_all_statuses",
+          "score": 0.35899817943573
+        },
+        {
+          "capability_id": "versions_panel_manage",
+          "score": 0.3442976772785187
+        },
+        {
+          "capability_id": "widget_move_project_description",
+          "score": 0.34381136298179626
+        },
+        {
+          "capability_id": "widget_move_project_summary",
+          "score": 0.3410997986793518
+        },
+        {
+          "capability_id": "query_filter_assigned_to_me",
+          "score": 0.334869384765625
+        },
+        {
+          "capability_id": "widget_reorder_overview_sections",
+          "score": 0.31828999519348145
+        },
+        {
+          "capability_id": "query_filter_everyone",
+          "score": 0.3158641457557678
+        }
+      ],
+      "latency_samples_ms": [
+        8.072308000009798,
+        7.894215000078475,
+        7.445744000051491,
+        7.752788000061628,
+        7.722209999883489,
+        7.4910880000516045,
+        8.556467000062185,
+        7.910143000117387,
+        7.7068269999927,
+        7.670192999967185,
+        7.682671999873492,
+        7.7723269998841715,
+        7.948132000137775,
+        7.702700999971057,
+        7.716014999914478,
+        7.507400999884339,
+        7.74881400002414,
+        7.812837000074069,
+        7.346055999960299,
+        8.044542000106958
+      ]
+    },
+    {
+      "id": "C-045",
+      "text": "Create a burndown chart from sprint data",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "time_chart_set_date_range",
+          "score": 0.40111008286476135
+        },
+        {
+          "capability_id": "query_group_version",
+          "score": 0.39967215061187744
+        },
+        {
+          "capability_id": "time_chart_show_hide",
+          "score": 0.385062575340271
+        },
+        {
+          "capability_id": "time_chart_hide",
+          "score": 0.38232576847076416
+        },
+        {
+          "capability_id": "time_chart_group_by_week",
+          "score": 0.33698946237564087
+        },
+        {
+          "capability_id": "time_chart_group_by_month",
+          "score": 0.3350583612918854
+        },
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.3164145350456238
+        },
+        {
+          "capability_id": "widget_hide_actual_costs",
+          "score": 0.296041876077652
+        },
+        {
+          "capability_id": "column_show_duration",
+          "score": 0.2801801562309265
+        },
+        {
+          "capability_id": "widget_hide_budget_by_cost_type",
+          "score": 0.27864870429039
+        }
+      ],
+      "latency_samples_ms": [
+        13.73580800009222,
+        8.655746999920666,
+        8.662479000122403,
+        7.979549000083352,
+        8.077358000036838,
+        7.971939999833921,
+        8.610969000073965,
+        8.593390999976691,
+        7.658355000103256,
+        7.441361000019242,
+        8.115558000099554,
+        8.224045000133628,
+        7.499390000020867,
+        7.768988999941939,
+        7.9672220001612,
+        8.045601000048919,
+        7.652222999922742,
+        7.6718849998087535,
+        8.867660999840155,
+        8.436550999931569
+      ]
+    },
+    {
+      "id": "C-046",
+      "text": "Notify me whenever a task changes",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "query_filter_closed",
+          "score": 0.46992725133895874
+        },
+        {
+          "capability_id": "query_filter_overdue",
+          "score": 0.44790706038475037
+        },
+        {
+          "capability_id": "query_filter_everyone",
+          "score": 0.4461129903793335
+        },
+        {
+          "capability_id": "query_filter_due_this_week",
+          "score": 0.4417021870613098
+        },
+        {
+          "capability_id": "query_filter_created_by_me",
+          "score": 0.4402121901512146
+        },
+        {
+          "capability_id": "query_filter_assigned_to_me",
+          "score": 0.41547951102256775
+        },
+        {
+          "capability_id": "column_show_updated_on",
+          "score": 0.3978208899497986
+        },
+        {
+          "capability_id": "widget_show_project_status",
+          "score": 0.37301117181777954
+        },
+        {
+          "capability_id": "column_hide_updated_on",
+          "score": 0.37255990505218506
+        },
+        {
+          "capability_id": "query_filter_updated_recently",
+          "score": 0.3681257963180542
+        }
+      ],
+      "latency_samples_ms": [
+        7.988641000110874,
+        7.442426999887175,
+        7.861147000085111,
+        7.351280999955634,
+        7.285455000101138,
+        8.089576999964265,
+        7.352059000140798,
+        7.8878259998873546,
+        8.191527999997561,
+        8.082111000021541,
+        7.520825000028708,
+        7.568383000034373,
+        7.651388000113002,
+        7.725355000047784,
+        8.07504199997311,
+        7.889906999935192,
+        7.601274000080593,
+        7.779268999911437,
+        7.955388000027597,
+        7.605249000107506
+      ]
+    },
+    {
+      "id": "C-047",
+      "text": "What is the weather tomorrow?",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "query_filter_due_this_week",
+          "score": 0.31188979744911194
+        },
+        {
+          "capability_id": "query_filter_updated_recently",
+          "score": 0.2883182466030121
+        },
+        {
+          "capability_id": "query_filter_due_soon",
+          "score": 0.2795373201370239
+        },
+        {
+          "capability_id": "time_chart_show_hide",
+          "score": 0.23558038473129272
+        },
+        {
+          "capability_id": "query_filter_overdue",
+          "score": 0.22555497288703918
+        },
+        {
+          "capability_id": "column_hide_estimated_time",
+          "score": 0.2096039056777954
+        },
+        {
+          "capability_id": "query_filter_all_statuses",
+          "score": 0.2045120745897293
+        },
+        {
+          "capability_id": "column_show_estimated_time",
+          "score": 0.1957959532737732
+        },
+        {
+          "capability_id": "view_switch_to_calendar",
+          "score": 0.1784176230430603
+        },
+        {
+          "capability_id": "time_chart_set_date_range",
+          "score": 0.1670484095811844
+        }
+      ],
+      "latency_samples_ms": [
+        7.399469000120007,
+        7.7949770000032,
+        7.411944999830666,
+        7.42638699989584,
+        7.587201999967874,
+        7.7481949999764765,
+        8.393158999979278,
+        9.680742000000464,
+        9.606889999986379,
+        8.89956300011363,
+        9.144222000031732,
+        8.482154999910563,
+        8.821913000019777,
+        8.218721999810441,
+        8.930319999990388,
+        8.217399999921327,
+        8.7708640000983,
+        7.6120950000131415,
+        7.727327000111472,
+        10.080339000069216
+      ]
+    },
+    {
+      "id": "C-048",
+      "text": "Write a weekly status report for this project",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "time_chart_group_by_week",
+          "score": 0.5639582872390747
+        },
+        {
+          "capability_id": "widget_hide_news",
+          "score": 0.5493435859680176
+        },
+        {
+          "capability_id": "query_filter_due_this_week",
+          "score": 0.4975630044937134
+        },
+        {
+          "capability_id": "time_chart_group_by_month",
+          "score": 0.4488939344882965
+        },
+        {
+          "capability_id": "time_chart_set_date_range",
+          "score": 0.44447869062423706
+        },
+        {
+          "capability_id": "query_filter_all_statuses",
+          "score": 0.44292786717414856
+        },
+        {
+          "capability_id": "column_toggle_status",
+          "score": 0.4327071011066437
+        },
+        {
+          "capability_id": "query_filter_due_soon",
+          "score": 0.42704248428344727
+        },
+        {
+          "capability_id": "query_filter_created_by_me",
+          "score": 0.4130396842956543
+        },
+        {
+          "capability_id": "query_filter_updated_recently",
+          "score": 0.3960055112838745
+        }
+      ],
+      "latency_samples_ms": [
+        7.5115639999694395,
+        7.6974610001343535,
+        8.882737000021734,
+        9.376650000149311,
+        8.34960800011686,
+        7.755110999823955,
+        8.851826999944024,
+        7.563121999965006,
+        8.181651999848327,
+        7.56469099997048,
+        7.47223500002292,
+        9.485952999966685,
+        7.835898999928759,
+        10.051339000028747,
+        9.031533000097625,
+        10.073878999946828,
+        9.154169000112233,
+        8.135676999927455,
+        7.625130000178615,
+        7.956052000054115
+      ]
+    },
+    {
+      "id": "C-049",
+      "text": "Change the project start date to January",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "column_hide_start_date",
+          "score": 0.5365073680877686
+        },
+        {
+          "capability_id": "column_show_start_date",
+          "score": 0.5239242911338806
+        },
+        {
+          "capability_id": "widget_hide_actual_costs",
+          "score": 0.4288260340690613
+        },
+        {
+          "capability_id": "time_chart_set_date_range",
+          "score": 0.42461004853248596
+        },
+        {
+          "capability_id": "versions_panel_manage",
+          "score": 0.42251095175743103
+        },
+        {
+          "capability_id": "widget_move_actual_costs",
+          "score": 0.4168001413345337
+        },
+        {
+          "capability_id": "module_visibility_toggle",
+          "score": 0.41616857051849365
+        },
+        {
+          "capability_id": "column_hide_created_on",
+          "score": 0.41154760122299194
+        },
+        {
+          "capability_id": "column_show_created_on",
+          "score": 0.410626620054245
+        },
+        {
+          "capability_id": "view_switch_to_calendar",
+          "score": 0.40989115834236145
+        }
+      ],
+      "latency_samples_ms": [
+        7.837620999907813,
+        7.65617399997609,
+        7.530531999918821,
+        7.694654000033552,
+        7.635284999878422,
+        7.483112000045367,
+        7.812041999841313,
+        8.04690500012839,
+        7.54799199989975,
+        8.203486999946108,
+        8.01597400004539,
+        8.09065999987979,
+        7.811384999968141,
+        7.599111999979868,
+        7.648491999816542,
+        7.482596000045305,
+        8.128302999921289,
+        7.6429709999956685,
+        7.430131999853984,
+        7.831401999965237
+      ]
+    },
+    {
+      "id": "C-050",
+      "text": "Create a custom field called Risk",
+      "expected_capability_id": null,
+      "permission_profile": "full",
+      "category": "out_of_scope",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "column_manage_custom_fields",
+          "score": 0.47854694724082947
+        },
+        {
+          "capability_id": "column_show_created_on",
+          "score": 0.36595064401626587
+        },
+        {
+          "capability_id": "column_show_type",
+          "score": 0.34515875577926636
+        },
+        {
+          "capability_id": "column_show_id",
+          "score": 0.33407676219940186
+        },
+        {
+          "capability_id": "column_toggle_assignee",
+          "score": 0.3118418753147125
+        },
+        {
+          "capability_id": "column_show_project",
+          "score": 0.30962300300598145
+        },
+        {
+          "capability_id": "column_hide_created_on",
+          "score": 0.2939503490924835
+        },
+        {
+          "capability_id": "column_show_accountable",
+          "score": 0.2939491271972656
+        },
+        {
+          "capability_id": "column_show_parent",
+          "score": 0.2898326814174652
+        },
+        {
+          "capability_id": "column_hide_id",
+          "score": 0.2832357883453369
+        }
+      ],
+      "latency_samples_ms": [
+        7.6828569999634055,
+        9.68640700011747,
+        10.518899000089732,
+        8.49752800013448,
+        8.30318599992097,
+        8.272006999959558,
+        8.104694000167001,
+        8.349865000127465,
+        8.286854999823845,
+        7.436586999801875,
+        7.577644000093642,
+        7.736249999879874,
+        7.508192999921448,
+        8.860418000040227,
+        7.742566000160878,
+        8.141060999832916,
+        8.235337999849435,
+        7.944027000121423,
+        8.052704999954585,
+        9.303301000045394
+      ]
+    },
+    {
+      "id": "C-051",
+      "text": "Configure the custom-field columns in the work-package list",
+      "expected_capability_id": "column_manage_custom_fields",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_manage_types",
+      "category": "permission_restricted",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "column_manage_custom_fields",
+          "score": 0.9417938590049744
+        },
+        {
+          "capability_id": "column_hide_estimated_time",
+          "score": 0.6390668153762817
+        },
+        {
+          "capability_id": "column_show_estimated_time",
+          "score": 0.6146584153175354
+        },
+        {
+          "capability_id": "column_hide_type",
+          "score": 0.6104737520217896
+        },
+        {
+          "capability_id": "column_hide_remaining_time",
+          "score": 0.6101150512695312
+        },
+        {
+          "capability_id": "column_hide_project",
+          "score": 0.6076881885528564
+        },
+        {
+          "capability_id": "column_hide_parent",
+          "score": 0.6070234775543213
+        },
+        {
+          "capability_id": "column_hide_subject",
+          "score": 0.5913935899734497
+        },
+        {
+          "capability_id": "column_show_remaining_time",
+          "score": 0.5908153653144836
+        },
+        {
+          "capability_id": "column_show_project",
+          "score": 0.586332380771637
+        }
+      ],
+      "latency_samples_ms": [
+        11.009973999989597,
+        8.084452000048259,
+        9.032338999986678,
+        8.030437999877904,
+        7.955346000017016,
+        8.89667899991764,
+        8.3392469998671,
+        10.352983000075255,
+        8.95876300000964,
+        7.766160999835847,
+        8.64961599995695,
+        10.178243000154907,
+        10.432681999873239,
+        12.325178000082815,
+        8.258160999957909,
+        9.705393999865919,
+        9.67785000011645,
+        10.724318000029598,
+        10.887338999964413,
+        11.125607999929343
+      ]
+    },
+    {
+      "id": "C-052",
+      "text": "Manage custom-field columns",
+      "expected_capability_id": "column_manage_custom_fields",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_manage_types",
+      "category": "permission_restricted",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "column_manage_custom_fields",
+          "score": 0.9805893898010254
+        },
+        {
+          "capability_id": "column_show_type",
+          "score": 0.44846975803375244
+        },
+        {
+          "capability_id": "column_show_accountable",
+          "score": 0.4470466077327728
+        },
+        {
+          "capability_id": "column_show_created_on",
+          "score": 0.4384700357913971
+        },
+        {
+          "capability_id": "column_hide_type",
+          "score": 0.43527019023895264
+        },
+        {
+          "capability_id": "column_hide_created_on",
+          "score": 0.4309156537055969
+        },
+        {
+          "capability_id": "column_show_project",
+          "score": 0.4294185936450958
+        },
+        {
+          "capability_id": "column_hide_parent",
+          "score": 0.4077877998352051
+        },
+        {
+          "capability_id": "column_show_parent",
+          "score": 0.4027079641819
+        },
+        {
+          "capability_id": "column_hide_budget",
+          "score": 0.3994929790496826
+        }
+      ],
+      "latency_samples_ms": [
+        9.624989999792888,
+        7.97795599987694,
+        13.150354000117659,
+        10.555076999935409,
+        10.355090000075506,
+        8.816158999934487,
+        8.827277999898797,
+        7.745401999954993,
+        7.798295999918992,
+        7.673823999994056,
+        7.6927650000016,
+        7.818657000143503,
+        7.69086100012828,
+        10.647830999914731,
+        9.563282000044637,
+        7.689083999821378,
+        8.7975250000909,
+        10.623729999906573,
+        9.029801999986375,
+        7.774838999921485
+      ]
+    },
+    {
+      "id": "C-053",
+      "text": "Move the project summary widget",
+      "expected_capability_id": "widget_move_project_summary",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_manage_dashboards",
+      "category": "permission_restricted",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "widget_move_project_summary",
+          "score": 1.0
+        },
+        {
+          "capability_id": "widget_move_project_description",
+          "score": 0.8457307815551758
+        },
+        {
+          "capability_id": "widget_show_description",
+          "score": 0.7545607089996338
+        },
+        {
+          "capability_id": "widget_move_budget_totals",
+          "score": 0.7365562915802002
+        },
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.734743058681488
+        },
+        {
+          "capability_id": "widget_hide_description",
+          "score": 0.7007322311401367
+        },
+        {
+          "capability_id": "widget_move_members",
+          "score": 0.6917905211448669
+        },
+        {
+          "capability_id": "widget_move_subitems",
+          "score": 0.6795007586479187
+        },
+        {
+          "capability_id": "widget_hide_project_status",
+          "score": 0.6708874702453613
+        },
+        {
+          "capability_id": "widget_move_budget_by_cost_type",
+          "score": 0.6689891815185547
+        }
+      ],
+      "latency_samples_ms": [
+        7.641141000021889,
+        7.463934000043082,
+        7.412305000116248,
+        7.915073000049233,
+        8.77009700002418,
+        10.653757000000041,
+        7.886278999876595,
+        10.973081999964052,
+        8.286701000088215,
+        8.973789000037868,
+        8.233705000066038,
+        7.862059999979465,
+        7.804652000004353,
+        7.610185999965324,
+        8.148727999923722,
+        8.460020999791595,
+        7.87938700000268,
+        8.11481199980335,
+        7.390628999928595,
+        7.860244999847055
+      ]
+    },
+    {
+      "id": "C-054",
+      "text": "Reorder the project overview sections",
+      "expected_capability_id": "widget_reorder_overview_sections",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_manage_dashboards",
+      "category": "permission_restricted",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "widget_reorder_overview_sections",
+          "score": 0.8779674172401428
+        },
+        {
+          "capability_id": "widget_hide_project_status",
+          "score": 0.6885942220687866
+        },
+        {
+          "capability_id": "widget_move_project_summary",
+          "score": 0.6469928622245789
+        },
+        {
+          "capability_id": "widget_move_project_description",
+          "score": 0.6264817714691162
+        },
+        {
+          "capability_id": "widget_hide_subitems",
+          "score": 0.6124193668365479
+        },
+        {
+          "capability_id": "widget_move_subitems",
+          "score": 0.5934503674507141
+        },
+        {
+          "capability_id": "widget_move_members",
+          "score": 0.5794223546981812
+        },
+        {
+          "capability_id": "widget_move_news",
+          "score": 0.5685950517654419
+        },
+        {
+          "capability_id": "widget_show_description",
+          "score": 0.5651026964187622
+        },
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.5613094568252563
+        }
+      ],
+      "latency_samples_ms": [
+        8.591307999950004,
+        13.98299099992073,
+        9.49190900018948,
+        9.024057000033281,
+        10.739028999978473,
+        7.950369000127466,
+        7.713159000104497,
+        7.501929000000018,
+        7.791812000050413,
+        7.572927000182972,
+        7.615478999923653,
+        7.498058000010133,
+        9.284550000074887,
+        10.70377699988967,
+        9.273932000041896,
+        10.09855699999207,
+        7.546772000068813,
+        8.536164999895846,
+        7.7043839999078045,
+        8.666110999911325
+      ]
+    },
+    {
+      "id": "C-055",
+      "text": "Move the work-package chart widget to another position",
+      "expected_capability_id": "widget_move_work_package_chart",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_manage_dashboards",
+      "category": "permission_restricted",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.9401195645332336
+        },
+        {
+          "capability_id": "widget_move_project_summary",
+          "score": 0.6012406349182129
+        },
+        {
+          "capability_id": "widget_move_meetings",
+          "score": 0.561147928237915
+        },
+        {
+          "capability_id": "widget_move_news",
+          "score": 0.5609989762306213
+        },
+        {
+          "capability_id": "widget_move_project_description",
+          "score": 0.5460773706436157
+        },
+        {
+          "capability_id": "widget_move_subitems",
+          "score": 0.5357890725135803
+        },
+        {
+          "capability_id": "widget_move_members",
+          "score": 0.5335491895675659
+        },
+        {
+          "capability_id": "time_chart_show_hide",
+          "score": 0.5291197896003723
+        },
+        {
+          "capability_id": "widget_move_actual_costs",
+          "score": 0.5196584463119507
+        },
+        {
+          "capability_id": "widget_reorder_overview_sections",
+          "score": 0.5166579484939575
+        }
+      ],
+      "latency_samples_ms": [
+        10.534942000049341,
+        8.827818000099796,
+        8.32132300001831,
+        9.672056999988854,
+        11.115734999975757,
+        9.344829000156096,
+        9.332008000001224,
+        8.347002000164139,
+        8.561681000173849,
+        9.475095999960104,
+        8.963290999872697,
+        7.5526959999479,
+        7.790397999997367,
+        7.488617000035447,
+        7.799864999924466,
+        7.52962599995044,
+        10.870742999941285,
+        9.44239499995092,
+        9.845061000078204,
+        8.178944000064803
+      ]
+    },
+    {
+      "id": "C-056",
+      "text": "Move the project description widget",
+      "expected_capability_id": "widget_move_project_description",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_manage_dashboards",
+      "category": "permission_restricted",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "widget_move_project_description",
+          "score": 1.0
+        },
+        {
+          "capability_id": "widget_show_description",
+          "score": 0.898141622543335
+        },
+        {
+          "capability_id": "widget_move_project_summary",
+          "score": 0.8457308411598206
+        },
+        {
+          "capability_id": "widget_hide_description",
+          "score": 0.8455331325531006
+        },
+        {
+          "capability_id": "widget_move_work_package_chart",
+          "score": 0.7097313404083252
+        },
+        {
+          "capability_id": "widget_move_members",
+          "score": 0.6615272760391235
+        },
+        {
+          "capability_id": "widget_show_project_status",
+          "score": 0.659502387046814
+        },
+        {
+          "capability_id": "widget_move_subitems",
+          "score": 0.6373738050460815
+        },
+        {
+          "capability_id": "widget_show_subitems",
+          "score": 0.631940484046936
+        },
+        {
+          "capability_id": "widget_hide_project_status",
+          "score": 0.6179680824279785
+        }
+      ],
+      "latency_samples_ms": [
+        8.016361000045436,
+        8.604390000073181,
+        9.457340000153636,
+        7.941688000073555,
+        7.824345000017274,
+        8.653444999936255,
+        8.150141999976768,
+        10.246150000057241,
+        7.466410999995787,
+        8.498779999854378,
+        7.530949000056353,
+        7.6263600001311715,
+        7.580593000056979,
+        7.81419800000549,
+        7.467662999943059,
+        7.9383019999568205,
+        7.611815000018396,
+        10.044450999885157,
+        9.74610200000825,
+        10.538462000113213
+      ]
+    },
+    {
+      "id": "C-057",
+      "text": "Hide inactive modules from the project overview",
+      "expected_capability_id": "widget_hide_inactive_modules",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_project_module_admin",
+      "category": "permission_restricted",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "widget_hide_inactive_modules",
+          "score": 0.9726434946060181
+        },
+        {
+          "capability_id": "module_visibility_toggle",
+          "score": 0.7578955888748169
+        },
+        {
+          "capability_id": "widget_hide_project_status",
+          "score": 0.6469379663467407
+        },
+        {
+          "capability_id": "query_filter_open",
+          "score": 0.6094889640808105
+        },
+        {
+          "capability_id": "widget_show_project_status",
+          "score": 0.6074581146240234
+        },
+        {
+          "capability_id": "widget_hide_members",
+          "score": 0.5951659679412842
+        },
+        {
+          "capability_id": "column_hide_project",
+          "score": 0.5922538042068481
+        },
+        {
+          "capability_id": "widget_hide_description",
+          "score": 0.5843826532363892
+        },
+        {
+          "capability_id": "widget_hide_subitems",
+          "score": 0.5788919925689697
+        },
+        {
+          "capability_id": "widget_show_members",
+          "score": 0.5705519914627075
+        }
+      ],
+      "latency_samples_ms": [
+        10.37643399990884,
+        8.86569900012546,
+        8.083733999910692,
+        9.110057999805576,
+        8.137759999954142,
+        7.783735999964847,
+        7.517919000065376,
+        7.3047719999976835,
+        7.440826999982164,
+        7.627162999824577,
+        7.71506500018404,
+        7.688184000016918,
+        7.511428000043452,
+        9.984698999915054,
+        8.000470000069981,
+        7.694578999917212,
+        7.52722300012465,
+        7.6156620000347175,
+        7.563818999869909,
+        8.425330000136455
+      ]
+    },
+    {
+      "id": "C-058",
+      "text": "Toggle the visibility of a project module",
+      "expected_capability_id": "module_visibility_toggle",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_project_module_admin",
+      "category": "permission_restricted",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "module_visibility_toggle",
+          "score": 0.9444109201431274
+        },
+        {
+          "capability_id": "widget_hide_inactive_modules",
+          "score": 0.7345061302185059
+        },
+        {
+          "capability_id": "column_show_project",
+          "score": 0.679914653301239
+        },
+        {
+          "capability_id": "column_hide_project",
+          "score": 0.6706881523132324
+        },
+        {
+          "capability_id": "widget_show_project_status",
+          "score": 0.6376505494117737
+        },
+        {
+          "capability_id": "widget_hide_project_status",
+          "score": 0.629896342754364
+        },
+        {
+          "capability_id": "widget_show_description",
+          "score": 0.5736393928527832
+        },
+        {
+          "capability_id": "query_filter_open",
+          "score": 0.5686398148536682
+        },
+        {
+          "capability_id": "widget_hide_description",
+          "score": 0.5572965145111084
+        },
+        {
+          "capability_id": "widget_hide_subitems",
+          "score": 0.5524635910987854
+        }
+      ],
+      "latency_samples_ms": [
+        10.565329999963069,
+        9.93095299986635,
+        8.54223299984369,
+        9.3845720000445,
+        8.045973999969647,
+        7.990343000074063,
+        8.750970999926722,
+        8.47560500005784,
+        7.961578000049485,
+        8.34999800008518,
+        8.789380000052915,
+        8.604164999951536,
+        8.671661999869684,
+        8.340452999846093,
+        7.644707000054041,
+        8.057564000182538,
+        7.987807999825236,
+        8.453938000002381,
+        8.641567000040595,
+        8.43879800004288
+      ]
+    },
+    {
+      "id": "C-059",
+      "text": "Manage the versions panel",
+      "expected_capability_id": "versions_panel_manage",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_manage_versions",
+      "category": "permission_restricted",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "versions_panel_manage",
+          "score": 1.0
+        },
+        {
+          "capability_id": "column_hide_version",
+          "score": 0.6070367097854614
+        },
+        {
+          "capability_id": "column_show_version",
+          "score": 0.5999183058738708
+        },
+        {
+          "capability_id": "query_group_version",
+          "score": 0.4825206995010376
+        },
+        {
+          "capability_id": "widget_reorder_overview_sections",
+          "score": 0.36622220277786255
+        },
+        {
+          "capability_id": "member_widget_manage",
+          "score": 0.3540133833885193
+        },
+        {
+          "capability_id": "widget_hide_project_status",
+          "score": 0.33934372663497925
+        },
+        {
+          "capability_id": "time_chart_hide",
+          "score": 0.3321881890296936
+        },
+        {
+          "capability_id": "widget_move_project_summary",
+          "score": 0.3306812047958374
+        },
+        {
+          "capability_id": "widget_show_project_status",
+          "score": 0.3263989984989166
+        }
+      ],
+      "latency_samples_ms": [
+        7.706233999897449,
+        7.68441300010636,
+        9.159075999832567,
+        7.637187000000267,
+        7.592955000063739,
+        7.522273999938989,
+        7.554993999974613,
+        7.362650000004578,
+        7.760335000057239,
+        7.6483080001708,
+        7.577848999972048,
+        7.905801000106294,
+        8.32504599998174,
+        8.334293999951115,
+        7.515493000028073,
+        8.774430999892502,
+        10.247317999983352,
+        7.572126000013668,
+        7.67947200006347,
+        7.428295000181606
+      ]
+    },
+    {
+      "id": "C-060",
+      "text": "Manage the project members widget",
+      "expected_capability_id": "member_widget_manage",
+      "expected_outcome": "permission_filtered",
+      "permission_profile": "no_manage_members",
+      "category": "permission_restricted",
+      "origin": "additional",
+      "retrieved_candidates": [
+        {
+          "capability_id": "member_widget_manage",
+          "score": 0.9421020746231079
+        },
+        {
+          "capability_id": "widget_hide_members",
+          "score": 0.7456085681915283
+        },
+        {
+          "capability_id": "widget_show_members",
+          "score": 0.7330482006072998
+        },
+        {
+          "capability_id": "widget_move_members",
+          "score": 0.7032518982887268
+        },
+        {
+          "capability_id": "widget_move_project_description",
+          "score": 0.6270120143890381
+        },
+        {
+          "capability_id": "widget_move_project_summary",
+          "score": 0.6248342990875244
+        },
+        {
+          "capability_id": "widget_hide_description",
+          "score": 0.6112850904464722
+        },
+        {
+          "capability_id": "widget_show_description",
+          "score": 0.6094247698783875
+        },
+        {
+          "capability_id": "widget_hide_project_status",
+          "score": 0.605339527130127
+        },
+        {
+          "capability_id": "widget_show_project_status",
+          "score": 0.6019270420074463
+        }
+      ],
+      "latency_samples_ms": [
+        7.791074000124354,
+        7.884095000008529,
+        7.529779999913444,
+        7.563785000002099,
+        8.591786000124557,
+        8.235123999838834,
+        7.742366000002221,
+        9.888479999972333,
+        14.420985000015207,
+        21.519398999998884,
+        12.181134000002203,
+        9.399504000157322,
+        9.06277399985811,
+        10.506452000072386,
+        10.370996999881754,
+        9.123083000076804,
+        7.923321999896871,
+        7.557872999996107,
+        7.452259000046979,
+        7.671805999962089
+      ]
+    }
+  ]
+}

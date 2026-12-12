@@ -1,0 +1,299 @@
+# Adaptive UI for OpenProject
+# Copyright (C) 2026 the Adaptive UI Team
+#
+# This program is free software; you can redistribute it and/or modify it under
+# the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
+
+import time
+import uuid
+from typing import Any, Literal
+
+from fastapi import APIRouter, Depends, Request, status
+from loguru import logger
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
+
+from adaptive_ui_service.app.core import config, dependencies, exceptions
+from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
+from adaptive_ui_service.app.core.session import (
+    SessionStore,
+    get_session_store,
+    require_session,
+)
+from adaptive_ui_service.app.models.capability import Capability
+from adaptive_ui_service.app.models.retrieval import ScoredCapability
+from adaptive_ui_service.app.services import (
+    diff_store_service,
+    governance_service,
+    normalization_service,
+    permissions_service,
+)
+from adaptive_ui_service.app.services import router as router_service
+from adaptive_ui_service.app.services.fast_path_service import FastPathService
+from adaptive_ui_service.app.services.permissions_service import PermissionSet
+from adaptive_ui_service.app.services.slow_path_service import (
+    synthesize as synthesize_slow_path,
+)
+from adaptive_ui_service.app.services.widget_placement import (
+    destinations as widget_destinations,
+)
+from adaptive_ui_service.app.services.widget_placement import place as place_widget
+
+router = APIRouter()
+
+DEFAULT_DESTINATIONS = frozenset(
+    {"sidebar", "secondary_panel", "project_overview", "work_packages"}
+)
+
+
+class IntentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str = Field(min_length=1)
+    raw_text: str = Field(min_length=1, max_length=2000)
+    project_id: int | None = Field(default=None, ge=1)
+
+
+class IntentResponse(BaseModel):
+    status: Literal["ok", "fallback", "rejected"]
+    intent: dict[str, Any]
+    capability: dict[str, Any] | None
+    message: str
+    version_id: uuid.UUID | None = None
+    ui_change: dict[str, Any] | None = None
+
+
+def _elapsed_ms(start_time: float) -> float:
+    return round((time.perf_counter() - start_time) * 1000, 2)
+
+
+def _build_user_context(capabilities: list[Capability]) -> dict[str, Any]:
+    destinations = set(DEFAULT_DESTINATIONS) | set(widget_destinations())
+    for capability in capabilities:
+        target = capability.ui_change.get("target")
+        if isinstance(target, str) and target.strip():
+            destinations.add(target)
+
+    return {
+        "capabilities": [
+            {"id": capability.capability_id, "name": capability.name}
+            for capability in capabilities
+        ],
+        "destinations": sorted(destinations),
+    }
+
+
+@router.post(
+    "/intent",
+    status_code=status.HTTP_200_OK,
+    response_model=IntentResponse,
+)
+async def receive_intent(
+    body: IntentRequest,
+    request: Request,
+    session_store: SessionStore = Depends(get_session_store),
+    openproject_client: OpenProjectClient = Depends(
+        dependencies.get_openproject_client
+    ),
+    fast_path_service: FastPathService = Depends(dependencies.get_fast_path_service),
+    capabilities: list[Capability] = Depends(dependencies.get_capabilities),
+    db: AsyncSession = Depends(dependencies.get_db_session),
+) -> IntentResponse:
+    pipeline_start = time.perf_counter()
+
+    session_start = time.perf_counter()
+    session = require_session(session_store, body.session_id)
+    request.state.session_id = body.session_id
+    session_ms = _elapsed_ms(session_start)
+
+    resolved_project_id = (
+        body.project_id if body.project_id is not None else session.project_id
+    )
+
+    # Retrieval runs first: a confident match needs no language-model call.
+    governance_start = time.perf_counter()
+    candidates = await run_in_threadpool(
+        fast_path_service.retrieve_candidates,
+        body.raw_text,
+    )
+    project_scope = {resolved_project_id} if resolved_project_id is not None else None
+    safe_candidates: list[ScoredCapability]
+    safe_candidates, _first_rejection = await run_in_threadpool(
+        governance_service.screen_candidates,
+        candidates,
+        project_scope,
+    )
+    direct_match = (
+        None
+        if router_service.names_several_changes(body.raw_text)
+        else fast_path_service.direct_match(safe_candidates)
+    )
+    governance_ms = _elapsed_ms(governance_start)
+
+    normalize_ms = 0.0
+    if direct_match is not None:
+        intent = router_service.intent_for_match(direct_match)
+    else:
+        normalize_start = time.perf_counter()
+        user_context = _build_user_context(capabilities)
+        intent = await normalization_service.normalize_intent(
+            body.raw_text, user_context
+        )
+        normalize_ms = _elapsed_ms(normalize_start)
+
+    permission_set = PermissionSet(
+        user_id=session.user_id,
+        project_id=resolved_project_id or 0,
+        permissions=[],
+    )
+    permissions_ms = 0.0
+    route_ms = 0.0
+    decision: router_service.RouteDecision | None = None
+    executable = intent.get("action") not in router_service.NON_EXECUTABLE_ACTIONS
+
+    if executable and candidates and not safe_candidates:
+        # The top candidate fails gate 1 or 2, so govern() never reaches the
+        # permission gate and the empty permission set is not evaluated.
+        verdict = await run_in_threadpool(
+            governance_service.govern,
+            candidates[0].capability,
+            permission_set,
+        )
+        decision = router_service.RouteDecision(
+            status="rejected",
+            intent=intent,
+            capability=None,
+            message=verdict.message,
+        )
+
+    permissions_resolved = False
+
+    async def resolve_permission_set() -> None:
+        nonlocal permission_set, permissions_ms, permissions_resolved
+        permissions_start = time.perf_counter()
+        # The session token only proves identity. Non-admin users cannot
+        # read their own memberships, so the service account looks them up.
+        permission_set = await permissions_service.resolve_permissions(
+            user_id=session.user_id,
+            project_id=resolved_project_id,
+            client=openproject_client,
+        )
+        permissions_ms = _elapsed_ms(permissions_start)
+        permissions_resolved = True
+
+    if decision is None:
+        if executable and safe_candidates:
+            await resolve_permission_set()
+
+        route_start = time.perf_counter()
+        decision = await run_in_threadpool(
+            router_service.route,
+            intent,
+            permission_set,
+            fast_path_service,
+            query_text=body.raw_text,
+            candidates=safe_candidates,
+        )
+        route_ms = _elapsed_ms(route_start)
+
+    # Slow path: adapt an existing capability when the fast path missed. Its
+    # proposal goes through the same governance gates before anything is stored.
+    settings = config.get_settings()
+    slow_path_ms = 0.0
+    slow_path_used = False
+    several_changes = router_service.names_several_changes(body.raw_text)
+    # The model often picks one change for a request that names several ("focus
+    # mode for my overdue tasks"), so such a request may still become a
+    # composite; any other proposal keeps the single change.
+    if (
+        settings.slow_path_enabled
+        and several_changes
+        and decision.status == "ok"
+        and decision.capability is not None
+        and decision.capability.ui_change.get("action") != "composite"
+    ):
+        slow_path_used = True
+        slow_path_start = time.perf_counter()
+        proposal = await synthesize_slow_path(
+            body.raw_text, capabilities, candidates, settings, several_changes=True
+        )
+        if proposal is not None and proposal.ui_change.get("action") == "composite":
+            decision = await run_in_threadpool(
+                router_service.route_proposal, intent, proposal, permission_set
+            )
+        slow_path_ms = _elapsed_ms(slow_path_start)
+    elif settings.slow_path_enabled and router_service.wants_slow_path(decision):
+        slow_path_used = True
+        slow_path_start = time.perf_counter()
+        proposal = await synthesize_slow_path(
+            body.raw_text, capabilities, candidates, settings, several_changes
+        )
+        if proposal is None:
+            decision = router_service.RouteDecision(
+                status="fallback",
+                intent=intent,
+                capability=None,
+                message=normalization_service.FALLBACK_MESSAGE,
+            )
+        else:
+            if not permissions_resolved:
+                await resolve_permission_set()
+            decision = await run_in_threadpool(
+                router_service.route_proposal,
+                intent,
+                proposal,
+                permission_set,
+            )
+        slow_path_ms = _elapsed_ms(slow_path_start)
+
+    decision = place_widget(decision, body.raw_text, capabilities)
+
+    # Only an approved change is stored; fallback and rejected stay side-effect free.
+    store_ms = 0.0
+    version_id: uuid.UUID | None = None
+    if decision.status == "ok" and decision.capability is not None:
+        if permission_set.project_id <= 0:
+            raise exceptions.ProjectRequiredError()
+        store_start = time.perf_counter()
+        version = await diff_store_service.write_diff(
+            db,
+            user_id=session.user_id,
+            project_id=permission_set.project_id,
+            payload=decision.capability.ui_change,
+        )
+        version_id = version.version_id
+        store_ms = _elapsed_ms(store_start)
+
+    logger.bind(
+        session_id=body.session_id,
+        user_id=session.user_id,
+        project_id=resolved_project_id or permission_set.project_id,
+        status=decision.status,
+        llm_skipped=direct_match is not None,
+        slow_path_used=slow_path_used,
+        session_ms=session_ms,
+        normalize_ms=normalize_ms,
+        governance_ms=governance_ms,
+        permissions_ms=permissions_ms,
+        route_ms=route_ms,
+        slow_path_ms=slow_path_ms,
+        store_ms=store_ms,
+        version_id=str(version_id) if version_id is not None else None,
+        total_ms=_elapsed_ms(pipeline_start),
+    ).info("intent_pipeline_completed")
+
+    return IntentResponse(
+        status=decision.status,
+        intent=decision.intent,
+        capability=(
+            decision.capability.model_dump(mode="json")
+            if decision.capability is not None
+            else None
+        ),
+        message=decision.message,
+        version_id=version_id,
+        ui_change=(
+            decision.capability.ui_change if decision.capability is not None else None
+        ),
+    )

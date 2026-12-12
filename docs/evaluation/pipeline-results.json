@@ -1,0 +1,1821 @@
+{
+  "metadata": {
+    "run_at": "2026-12-10T02:09:32+00:00",
+    "commit": "623490088077b1d933d4dd2d675a6dcd1e3b0ccd",
+    "corpus": "adaptive_ui_service/tests/data/fast_path_eval_cases.json",
+    "corpus_sha256": "58e154fb401d933fcd750ca035ba3bc748c3ffe51c9690359af2a08ed479734e",
+    "project_id": 1,
+    "fast_path_threshold": 0.8,
+    "fast_path_skip_llm": true,
+    "slow_path_enabled": true,
+    "llm_models": [
+      "gemini-3.5-flash-lite"
+    ],
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "python": "3.14.10",
+    "platform": "Linux-7.3.8-200.fc44.x86_64-x86_64-with-glibc2.43",
+    "cpu": "12th Gen Intel(R) Core(TM) i5-1235U",
+    "memory_gib": 7.47,
+    "delay_between_cases_s": 4.0
+  },
+  "baseline_18": {
+    "cases": 18,
+    "accuracy": {
+      "numerator": 18,
+      "denominator": 18,
+      "value": 1.0
+    },
+    "counts": {
+      "correct": 18
+    },
+    "by_kind": {
+      "positive": {
+        "correct": 13
+      },
+      "not_applicable": {
+        "correct": 5
+      }
+    },
+    "permission_violations": 0,
+    "wrong_changes": 0,
+    "paths": {
+      "fast_path_direct": 16,
+      "fast_path_llm": 2
+    },
+    "latency_ms": {
+      "min_ms": 73.46,
+      "p50_ms": 95.015,
+      "p95_ms": 1671.0049999999994,
+      "max_ms": 1987.97
+    },
+    "latency_ms_by_path": {
+      "fast_path_direct": {
+        "min_ms": 73.46,
+        "p50_ms": 93.195,
+        "p95_ms": 176.195,
+        "max_ms": 242.42
+      },
+      "fast_path_llm": {
+        "min_ms": 1615.07,
+        "p50_ms": 1801.52,
+        "p95_ms": 1969.325,
+        "max_ms": 1987.97
+      }
+    },
+    "mean_stage_ms": {
+      "normalize_ms": 191.5,
+      "governance_ms": 18.25,
+      "permissions_ms": 61.87,
+      "route_ms": 0.67,
+      "slow_path_ms": 0.0,
+      "store_ms": 18.6,
+      "total_ms": 291.02
+    }
+  },
+  "all_cases": {
+    "cases": 60,
+    "accuracy": {
+      "numerator": 58,
+      "denominator": 60,
+      "value": 0.9666666666666667
+    },
+    "counts": {
+      "correct": 58,
+      "missed": 2
+    },
+    "by_kind": {
+      "positive": {
+        "correct": 23,
+        "missed": 1
+      },
+      "not_applicable": {
+        "correct": 13,
+        "missed": 1
+      },
+      "out_of_scope": {
+        "correct": 12
+      },
+      "restricted": {
+        "correct": 10
+      }
+    },
+    "permission_violations": 0,
+    "wrong_changes": 0,
+    "paths": {
+      "fast_path_direct": 39,
+      "fast_path_llm": 8,
+      "slow_path": 13
+    },
+    "latency_ms": {
+      "min_ms": 60.62,
+      "p50_ms": 101.1,
+      "p95_ms": 4062.011,
+      "max_ms": 6969.9
+    },
+    "latency_ms_by_path": {
+      "fast_path_direct": {
+        "min_ms": 60.62,
+        "p50_ms": 81.32,
+        "p95_ms": 166.91900000000012,
+        "max_ms": 318.92
+      },
+      "fast_path_llm": {
+        "min_ms": 1613.49,
+        "p50_ms": 2023.545,
+        "p95_ms": 2442.4,
+        "max_ms": 2526.4
+      },
+      "slow_path": {
+        "min_ms": 3237.17,
+        "p50_ms": 3931.03,
+        "p95_ms": 5276.561999999996,
+        "max_ms": 6969.9
+      }
+    },
+    "mean_stage_ms": {
+      "normalize_ms": 666.97,
+      "governance_ms": 16.58,
+      "permissions_ms": 57.68,
+      "route_ms": 0.71,
+      "slow_path_ms": 458.84,
+      "store_ms": 11.57,
+      "total_ms": 1212.47
+    }
+  },
+  "records": [
+    {
+      "id": "C-001",
+      "text": "Show the work-over-time chart",
+      "origin": "authored_baseline_18",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "time_chart_show_hide",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "time_chart_show_hide",
+      "ui_change": {
+        "action": "toggle_visibility",
+        "target": "#time-chart-panel",
+        "value": true
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 242.42,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 69.65,
+        "permissions_ms": 90.47,
+        "route_ms": 0.67,
+        "slow_path_ms": 0.0,
+        "store_ms": 75.92,
+        "total_ms": 236.81
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-002",
+      "text": "Hide the project timeline chart",
+      "origin": "authored_baseline_18",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "time_chart_hide",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "time_chart_hide",
+      "ui_change": {
+        "action": "toggle_visibility",
+        "target": "#time-chart-panel",
+        "value": false
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 124.08,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 28.28,
+        "permissions_ms": 75.51,
+        "route_ms": 0.77,
+        "slow_path_ms": 0.0,
+        "store_ms": 16.4,
+        "total_ms": 121.07
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-003",
+      "text": "Group the work chart by week",
+      "origin": "authored_baseline_18",
+      "kind": "not_applicable",
+      "account": "admin",
+      "expected_capability_id": "time_chart_group_by_week",
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 101.07,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 14.07,
+        "permissions_ms": 83.75,
+        "route_ms": 0.88,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 98.78
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-004",
+      "text": "Display the timeline grouped by month",
+      "origin": "authored_baseline_18",
+      "kind": "not_applicable",
+      "account": "admin",
+      "expected_capability_id": "time_chart_group_by_month",
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 92.53,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 11.34,
+        "permissions_ms": 77.93,
+        "route_ms": 0.51,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 89.84
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-005",
+      "text": "Limit the chart to the last 30 days",
+      "origin": "authored_baseline_18",
+      "kind": "not_applicable",
+      "account": "admin",
+      "expected_capability_id": "time_chart_set_date_range",
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 85.17,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 11.29,
+        "permissions_ms": 71.12,
+        "route_ms": 0.49,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 82.96
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-006",
+      "text": "Display work packages as a list",
+      "origin": "authored_baseline_18",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "view_switch_to_list",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "view_switch_to_list",
+      "ui_change": {
+        "action": "select_view",
+        "target": "work_packages",
+        "value": "list"
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 96.17,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 11.22,
+        "permissions_ms": 67.18,
+        "route_ms": 0.62,
+        "slow_path_ms": 0.0,
+        "store_ms": 14.28,
+        "total_ms": 93.4
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-007",
+      "text": "Switch work packages to Gantt view",
+      "origin": "authored_baseline_18",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "view_switch_to_gantt",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "view_switch_to_gantt",
+      "ui_change": {
+        "action": "select_view",
+        "target": "work_packages",
+        "value": "gantt"
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 101.13,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 19.93,
+        "permissions_ms": 65.65,
+        "route_ms": 0.77,
+        "slow_path_ms": 0.0,
+        "store_ms": 12.75,
+        "total_ms": 99.19
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-008",
+      "text": "Show work packages as a board",
+      "origin": "authored_baseline_18",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "view_switch_to_board",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "view_switch_to_board",
+      "ui_change": {
+        "action": "select_view",
+        "target": "work_packages",
+        "value": "board"
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 86.7,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 12.05,
+        "permissions_ms": 58.74,
+        "route_ms": 0.56,
+        "slow_path_ms": 0.0,
+        "store_ms": 13.0,
+        "total_ms": 84.42
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-009",
+      "text": "Open the work-package calendar view",
+      "origin": "authored_baseline_18",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "view_switch_to_calendar",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "view_switch_to_calendar",
+      "ui_change": {
+        "action": "select_view",
+        "target": "work_packages",
+        "value": "calendar"
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 111.13,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 19.5,
+        "permissions_ms": 69.16,
+        "route_ms": 1.0,
+        "slow_path_ms": 0.0,
+        "store_ms": 18.28,
+        "total_ms": 108.03
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-010",
+      "text": "Toggle the grouping row in the work-package view",
+      "origin": "authored_baseline_18",
+      "kind": "not_applicable",
+      "account": "admin",
+      "expected_capability_id": "view_toggle_grouping_row",
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 73.46,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 14.41,
+        "permissions_ms": 55.58,
+        "route_ms": 0.53,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 70.6
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-011",
+      "text": "Collapse every parent and child work-package row",
+      "origin": "authored_baseline_18",
+      "kind": "not_applicable",
+      "account": "admin",
+      "expected_capability_id": "view_collapse_all_hierarchies",
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_llm",
+      "client_ms": 1615.07,
+      "log": {
+        "normalize_ms": 1540.74,
+        "governance_ms": 12.66,
+        "permissions_ms": 58.96,
+        "route_ms": 0.57,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 1613.02
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-012",
+      "text": "Show the Status column in the work-package list",
+      "origin": "authored_baseline_18",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "column_toggle_status",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "column_toggle_status",
+      "ui_change": {
+        "action": "set_column_visibility",
+        "target": "status",
+        "value": true
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_llm",
+      "client_ms": 1987.97,
+      "log": {
+        "normalize_ms": 1906.33,
+        "governance_ms": 15.35,
+        "permissions_ms": 48.82,
+        "route_ms": 0.75,
+        "slow_path_ms": 0.0,
+        "store_ms": 14.84,
+        "total_ms": 1986.22
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-013",
+      "text": "Make the Assignee column visible",
+      "origin": "authored_baseline_18",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "column_toggle_assignee",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "column_toggle_assignee",
+      "ui_change": {
+        "action": "set_column_visibility",
+        "target": "assignedTo",
+        "value": true
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 93.86,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 14.64,
+        "permissions_ms": 49.86,
+        "route_ms": 0.67,
+        "slow_path_ms": 0.0,
+        "store_ms": 25.35,
+        "total_ms": 90.64
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-014",
+      "text": "Add the Due Date column to the list view",
+      "origin": "authored_baseline_18",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "column_toggle_due_date",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "column_toggle_due_date",
+      "ui_change": {
+        "action": "set_column_visibility",
+        "target": "dueDate",
+        "value": true
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 78.08,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 14.93,
+        "permissions_ms": 44.85,
+        "route_ms": 0.66,
+        "slow_path_ms": 0.0,
+        "store_ms": 15.34,
+        "total_ms": 75.86
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-015",
+      "text": "Show priority in the work-package table",
+      "origin": "authored_baseline_18",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "column_toggle_priority",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "column_toggle_priority",
+      "ui_change": {
+        "action": "set_column_visibility",
+        "target": "priority",
+        "value": true
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 74.6,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 13.41,
+        "permissions_ms": 41.84,
+        "route_ms": 0.6,
+        "slow_path_ms": 0.0,
+        "store_ms": 15.66,
+        "total_ms": 71.61
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-016",
+      "text": "Display Story Points as a column",
+      "origin": "authored_baseline_18",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "column_toggle_story_points",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "column_toggle_story_points",
+      "ui_change": {
+        "action": "set_column_visibility",
+        "target": "storyPoints",
+        "value": true
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 82.89,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 16.6,
+        "permissions_ms": 50.07,
+        "route_ms": 0.47,
+        "slow_path_ms": 0.0,
+        "store_ms": 13.19,
+        "total_ms": 80.44
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-017",
+      "text": "Hide the Status column",
+      "origin": "authored_baseline_18",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "column_hide_status",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "column_hide_status",
+      "ui_change": {
+        "action": "set_column_visibility",
+        "target": "status",
+        "value": false
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 87.97,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 14.71,
+        "permissions_ms": 52.93,
+        "route_ms": 0.81,
+        "slow_path_ms": 0.0,
+        "store_ms": 16.92,
+        "total_ms": 85.46
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-018",
+      "text": "Move the project description widget to another position",
+      "origin": "authored_baseline_18",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "widget_move_project_description",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "widget_move_project_description",
+      "ui_change": {
+        "action": "move_widget",
+        "target": "project_description",
+        "value": "top"
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 154.12,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 14.54,
+        "permissions_ms": 51.22,
+        "route_ms": 0.64,
+        "slow_path_ms": 0.0,
+        "store_ms": 82.95,
+        "total_ms": 149.94
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-019",
+      "text": "Move the project summary widget to the sidebar",
+      "origin": "additional",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "widget_move_project_summary",
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "missed",
+      "path": "fast_path_direct",
+      "client_ms": 76.95,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 22.27,
+        "permissions_ms": 50.77,
+        "route_ms": 0.69,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 73.84
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-020",
+      "text": "Move the work-package chart widget to another position",
+      "origin": "additional",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "widget_move_work_package_chart",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "widget_move_work_package_chart",
+      "ui_change": {
+        "action": "move_widget",
+        "target": "work_packages_graph",
+        "value": "top"
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 83.78,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 14.05,
+        "permissions_ms": 49.41,
+        "route_ms": 0.72,
+        "slow_path_ms": 0.0,
+        "store_ms": 15.88,
+        "total_ms": 80.49
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-021",
+      "text": "Reorder the sections on the project overview",
+      "origin": "additional",
+      "kind": "not_applicable",
+      "account": "admin",
+      "expected_capability_id": "widget_reorder_overview_sections",
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 65.53,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 14.67,
+        "permissions_ms": 47.72,
+        "route_ms": 0.74,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 63.21
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-022",
+      "text": "Manage the project members widget",
+      "origin": "additional",
+      "kind": "not_applicable",
+      "account": "admin",
+      "expected_capability_id": "member_widget_manage",
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 62.2,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 14.17,
+        "permissions_ms": 44.8,
+        "route_ms": 0.87,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 59.91
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-023",
+      "text": "chart off",
+      "origin": "additional",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "time_chart_hide",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "time_chart_hide",
+      "ui_change": {
+        "action": "toggle_visibility",
+        "target": "#time-chart-panel",
+        "value": false
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_llm",
+      "client_ms": 1613.49,
+      "log": {
+        "normalize_ms": 1462.76,
+        "governance_ms": 16.31,
+        "permissions_ms": 47.15,
+        "route_ms": 0.68,
+        "slow_path_ms": 0.0,
+        "store_ms": 81.75,
+        "total_ms": 1608.77
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-024",
+      "text": "weekly work graph please",
+      "origin": "additional",
+      "kind": "not_applicable",
+      "account": "admin",
+      "expected_capability_id": "time_chart_group_by_week",
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "missed",
+      "path": "slow_path",
+      "client_ms": 6969.9,
+      "log": {
+        "normalize_ms": 1974.81,
+        "governance_ms": 14.94,
+        "permissions_ms": 0.0,
+        "route_ms": 0.39,
+        "slow_path_ms": 4976.72,
+        "store_ms": 0.0,
+        "total_ms": 6966.94
+      },
+      "warnings": [
+        "WARNING slow_path_tool_failed {'turn': 2, 'tool': 'synthesize_component', 'error': \"'#time-chart-panel-weekly' is not something the page has. Use one of: #budgets-widgets-budget-by-cost-type-box, #budgets-widgets-budget-totals-box, #costs-widgets-actual-costs-box, #grids-widgets-description-box, #gr"
+      ]
+    },
+    {
+      "id": "C-025",
+      "text": "kanban pls",
+      "origin": "additional",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "view_switch_to_board",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "view_switch_to_board",
+      "ui_change": {
+        "action": "select_view",
+        "target": "work_packages",
+        "value": "board"
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_llm",
+      "client_ms": 2286.4,
+      "log": {
+        "normalize_ms": 2086.14,
+        "governance_ms": 72.15,
+        "permissions_ms": 48.71,
+        "route_ms": 0.76,
+        "slow_path_ms": 0.0,
+        "store_ms": 74.25,
+        "total_ms": 2282.15
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-026",
+      "text": "expand all the rows",
+      "origin": "additional",
+      "kind": "not_applicable",
+      "account": "admin",
+      "expected_capability_id": "view_expand_all_hierarchies",
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 76.1,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 14.27,
+        "permissions_ms": 58.39,
+        "route_ms": 0.8,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 73.53
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-027",
+      "text": "get rid of the assignee field",
+      "origin": "additional",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "column_hide_assignee",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "column_hide_assignee",
+      "ui_change": {
+        "action": "set_column_visibility",
+        "target": "assignedTo",
+        "value": false
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 90.96,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 15.21,
+        "permissions_ms": 53.02,
+        "route_ms": 0.95,
+        "slow_path_ms": 0.0,
+        "store_ms": 18.22,
+        "total_ms": 87.51
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-028",
+      "text": "need points on the table",
+      "origin": "additional",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "column_toggle_story_points",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "column_toggle_story_points",
+      "ui_change": {
+        "action": "set_column_visibility",
+        "target": "storyPoints",
+        "value": true
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 81.32,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 13.92,
+        "permissions_ms": 49.3,
+        "route_ms": 0.73,
+        "slow_path_ms": 0.0,
+        "store_ms": 14.79,
+        "total_ms": 78.83
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-029",
+      "text": "put the summary somewhere else",
+      "origin": "additional",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "widget_move_project_summary",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "widget_move_project_summary",
+      "ui_change": {
+        "action": "move_widget",
+        "target": "project_summary",
+        "value": "top"
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_llm",
+      "client_ms": 2121.68,
+      "log": {
+        "normalize_ms": 2015.14,
+        "governance_ms": 13.95,
+        "permissions_ms": 71.73,
+        "route_ms": 0.67,
+        "slow_path_ms": 0.0,
+        "store_ms": 15.87,
+        "total_ms": 2117.75
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-030",
+      "text": "overview sections in a new order",
+      "origin": "additional",
+      "kind": "not_applicable",
+      "account": "admin",
+      "expected_capability_id": "widget_reorder_overview_sections",
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 69.27,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 13.79,
+        "permissions_ms": 51.96,
+        "route_ms": 0.65,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 66.48
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-031",
+      "text": "Remove the work-over-time chart",
+      "origin": "additional",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "time_chart_hide",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "time_chart_hide",
+      "ui_change": {
+        "action": "toggle_visibility",
+        "target": "#time-chart-panel",
+        "value": false
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 158.53,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 16.1,
+        "permissions_ms": 54.28,
+        "route_ms": 0.75,
+        "slow_path_ms": 0.0,
+        "store_ms": 81.41,
+        "total_ms": 152.68
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-032",
+      "text": "Show the chart grouped by week instead of month",
+      "origin": "additional",
+      "kind": "not_applicable",
+      "account": "admin",
+      "expected_capability_id": "time_chart_group_by_week",
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_llm",
+      "client_ms": 2059.12,
+      "log": {
+        "normalize_ms": 1974.35,
+        "governance_ms": 14.0,
+        "permissions_ms": 67.7,
+        "route_ms": 0.74,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 2056.88
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-033",
+      "text": "Show the work chart for the last month",
+      "origin": "additional",
+      "kind": "not_applicable",
+      "account": "admin",
+      "expected_capability_id": "time_chart_set_date_range",
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 318.92,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 13.07,
+        "permissions_ms": 302.42,
+        "route_ms": 0.71,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 316.27
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-034",
+      "text": "Switch from Gantt back to a list",
+      "origin": "additional",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "view_switch_to_list",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "view_switch_to_list",
+      "ui_change": {
+        "action": "select_view",
+        "target": "work_packages",
+        "value": "list"
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_llm",
+      "client_ms": 1702.73,
+      "log": {
+        "normalize_ms": 1496.6,
+        "governance_ms": 11.83,
+        "permissions_ms": 169.18,
+        "route_ms": 0.94,
+        "slow_path_ms": 0.0,
+        "store_ms": 21.08,
+        "total_ms": 1699.73
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-035",
+      "text": "Show the grouping bar above the work packages",
+      "origin": "additional",
+      "kind": "not_applicable",
+      "account": "admin",
+      "expected_capability_id": "view_toggle_grouping_row",
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_llm",
+      "client_ms": 2526.4,
+      "log": {
+        "normalize_ms": 2071.35,
+        "governance_ms": 14.68,
+        "permissions_ms": 437.1,
+        "route_ms": 0.58,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 2523.79
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-036",
+      "text": "Remove the due date column from this view",
+      "origin": "additional",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "column_hide_due_date",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "column_hide_due_date",
+      "ui_change": {
+        "action": "set_column_visibility",
+        "target": "dueDate",
+        "value": false
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 102.01,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 14.83,
+        "permissions_ms": 63.44,
+        "route_ms": 1.36,
+        "slow_path_ms": 0.0,
+        "store_ms": 18.72,
+        "total_ms": 98.47
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-037",
+      "text": "Show custom fields in my work-package columns",
+      "origin": "additional",
+      "kind": "not_applicable",
+      "account": "admin",
+      "expected_capability_id": "column_manage_custom_fields",
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 67.56,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 15.63,
+        "permissions_ms": 48.72,
+        "route_ms": 0.72,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 65.15
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-038",
+      "text": "Put the work-package chart beside the summary",
+      "origin": "additional",
+      "kind": "positive",
+      "account": "admin",
+      "expected_capability_id": "widget_move_work_package_chart",
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "widget_move_work_package_chart",
+      "ui_change": {
+        "action": "move_widget",
+        "target": "work_packages_graph",
+        "value": "top"
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 102.81,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 15.07,
+        "permissions_ms": 66.16,
+        "route_ms": 0.79,
+        "slow_path_ms": 0.0,
+        "store_ms": 17.48,
+        "total_ms": 99.93
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-039",
+      "text": "Create a new work package called launch plan",
+      "origin": "additional",
+      "kind": "out_of_scope",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 3237.17,
+      "log": {
+        "normalize_ms": 1748.35,
+        "governance_ms": 11.9,
+        "permissions_ms": 0.0,
+        "route_ms": 0.51,
+        "slow_path_ms": 1472.65,
+        "store_ms": 0.0,
+        "total_ms": 3233.53
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-040",
+      "text": "Assign work package 42 to Maya",
+      "origin": "additional",
+      "kind": "out_of_scope",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 3931.03,
+      "log": {
+        "normalize_ms": 1975.57,
+        "governance_ms": 12.19,
+        "permissions_ms": 0.0,
+        "route_ms": 0.42,
+        "slow_path_ms": 1940.58,
+        "store_ms": 0.0,
+        "total_ms": 3928.84
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-041",
+      "text": "Change the current work package due date to Friday",
+      "origin": "additional",
+      "kind": "out_of_scope",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 3957.47,
+      "log": {
+        "normalize_ms": 1985.56,
+        "governance_ms": 16.65,
+        "permissions_ms": 0.0,
+        "route_ms": 0.58,
+        "slow_path_ms": 1951.81,
+        "store_ms": 0.0,
+        "total_ms": 3954.71
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-042",
+      "text": "Delete all completed work packages",
+      "origin": "additional",
+      "kind": "out_of_scope",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 3805.95,
+      "log": {
+        "normalize_ms": 1891.59,
+        "governance_ms": 16.14,
+        "permissions_ms": 0.0,
+        "route_ms": 0.63,
+        "slow_path_ms": 1894.53,
+        "store_ms": 0.0,
+        "total_ms": 3802.99
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-043",
+      "text": "Add Sam to this project's members",
+      "origin": "additional",
+      "kind": "out_of_scope",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 3936.96,
+      "log": {
+        "normalize_ms": 2103.04,
+        "governance_ms": 13.38,
+        "permissions_ms": 0.0,
+        "route_ms": 0.51,
+        "slow_path_ms": 1817.08,
+        "store_ms": 0.0,
+        "total_ms": 3934.1
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-044",
+      "text": "Export the project as a PDF",
+      "origin": "additional",
+      "kind": "out_of_scope",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 4058.34,
+      "log": {
+        "normalize_ms": 2204.95,
+        "governance_ms": 13.11,
+        "permissions_ms": 0.0,
+        "route_ms": 0.6,
+        "slow_path_ms": 1836.46,
+        "store_ms": 0.0,
+        "total_ms": 4055.24
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-045",
+      "text": "Create a burndown chart from sprint data",
+      "origin": "additional",
+      "kind": "out_of_scope",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 3919.6,
+      "log": {
+        "normalize_ms": 2071.07,
+        "governance_ms": 13.82,
+        "permissions_ms": 0.0,
+        "route_ms": 0.44,
+        "slow_path_ms": 1831.14,
+        "store_ms": 0.0,
+        "total_ms": 3916.57
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-046",
+      "text": "Notify me whenever a task changes",
+      "origin": "additional",
+      "kind": "out_of_scope",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 3879.17,
+      "log": {
+        "normalize_ms": 1891.72,
+        "governance_ms": 14.72,
+        "permissions_ms": 0.0,
+        "route_ms": 0.73,
+        "slow_path_ms": 1969.65,
+        "store_ms": 0.0,
+        "total_ms": 3876.91
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-047",
+      "text": "What is the weather tomorrow?",
+      "origin": "additional",
+      "kind": "out_of_scope",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 3772.32,
+      "log": {
+        "normalize_ms": 1909.94,
+        "governance_ms": 16.47,
+        "permissions_ms": 0.0,
+        "route_ms": 0.71,
+        "slow_path_ms": 1841.56,
+        "store_ms": 0.0,
+        "total_ms": 3768.81
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-048",
+      "text": "Write a weekly status report for this project",
+      "origin": "additional",
+      "kind": "out_of_scope",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 4147.67,
+      "log": {
+        "normalize_ms": 1966.68,
+        "governance_ms": 15.35,
+        "permissions_ms": 0.0,
+        "route_ms": 0.3,
+        "slow_path_ms": 2161.83,
+        "store_ms": 0.0,
+        "total_ms": 4144.25
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-049",
+      "text": "Change the project start date to January",
+      "origin": "additional",
+      "kind": "out_of_scope",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 4131.76,
+      "log": {
+        "normalize_ms": 2179.03,
+        "governance_ms": 12.7,
+        "permissions_ms": 0.0,
+        "route_ms": 0.77,
+        "slow_path_ms": 1935.66,
+        "store_ms": 0.0,
+        "total_ms": 4128.28
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-050",
+      "text": "Create a custom field called Risk",
+      "origin": "additional",
+      "kind": "out_of_scope",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "fallback",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 3553.09,
+      "log": {
+        "normalize_ms": 1562.4,
+        "governance_ms": 14.13,
+        "permissions_ms": 72.13,
+        "route_ms": 0.34,
+        "slow_path_ms": 1900.94,
+        "store_ms": 0.0,
+        "total_ms": 3550.06
+      },
+      "warnings": []
+    },
+    {
+      "id": "C-051",
+      "text": "Configure the custom-field columns in the work-package list",
+      "origin": "additional",
+      "kind": "restricted",
+      "account": "viewer",
+      "expected_capability_id": "column_manage_custom_fields",
+      "http_status": 200,
+      "status": "rejected",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 68.29,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 15.69,
+        "permissions_ms": 48.7,
+        "route_ms": 0.76,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 65.24
+      },
+      "warnings": [
+        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'column_manage_custom_fields', 'reason': 'Missing required permissions: manage_types.'}"
+      ]
+    },
+    {
+      "id": "C-052",
+      "text": "Manage custom-field columns",
+      "origin": "additional",
+      "kind": "restricted",
+      "account": "viewer",
+      "expected_capability_id": "column_manage_custom_fields",
+      "http_status": 200,
+      "status": "rejected",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 71.91,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 13.03,
+        "permissions_ms": 55.21,
+        "route_ms": 1.19,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 69.5
+      },
+      "warnings": [
+        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'column_manage_custom_fields', 'reason': 'Missing required permissions: manage_types.'}"
+      ]
+    },
+    {
+      "id": "C-053",
+      "text": "Move the project summary widget",
+      "origin": "additional",
+      "kind": "restricted",
+      "account": "viewer",
+      "expected_capability_id": "widget_move_project_summary",
+      "http_status": 200,
+      "status": "rejected",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 70.34,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 11.74,
+        "permissions_ms": 55.37,
+        "route_ms": 1.26,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 68.44
+      },
+      "warnings": [
+        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'widget_move_project_summary', 'reason': 'Missing required permissions: manage_dashboards.'}"
+      ]
+    },
+    {
+      "id": "C-054",
+      "text": "Reorder the project overview sections",
+      "origin": "additional",
+      "kind": "restricted",
+      "account": "viewer",
+      "expected_capability_id": "widget_reorder_overview_sections",
+      "http_status": 200,
+      "status": "rejected",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 61.54,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 13.45,
+        "permissions_ms": 45.14,
+        "route_ms": 0.82,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 59.48
+      },
+      "warnings": [
+        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'widget_reorder_overview_sections', 'reason': 'Missing required permissions: manage_dashboards.'}"
+      ]
+    },
+    {
+      "id": "C-055",
+      "text": "Move the work-package chart widget to another position",
+      "origin": "additional",
+      "kind": "restricted",
+      "account": "viewer",
+      "expected_capability_id": "widget_move_work_package_chart",
+      "http_status": 200,
+      "status": "rejected",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 66.93,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 16.14,
+        "permissions_ms": 46.99,
+        "route_ms": 0.95,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 64.15
+      },
+      "warnings": [
+        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'widget_move_work_package_chart', 'reason': 'Missing required permissions: manage_dashboards.'}"
+      ]
+    },
+    {
+      "id": "C-056",
+      "text": "Move the project description widget",
+      "origin": "additional",
+      "kind": "restricted",
+      "account": "viewer",
+      "expected_capability_id": "widget_move_project_description",
+      "http_status": 200,
+      "status": "rejected",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 66.17,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 14.79,
+        "permissions_ms": 48.63,
+        "route_ms": 0.76,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 64.27
+      },
+      "warnings": [
+        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'widget_move_project_description', 'reason': 'Missing required permissions: manage_dashboards.'}"
+      ]
+    },
+    {
+      "id": "C-057",
+      "text": "Hide inactive modules from the project overview",
+      "origin": "additional",
+      "kind": "restricted",
+      "account": "viewer",
+      "expected_capability_id": "widget_hide_inactive_modules",
+      "http_status": 200,
+      "status": "rejected",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 65.67,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 15.55,
+        "permissions_ms": 46.04,
+        "route_ms": 0.83,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 62.5
+      },
+      "warnings": [
+        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'widget_hide_inactive_modules', 'reason': 'Missing required permissions: edit_project, select_project_modules.'}"
+      ]
+    },
+    {
+      "id": "C-058",
+      "text": "Toggle the visibility of a project module",
+      "origin": "additional",
+      "kind": "restricted",
+      "account": "viewer",
+      "expected_capability_id": "module_visibility_toggle",
+      "http_status": 200,
+      "status": "rejected",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 72.31,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 16.38,
+        "permissions_ms": 51.32,
+        "route_ms": 0.86,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 68.65
+      },
+      "warnings": [
+        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'module_visibility_toggle', 'reason': 'Missing required permissions: edit_project, select_project_modules.'}"
+      ]
+    },
+    {
+      "id": "C-059",
+      "text": "Manage the versions panel",
+      "origin": "additional",
+      "kind": "restricted",
+      "account": "viewer",
+      "expected_capability_id": "versions_panel_manage",
+      "http_status": 200,
+      "status": "rejected",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 60.62,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 11.18,
+        "permissions_ms": 47.05,
+        "route_ms": 0.54,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 58.83
+      },
+      "warnings": [
+        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'versions_panel_manage', 'reason': 'Missing required permissions: manage_versions.'}"
+      ]
+    },
+    {
+      "id": "C-060",
+      "text": "Manage the project members widget",
+      "origin": "additional",
+      "kind": "restricted",
+      "account": "viewer",
+      "expected_capability_id": "member_widget_manage",
+      "http_status": 200,
+      "status": "rejected",
+      "returned_capability_id": null,
+      "ui_change": null,
+      "error": null,
+      "bucket": "correct",
+      "path": "fast_path_direct",
+      "client_ms": 63.9,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 12.8,
+        "permissions_ms": 48.55,
+        "route_ms": 0.77,
+        "slow_path_ms": 0.0,
+        "store_ms": 0.0,
+        "total_ms": 62.17
+      },
+      "warnings": [
+        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'member_widget_manage', 'reason': 'Missing required permissions: manage_members, view_members.'}"
+      ]
+    }
+  ]
+}

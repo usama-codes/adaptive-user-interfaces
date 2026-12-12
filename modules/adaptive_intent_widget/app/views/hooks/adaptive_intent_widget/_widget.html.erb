@@ -1,0 +1,25 @@
+<%#-- copyright
+Adaptive UI for OpenProject
+Copyright (C) 2026 the Adaptive UI Team
+
+This program is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
+++#%>
+<% project = local_assigns[:project] %>
+<% study_condition = OpenProject::AdaptiveIntentWidget.study_condition %>
+<% if study_condition %>
+  <div id="aiw-study-root" data-condition="<%= study_condition %>"></div>
+  <%= stylesheet_link_tag "study-recorder", media: "all" %>
+  <%= nonced_javascript_include_tag "study-recorder", defer: true %>
+<% end %>
+<% unless study_condition == "baseline" %>
+  <div
+    id="adaptive-intent-widget-root"
+    data-bff-base-url="<%= ENV.fetch("ADAPTIVE_UI_BFF_URL", "http://localhost:8000") %>"
+    data-project-id="<%= project&.id if project&.persisted? %>"
+    data-user-assertion="<%= OpenProject::AdaptiveIntentWidget::UserAssertion.for(User.current) %>">
+  </div>
+
+  <%= stylesheet_link_tag "adaptive-intent-widget", media: "all" %>
+  <%= nonced_javascript_include_tag "adaptive-intent-widget", defer: true %>
+<% end %>
