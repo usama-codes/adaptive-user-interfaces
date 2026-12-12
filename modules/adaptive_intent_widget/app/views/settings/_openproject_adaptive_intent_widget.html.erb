@@ -13,7 +13,8 @@ the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md
           name: :implicit_signals,
           label: I18n.t("adaptive_intent_widget.settings.implicit_signals"),
           caption: I18n.t("adaptive_intent_widget.settings.implicit_signals_caption"),
-          checked: OpenProject::AdaptiveIntentWidget.implicit_signals_enabled?
+          checked: OpenProject::AdaptiveIntentWidget.implicit_signals_enabled?,
+          disabled: false
         )
       end
 

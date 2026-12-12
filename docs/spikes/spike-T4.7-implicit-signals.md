@@ -198,12 +198,12 @@ localStorage.setItem("aiw-signals:4:1", JSON.stringify({
   visits: [t, t + 1], hidden: { author: [t, t + 1] }, snoozed: {} }));
 ```
 
-### Not verified yet
+### Verified live (T5.3)
 
-The tests run the widget in a fake browser and the endpoint with mocked
-OpenProject permissions. The OpenProject frontend code confirms that `query_props`
-in the URL changes when columns are edited. The whole flow has **not** been run
-in a live OpenProject yet. Run the demo script once before the review.
+`widget/e2e/implicit-signals.e2e.js` runs this demo script in a live OpenProject
+with Playwright: the column hidden by hand on three visits, **Hide it**, **Undo**,
+**Not now**, **Stop suggestions**, and the T5.3 settings. All 20 checks passed;
+the result is in [`implicit-signals-e2e.md`](../evaluation/implicit-signals-e2e.md).
 
 ## Update: more signals (T5.2)
 
@@ -249,8 +249,8 @@ Tests: `widget/tests/adaptive-intent-widget.test.js` (8 new: each signal type,
 accepting, Not now, the assistant's own changes, unsupported changes, prototype
 counts) and `adaptive_ui_service/tests/test_suggestions.py` (21 new).
 
-Still not verified live (S5-e): the flow has run only in the widget's fake
-browser and against a mocked OpenProject.
+The column flow was verified live in T5.3 (S5-e). The filter, sort and group
+signals are covered by the widget and service tests only.
 
 ## Tasks for Sprint 5
 
@@ -260,7 +260,7 @@ browser and against a mocked OpenProject.
 | S5-b | **Column-added signal.** The opposite direction of the prototype → `column_show_*`. **Done in T5.2.** | S |
 | S5-c | **Settings and transparency.** A toggle in the chat panel to turn suggestions back on, and one line in the welcome message. Add a plugin setting that renders `data-implicit-signals="off"` so an administrator can disable it. **Done in T5.3.** | S |
 | S5-d | **Measure it.** Log shown / accepted / not now / stop (counts only) and add acceptance rate to `docs/evaluation/`. Tune the 3-of-5 threshold from real data. | S |
-| S5-e | **Live end-to-end check.** A Playwright (or manual, scripted) run in OpenProject covering the demo script, including Undo. | S |
+| S5-e | **Live end-to-end check.** A Playwright (or manual, scripted) run in OpenProject covering the demo script, including Undo. **Done in T5.3.** | S |
 | S5-f | **Decide on server-side storage.** Only if the user study asks for cross-device suggestions. It needs retention, deletion and a privacy-notice entry. | spike |
 
 Not planned: dwell time and navigation sequences (weak signal, high privacy

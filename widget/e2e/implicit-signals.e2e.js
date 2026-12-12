@@ -26,7 +26,7 @@ const IS_ADMIN = process.env.OP_ADMIN === "true";
 const REPORT = process.env.E2E_REPORT ?? path.join(REPO, "docs/evaluation/implicit-signals-e2e.md");
 const COLUMN_CANDIDATES = ["author", "priority", "type", "assignee"];
 const SIGNAL_SETTLE_MS = 4000;
-const PLUGIN_SETTINGS = "/admin/settings/plugin/openproject-adaptive_intent_widget";
+const PLUGIN_SETTINGS = "/admin/settings/plugin/openproject_adaptive_intent_widget";
 const WELCOME_NOTICE = "I also notice changes you repeat on the work-package list";
 
 const results = [];
@@ -37,7 +37,7 @@ function check(name, passed, detail = "") {
 }
 
 async function signIn(page) {
-  await page.goto(`${BASE_URL}/login`);
+  await page.goto(`${BASE_URL}/login`, { waitUntil: "domcontentloaded" });
   await page.locator("#username").fill(LOGIN);
   await page.locator("#password").fill(PASSWORD);
   await Promise.all([
@@ -72,7 +72,7 @@ async function defaultColumns(page, projectId) {
 
 // Each visit is a fresh page load, as when the user comes back to the list.
 async function visitWithout(page, columns, column) {
-  await page.goto(tableUrl(columns.filter((name) => name !== column)));
+  await page.goto(tableUrl(columns.filter((name) => name !== column)), { waitUntil: "domcontentloaded" });
   await page.waitForSelector("#adaptive-intent-widget-root .aiw-launcher");
   await page.waitForTimeout(SIGNAL_SETTLE_MS);
 }
@@ -120,22 +120,27 @@ async function lastMessageAfter(page, action) {
 }
 
 async function hasSuggestion(page) {
-  return (await page.locator(".aiw-launcher").getAttribute("data-suggestion")) === "true";
+  try {
+    await page.waitForSelector('.aiw-launcher[data-suggestion="true"]', { timeout: 30000 });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function setAdminSuggestions(page, on) {
-  await page.goto(`${BASE_URL}${PLUGIN_SETTINGS}`);
+  await page.goto(`${BASE_URL}${PLUGIN_SETTINGS}`, { waitUntil: "domcontentloaded" });
   const box = page.locator('input[type="checkbox"][name="settings[implicit_signals]"]');
   await box.setChecked(on);
   await Promise.all([
     page.waitForURL((url) => url.pathname === PLUGIN_SETTINGS),
-    page.locator('form [type="submit"]').last().click(),
+    page.getByRole("button", { name: "Apply", exact: true }).click(),
   ]);
 }
 
 async function run(page) {
   await signIn(page);
-  await page.goto(`${BASE_URL}/projects/${PROJECT}/work_packages`);
+  await page.goto(`${BASE_URL}/projects/${PROJECT}/work_packages`, { waitUntil: "domcontentloaded" });
   const ids = await widget(page);
   check("Widget is signed for the user", /^\d+$/.test(ids.user), `user ${ids.user || "none"}`);
   check("Suggestions are on by default", ids.implicitSignals === "on");
@@ -172,7 +177,7 @@ async function run(page) {
   // Demo step 5: Undo, then Not now and Stop suggestions on further runs.
   await openChat(page);
   const undone = await lastMessageAfter(page, () => page.locator(".aiw-undo").click());
-  check("Undo reverts the accepted change", !/can't|couldn't|error/i.test(undone), undone);
+  check("Undo reverts the accepted change", !/can't|couldn't|error|nothing to undo/i.test(undone), undone);
 
   await seedTwoVisits(page, key, column);
   await visitWithout(page, columns, column);
@@ -206,7 +211,7 @@ async function run(page) {
 
   await setAdminSuggestions(page, false);
   try {
-    await page.goto(`${BASE_URL}/projects/${PROJECT}/work_packages`);
+    await page.goto(`${BASE_URL}/projects/${PROJECT}/work_packages`, { waitUntil: "domcontentloaded" });
     await widget(page);
     await seedTwoVisits(page, key, column);
     await visitWithout(page, columns, column);
@@ -253,17 +258,21 @@ async function main() {
     process.exit(2);
   }
 
-  const browser = await chromium.launch({ headless: process.env.HEADED !== "true" });
+  let browser = null;
   let failure = null;
 
   try {
+    browser = await chromium.launch({ headless: process.env.HEADED !== "true" });
     const page = await browser.newPage();
+    // A development OpenProject compiles assets on the first requests.
+    page.setDefaultTimeout(60000);
+    page.setDefaultNavigationTimeout(180000);
     await run(page);
   } catch (error) {
     failure = error;
     console.error(error);
   } finally {
-    await browser.close();
+    await browser?.close();
   }
 
   writeReport(failure);

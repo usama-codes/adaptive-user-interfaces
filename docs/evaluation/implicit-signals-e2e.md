@@ -39,4 +39,29 @@ plugin setting off and back on.
 
 <!-- e2e-result -->
 
-## Result: not run yet
+## Result: 20 of 20 checks passed
+
+Run 2026-12-12T15:39:22.085Z against http://localhost:3000, project `demo-project`.
+
+| Result | Check | Detail |
+|---|---|---|
+| Pass | Widget is signed for the user | user 5 |
+| Pass | Suggestions are on by default |  |
+| Pass | Default table has a column to hide | columns id, subject, type, status, assignee, priority |
+| Pass | Welcome message says repeated changes are noticed |  |
+| Pass | Panel shows the suggestion switch, on |  |
+| Pass | Suggestion after hiding priority by hand on 3 visits |  |
+| Pass | Suggestion card counts the visits | You hid the Priority column on 3 of your last 3 visits. Hide it for you? |
+| Pass | Hide it is applied by the assistant | Done: Hide the Priority column (version 8e548ee9). You'll see it on the work packages table. |
+| Pass | Undo reverts the accepted change | Undid the last change. Your view is back to the default. |
+| Pass | Not now snoozes the suggestion | OK. I won't ask about the Priority column for a week. |
+| Pass | Stop suggestions deletes the counts | Suggestions are off, and what I had noted about how you use this page is deleted. You can turn them back on below. |
+| Pass | Stop suggestions turns the panel switch off |  |
+| Pass | Nothing is counted while suggestions are off |  |
+| Pass | Panel switch turns suggestions back on | Suggestions are on. I'll offer to keep a change once you've made it by hand on 3 of your last 5 visits. |
+| Pass | Counting starts again on the current page |  |
+| Pass | Delete what you noted removes the counts | I deleted what I had noted about how you use this page. |
+| Pass | Administrator setting renders data-implicit-signals=off |  |
+| Pass | With the setting off nothing is stored |  |
+| Pass | With the setting off the panel shows no switch |  |
+| Pass | With the setting off the welcome line is left out |  |
