@@ -20,7 +20,11 @@ from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.core.session import SessionStore, get_session_store
 from adaptive_ui_service.app.main import app
 from adaptive_ui_service.app.models.capability import load_manifest
-from adaptive_ui_service.app.services import diff_store_service, implicit_signals
+from adaptive_ui_service.app.services import (
+    diff_store_service,
+    implicit_signals,
+    suggestion_metrics,
+)
 
 OPENPROJECT_URL = "http://openproject.test"
 STORED_VERSION_ID = uuid.UUID("5b0c1f7e-27f4-4c3e-9d8e-0a7f3c2b9e11")
@@ -466,3 +470,124 @@ def test_the_widget_suggests_exactly_the_query_changes_a_capability_applies() ->
         for capability in capabilities
         if _signal_expressible(capability)
     }
+
+
+@pytest.fixture
+def recorded_events(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
+    """Replace the count store; the real one is covered by
+    test_suggestion_metrics.py."""
+    recorded: list[dict] = []
+
+    async def fake_record_event(db, **fields) -> None:
+        recorded.append(fields)
+
+    monkeypatch.setattr(suggestion_metrics, "record_event", fake_record_event)
+    return recorded
+
+
+@pytest.mark.parametrize("outcome", ["shown", "accepted", "not_now", "stopped"])
+def test_each_suggestion_outcome_is_counted(
+    client, recorded_events, outcome: str
+) -> None:
+    test_client, store = client
+    session = store.create_session(user_id=42, project_id=10)
+
+    response = test_client.post(
+        "/suggestions/events",
+        json={
+            "session_id": session.session_id,
+            "signal": _signal(),
+            "outcome": outcome,
+        },
+    )
+
+    assert response.status_code == 204
+    assert recorded_events == [
+        {
+            "signal_type": "column_hidden",
+            "capability_id": "column_hide_author",
+            "outcome": outcome,
+        }
+    ]
+
+
+def test_only_signal_type_capability_and_outcome_are_kept(
+    client, recorded_events
+) -> None:
+    test_client, store = client
+    session = store.create_session(user_id=42, project_id=10)
+
+    test_client.post(
+        "/suggestions/events",
+        json={
+            "session_id": session.session_id,
+            "signal": _assigned_to_me(),
+            "outcome": "accepted",
+        },
+    )
+
+    assert recorded_events == [
+        {
+            "signal_type": "filter_applied",
+            "capability_id": "query_filter_assigned_to_me",
+            "outcome": "accepted",
+        }
+    ]
+    kept = str(recorded_events)
+    for detail in ("assigneeOrGroup", "me", "42", "10", session.session_id):
+        assert f"'{detail}'" not in kept
+
+
+def test_a_signal_without_a_capability_is_counted_without_one(
+    client, recorded_events
+) -> None:
+    test_client, store = client
+    session = store.create_session(user_id=42, project_id=10)
+
+    test_client.post(
+        "/suggestions/events",
+        json={
+            "session_id": session.session_id,
+            "signal": _signal("customField9"),
+            "outcome": "shown",
+        },
+    )
+
+    assert recorded_events == [
+        {"signal_type": "column_hidden", "capability_id": None, "outcome": "shown"}
+    ]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"signal": _signal(), "outcome": "clicked"},
+        {"signal": _signal()},
+        {"signal": _signal(), "outcome": "shown", "url": "/projects/demo"},
+        {"signal": {**_signal(), "work_package_id": 7}, "outcome": "shown"},
+        {"signal": _signal(column="#main-menu"), "outcome": "shown"},
+    ],
+    ids=["unknown-outcome", "no-outcome", "url", "work-package", "selector"],
+)
+def test_only_a_well_formed_event_is_counted(client, recorded_events, body) -> None:
+    test_client, store = client
+    session = store.create_session(user_id=42, project_id=10)
+
+    response = test_client.post(
+        "/suggestions/events", json={"session_id": session.session_id, **body}
+    )
+
+    assert response.status_code == 422
+    assert recorded_events == []
+
+
+def test_an_event_needs_a_session(client, recorded_events) -> None:
+    test_client, _store = client
+
+    response = test_client.post(
+        "/suggestions/events",
+        json={"session_id": "missing", "signal": _signal(), "outcome": "shown"},
+    )
+
+    assert response.status_code == 401
+    assert recorded_events == []

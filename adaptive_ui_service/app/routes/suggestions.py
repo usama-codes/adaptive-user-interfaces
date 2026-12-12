@@ -6,12 +6,13 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response, status
 from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
+import adaptive_ui_service.app.services.suggestion_metrics as suggestion_metrics
 from adaptive_ui_service.app.core import dependencies, exceptions
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.core.session import (
@@ -39,6 +40,42 @@ class AcceptSuggestionRequest(BaseModel):
     session_id: str = Field(min_length=1)
     project_id: int | None = Field(default=None, ge=1)
     signal: implicit_signals.Signal
+
+
+class SuggestionEventRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str = Field(min_length=1)
+    signal: implicit_signals.Signal
+    outcome: suggestion_metrics.Outcome
+
+
+@router.post("/events", status_code=status.HTTP_204_NO_CONTENT)
+async def record_suggestion_event(
+    body: SuggestionEventRequest,
+    request: Request,
+    session_store: SessionStore = Depends(get_session_store),
+    capabilities: list[Capability] = Depends(dependencies.get_capabilities),
+    db: AsyncSession = Depends(dependencies.get_db_session),
+) -> Response:
+    """Count what happened to a suggestion the widget offered. The signal is
+    only used to find its capability; its column, field and values are not
+    kept, and neither is the session or the user."""
+    require_session(session_store, body.session_id)
+    request.state.session_id = body.session_id
+    capability = implicit_signals.capability_for(body.signal, capabilities)
+    capability_id = capability.capability_id if capability else None
+
+    await suggestion_metrics.record_event(
+        db,
+        signal_type=body.signal.type,
+        capability_id=capability_id,
+        outcome=body.outcome,
+    )
+    logger.bind(
+        signal=body.signal.type, capability_id=capability_id, outcome=body.outcome
+    ).info("suggestion_event_recorded")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/accept", response_model=IntentResponse)

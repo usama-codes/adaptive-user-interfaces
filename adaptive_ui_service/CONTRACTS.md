@@ -770,6 +770,35 @@ are the widget's `QUERY_OPERATORS` and values match `^[\w-]{1,20}$`. OpenProject
 - **Log:** `implicit_suggestion_accepted` with `channel: "implicit"`, the signal
   type, capability, confidence and status.
 
+### `POST /suggestions/events` (T5.5)
+
+Counts what users do with suggestions, so their usefulness can be measured.
+
+```json
+{
+  "session_id": "...",
+  "signal": {"type": "column_hidden", "column": "author", "occurrences": 3, "visits": 5},
+  "outcome": "shown"
+}
+```
+
+- **`outcome`:** `shown` (the card appeared), `accepted` (its accept button was
+  pressed, whatever the gates then decide), `not_now`, or `stopped` (**Stop
+  suggestions** on the card, or switching suggestions off while a card is open).
+- **`signal`:** validated like `POST /suggestions/accept`. It is only used to
+  find the capability. No other field is allowed; anything else is
+  `422 VALIDATION_ERROR`, and an unknown session is `401 SESSION_NOT_FOUND`.
+- **Answer:** `204`, no body.
+- **Stored:** one row per capability, signal type and outcome in
+  `suggestion_event_counts` (`capability_id`, `signal_type`, `outcome`, `count`).
+  Each event adds one to `count`. `capability_id` is `""` when the signal matches
+  no capability. Nothing else is stored: no user, session, project, page, URL,
+  work package, column, field or value, and no time.
+- **Log:** `suggestion_event_recorded` with the signal type, capability and
+  outcome.
+- **Report:** `python -m scripts.report_suggestion_metrics` prints the acceptance
+  rate per signal type (see `docs/evaluation/README.md`).
+
 ### Widget
 
 - **Where:** only on `/projects/{id}/work_packages` with `query_props` in the URL,
@@ -793,7 +822,9 @@ are the widget's `QUERY_OPERATORS` and values match `^[\w-]{1,20}$`. OpenProject
   the visits it was seen in, for example `column_hidden:author` or
   `filter:assigneeOrGroup:=:me`) and `snoozed` (signal key → until). Counts
   stored by the T4.7 prototype under `hidden` are read as `column_hidden`.
-  Nothing is sent until the user accepts.
+  These counts never leave the browser. When a suggestion is shown or answered,
+  the widget sends `POST /suggestions/events` with that one signal, in the
+  background; a failure is ignored. Accepting sends `POST /suggestions/accept`.
 - **Rule:** a signal seen in at least 3 of the last 5 visits (and at least 60%
   of them), not snoozed and not already applied by the assistant. One suggestion
   at a time, shown in the chat panel; the launcher gets a dot. The accept button

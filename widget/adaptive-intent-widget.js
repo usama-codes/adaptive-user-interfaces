@@ -1470,6 +1470,7 @@
     let visitId = null;
     let savedProps = null;
     let suggestionCard = null;
+    let shownSuggestion = null;
 
     async function observeSignals() {
       const pathname = typeof location !== "undefined" ? location.pathname : "";
@@ -1499,6 +1500,7 @@
     function closeSuggestion() {
       suggestionCard?.remove();
       suggestionCard = null;
+      shownSuggestion = null;
       delete launcher.dataset.suggestion;
       launcher.setAttribute("aria-label", "Open adaptive assistant");
     }
@@ -1508,6 +1510,18 @@
       delete signals.seen[key];
       if (snooze) signals.snoozed[key] = Date.now() + SIGNAL_SNOOZE_MS;
       saveSignals(signals);
+    }
+
+    // Only counts per signal type and capability are kept (T5.5); the service
+    // reads the signal to find its capability and discards the rest.
+    function recordSuggestionEvent(suggestion, outcome) {
+      sendWithSession(function (sessionId) {
+        return postJson("/suggestions/events", {
+          session_id: sessionId,
+          signal: suggestion.signal,
+          outcome: outcome,
+        });
+      }).catch(function () {});
     }
 
     async function acceptSuggestion(suggestion) {
@@ -1553,6 +1567,7 @@
         if (accept.disabled) return;
         accept.disabled = true;
         setBusy(true);
+        recordSuggestionEvent(suggestion, "accepted");
 
         try {
           const result = await acceptSuggestion(suggestion);
@@ -1568,6 +1583,7 @@
       });
 
       const dismiss = suggestionButton("aiw-suggestion-dismiss", "Not now", function () {
+        recordSuggestionEvent(suggestion, "not_now");
         closeSuggestion();
         forgetSignal(suggestion.key, true);
         appendMessage(`OK. I won't ask about ${described.about} for a week.`, "assistant");
@@ -1581,12 +1597,15 @@
       card.append(text, actions);
 
       suggestionCard = card;
+      shownSuggestion = suggestion;
       messages.appendChild(card);
+      recordSuggestionEvent(suggestion, "shown");
       launcher.dataset.suggestion = "true";
       launcher.setAttribute("aria-label", "Open adaptive assistant (1 suggestion)");
     }
 
     function stopSuggestions() {
+      if (shownSuggestion) recordSuggestionEvent(shownSuggestion, "stopped");
       closeSuggestion();
       turnSignalsOff();
       renderSignalSettings();

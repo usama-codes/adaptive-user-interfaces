@@ -16,6 +16,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Identity,
     Index,
+    PrimaryKeyConstraint,
     String,
     UniqueConstraint,
     Uuid,
@@ -111,4 +112,31 @@ class AuditLog(Base):
     __table_args__ = (
         CheckConstraint("action <> ''", name="ck_audit_log_action_not_empty"),
         Index("ix_audit_log_scope_timestamp", "user_id", "project_id", "timestamp"),
+    )
+
+
+class SuggestionEventCount(Base):
+    """How often suggestions from one signal type and capability met each
+    outcome (T5.5). Only counts: no user, session, page or table contents."""
+
+    __tablename__ = "suggestion_event_counts"
+
+    # "" when the signal matched no manifest capability.
+    capability_id: Mapped[str] = mapped_column(String(128))
+    signal_type: Mapped[str] = mapped_column(String(32))
+    outcome: Mapped[str] = mapped_column(String(16))
+    count: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
+
+    __table_args__ = (
+        PrimaryKeyConstraint(
+            "capability_id",
+            "signal_type",
+            "outcome",
+            name="suggestion_event_counts_pkey",
+        ),
+        CheckConstraint(
+            "outcome IN ('shown', 'accepted', 'not_now', 'stopped')",
+            name="ck_suggestion_event_counts_outcome",
+        ),
+        CheckConstraint("count >= 0", name="ck_suggestion_event_counts_count"),
     )

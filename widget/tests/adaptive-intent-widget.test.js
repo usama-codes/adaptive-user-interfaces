@@ -1634,9 +1634,23 @@ function signalFetch({ calls = [], active = chain(), accepted } = {}) {
       calls.push({ url, method: options.method, body: options.body });
       return accepted;
     }
+    if (url.endsWith("/suggestions/events")) {
+      calls.push({ url, method: options.method, body: options.body });
+      return new Response(null, { status: 204 });
+    }
 
     return page(url, options);
   };
+}
+
+function suggestionEvents(calls) {
+  return calls
+    .filter((call) => call.url.endsWith("/suggestions/events"))
+    .map((call) => JSON.parse(call.body));
+}
+
+function outcomes(calls) {
+  return suggestionEvents(calls).map((event) => event.outcome);
 }
 
 async function visitTable(
@@ -2043,6 +2057,96 @@ test("stop suggestions on a card also turns the panel switch off", async () => {
 
   assert.equal(signalSettings(widget).toggle.checked, false);
   assert.ok(messageTexts(widget).at(-1).endsWith("You can turn them back on below."));
+});
+
+async function offeredSuggestion(calls, options = {}) {
+  const storage = new FakeStorage();
+  await visitTable(storage);
+  await visitTable(storage);
+  const widget = await visitTable(storage, { calls, ...options });
+  await settle();
+  return widget;
+}
+
+test("showing a suggestion records one shown event with the signal", async () => {
+  const calls = [];
+  await offeredSuggestion(calls);
+
+  assert.deepEqual(suggestionEvents(calls), [
+    {
+      session_id: "session-123",
+      signal: { type: "column_hidden", column: "author", occurrences: 3, visits: 3 },
+      outcome: "shown",
+    },
+  ]);
+});
+
+test("no event is recorded on a visit that offers nothing", async () => {
+  const calls = [];
+  await visitTable(new FakeStorage(), { calls });
+  await settle();
+
+  assert.deepEqual(suggestionEvents(calls), []);
+});
+
+test("each answer to a suggestion is recorded as its outcome", async () => {
+  const answers = [
+    ["aiw-suggestion-accept", "accepted"],
+    ["aiw-suggestion-dismiss", "not_now"],
+    ["aiw-suggestion-off", "stopped"],
+  ];
+  for (const [button, outcome] of answers) {
+    const calls = [];
+    const accepted = approvedIntent(HIDE_AUTHOR, "Hide the Author column");
+    const widget = await offeredSuggestion(calls, { accepted });
+
+    await click(widget, button);
+    await settle();
+
+    assert.deepEqual(outcomes(calls), ["shown", outcome], button);
+  }
+});
+
+test("turning suggestions off with a card open records stopped, otherwise nothing", async () => {
+  const calls = [];
+  const widget = await offeredSuggestion(calls);
+  await setSuggestions(widget, false);
+  await settle();
+  assert.deepEqual(outcomes(calls), ["shown", "stopped"]);
+
+  const quietCalls = [];
+  const storage = new FakeStorage();
+  const quiet = await visitTable(storage, { calls: quietCalls });
+  await setSuggestions(quiet, false);
+  await settle();
+  assert.deepEqual(outcomes(quietCalls), []);
+});
+
+test("a failed event request does not disturb the suggestion", async () => {
+  const storage = new FakeStorage();
+  await visitTable(storage);
+  await visitTable(storage);
+  const failing = signalFetch();
+  const widget = createWidget(
+    async (url, options) => {
+      if (url.endsWith("/suggestions/events")) throw new Error("offline");
+      return failing(url, options);
+    },
+    {
+      projectId: "7",
+      userAssertion: SIGNED_USER,
+      pathname: "/projects/demo/work_packages",
+      search: tableWithColumns(["id", "subject", "status"]),
+      storage,
+    }
+  );
+  await settle();
+
+  assert.ok(openSuggestion(widget));
+  await click(widget, "aiw-suggestion-dismiss");
+  await settle();
+  assert.equal(openSuggestion(widget), null);
+  assert.ok(messageTexts(widget).includes("OK. I won't ask about the Author column for a week."));
 });
 
 test("delete what you noted removes the counts but keeps suggestions on", async () => {
