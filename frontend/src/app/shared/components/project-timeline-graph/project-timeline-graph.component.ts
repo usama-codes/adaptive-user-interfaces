@@ -174,7 +174,6 @@ export class ProjectTimelineGraphComponent {
       showCurrentTime: true,
       cluster: { maxItems: 1, clusterCriteria: this.shouldCluster.bind(this) },
     });
-    this.defaultWindow = this.timeline.getWindow();
     this.applyViewAttributes();
     this.viewObserver = new MutationObserver(() => this.applyViewAttributes());
     this.viewObserver.observe(this.host.nativeElement, { attributes: true, attributeFilter: VIEW_ATTRIBUTES });
@@ -190,6 +189,12 @@ export class ProjectTimelineGraphComponent {
       ? { start: new Date(dateFrom), end: new Date(new Date(dateTo).getTime() + DAY_MS) }
       : null;
 
+    if (!scale && !range) {
+      this.restoreDefaultView();
+      return;
+    }
+
+    this.defaultWindow ??= this.timeline.getWindow();
     this.timeline.setOptions({ timeAxis: scale ? { scale, step: 1 } : {} });
 
     if (range) {
@@ -197,9 +202,17 @@ export class ProjectTimelineGraphComponent {
     } else if (scale) {
       const halfSpan = (SCALE_SPAN_DAYS[scale] / 2) * DAY_MS;
       this.timeline.setWindow(new Date(Date.now() - halfSpan), new Date(Date.now() + halfSpan), { animation: false });
-    } else if (this.defaultWindow) {
-      this.timeline.setWindow(this.defaultWindow.start, this.defaultWindow.end, { animation: false });
     }
+  }
+
+  // Until the assistant sets a scale or range the timeline keeps vis-timeline's own
+  // fit untouched; reapplying it reflows the gate clusters.
+  private restoreDefaultView():void {
+    if (!this.timeline || !this.defaultWindow) return;
+
+    this.timeline.setOptions({ timeAxis: {} });
+    this.timeline.setWindow(this.defaultWindow.start, this.defaultWindow.end, { animation: false });
+    this.defaultWindow = null;
   }
 
   protected highlightAccessibleItem(id:string):void {
