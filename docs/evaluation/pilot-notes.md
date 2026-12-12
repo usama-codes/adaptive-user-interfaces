@@ -69,6 +69,9 @@ copied here.
 - [ ] Recorder counted clicks as expected (spot check: count the clicks of one task by hand)
 - [ ] Recorder counted page loads and chat messages
 - [ ] Export downloaded and opened
+- [ ] `python -m scripts.check_study_records study-PILOT-baseline.json
+      study-PILOT-assistant.json --sus sus.csv` says *Complete* (its table is
+      the *Results per task* table above)
 - [ ] Session fit into 45 minutes
 - [ ] SUS and open questions understood
 
