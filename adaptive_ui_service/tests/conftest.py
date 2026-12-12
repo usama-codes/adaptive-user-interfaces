@@ -27,6 +27,18 @@ def reset_llm_provider_cooldowns() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
+def llm_backoff_sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Backoff waits are recorded instead of slept."""
+    sleeps: list[float] = []
+
+    async def record(seconds: float) -> None:
+        sleeps.append(seconds)
+
+    monkeypatch.setattr(llm_providers, "_sleep", record)
+    return sleeps
+
+
+@pytest.fixture(autouse=True)
 def use_missing_retrieval_index(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(settings, "index_dir", tmp_path / "missing-index")
 

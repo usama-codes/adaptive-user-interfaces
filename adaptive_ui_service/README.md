@@ -108,6 +108,22 @@ Fill these in `adaptive_ui_service/.env` (copied from `.env.example`):
   LLM_PROVIDERS=[{"name":"gemini-2","base_url":"https://generativelanguage.googleapis.com/v1beta/openai","api_key":"...","model":"gemini-3.5-flash-lite"},{"name":"groq","base_url":"https://api.groq.com/openai/v1","api_key":"...","model":"openai/gpt-oss-120b"},{"name":"openrouter","base_url":"https://openrouter.ai/api/v1","api_key":"...","model":"<a model with tool support>"}]
   ```
 
+  A second provider is strongly recommended: with Gemini alone, bursts of requests
+  get `429`s and some fail. To set one up, for example Groq:
+
+  1. Create a key at https://console.groq.com/keys.
+  2. Add it to `adaptive_ui_service/.env` (never commit it):
+     `LLM_PROVIDERS=[{"name":"groq","base_url":"https://api.groq.com/openai/v1","api_key":"<key>","model":"openai/gpt-oss-120b"}]`
+  3. Restart the service. Each answered model call logs `llm_provider_answered`
+     with the provider's name, and each request logs `llm_providers` in
+     `intent_pipeline_completed`, so you can see when the second one is used.
+
+- `LLM_MAX_RETRIES`, `LLM_RETRY_BASE_SECONDS`, `LLM_RETRY_MAX_DELAY_SECONDS`,
+  `LLM_RETRY_BUDGET_SECONDS` (optional): a `429` or `503` is retried on the same
+  provider with exponential backoff and jitter (defaults `2`, `0.5`, `4`, `15`)
+  before the next provider is tried, until 15 s into the request. When every provider fails, the widget is told
+  the assistant is busy and nothing is stored. See `CONTRACTS.md`.
+
 Clear requests such as "hide assignee" are matched without a model call (see
 `FAST_PATH_SKIP_LLM` in `CONTRACTS.md`), so most requests do not use the quota.
 After changing `data/capability_manifest.json`, rebuild the index with

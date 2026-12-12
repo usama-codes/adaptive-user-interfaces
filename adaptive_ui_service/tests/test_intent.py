@@ -770,16 +770,25 @@ def test_normalization_validation_failure_maps_to_422(pipeline_client) -> None:
     assert response.json()["error"]["code"] == "INTENT_VALIDATION_ERROR"
 
 
+BUSY_RESPONSE = {
+    "status": "fallback",
+    "intent": normalization_service.busy_intent(),
+    "capability": None,
+    "message": normalization_service.BUSY_MESSAGE,
+    "version_id": None,
+    "ui_change": None,
+}
+
+
 @respx.mock
-def test_normalization_upstream_failure_maps_to_502(pipeline_client) -> None:
+def test_no_provider_answering_normalization_says_the_assistant_is_busy(
+    pipeline_client, stored_diffs: list[dict]
+) -> None:
     client, store, _retriever = pipeline_client
     session = store.create_session(user_id=42, project_id=10)
-    _mock_openproject_permissions(
-        project_id=10,
-        role_id=3,
-        permissions=["view_work_packages"],
+    gemini = respx.post(GEMINI_URL).mock(
+        return_value=httpx.Response(503, text="Unavailable")
     )
-    respx.post(GEMINI_URL).mock(return_value=httpx.Response(503, text="Unavailable"))
 
     response = client.post(
         "/intent",
@@ -789,8 +798,11 @@ def test_normalization_upstream_failure_maps_to_502(pipeline_client) -> None:
         },
     )
 
-    assert response.status_code == 502
-    assert response.json()["error"]["code"] == "NORMALIZATION_ERROR"
+    assert response.status_code == 200
+    assert response.json() == BUSY_RESPONSE
+    assert stored_diffs == []
+    # The first try and two retries.
+    assert gemini.call_count == 3
 
 
 def test_schema_file_is_loaded() -> None:
@@ -1032,6 +1044,32 @@ def test_slow_path_failure_returns_the_standard_fallback(
         "version_id": None,
         "ui_change": None,
     }
+    assert stored_diffs == []
+
+
+@respx.mock
+def test_no_provider_answering_the_slow_path_says_the_assistant_is_busy(
+    pipeline_client,
+    capabilities: list[Capability],
+    monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
+) -> None:
+    client, store, retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    session = store.create_session(user_id=42, project_id=10)
+    retriever["results"] = [ScoredCapability(capability=capabilities[0], score=0.30)]
+    respx.post(GEMINI_URL).mock(
+        side_effect=[_gemini_tool_response(UNSUPPORTED_INTENT)]
+        + [httpx.Response(429)] * 3
+    )
+
+    response = client.post(
+        "/intent",
+        json={"session_id": session.session_id, "raw_text": "hide the type column"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == BUSY_RESPONSE
     assert stored_diffs == []
 
 
@@ -1417,3 +1455,32 @@ def test_a_request_for_several_changes_can_still_become_a_composite(
     assert [diff["payload"] for diff in stored_diffs] == [body["ui_change"]]
     hint = json.loads(gemini.calls[1].request.content)["messages"][1]["content"]
     assert "compose_view" in hint
+
+
+@respx.mock
+def test_a_busy_slow_path_keeps_the_single_change(
+    pipeline_client,
+    capabilities: list[Capability],
+    monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
+) -> None:
+    client, store, retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    session = store.create_session(user_id=42, project_id=10)
+    retriever["results"] = [ScoredCapability(capability=capabilities[1], score=0.70)]
+    _mock_openproject_permissions(permissions=["view_work_packages"])
+    respx.post(GEMINI_URL).mock(
+        side_effect=[_single_choice("column_show_status")] + [httpx.Response(503)] * 3
+    )
+
+    body = client.post(
+        "/intent",
+        json={
+            "session_id": session.session_id,
+            "raw_text": "show the status column, in the gantt chart",
+        },
+    ).json()
+
+    assert body["status"] == "ok"
+    assert body["ui_change"] == capabilities[1].ui_change
+    assert [diff["payload"] for diff in stored_diffs] == [body["ui_change"]]

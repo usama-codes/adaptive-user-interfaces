@@ -34,6 +34,13 @@ class Settings(BaseSettings):
     # How long a rate-limited or failing provider rests when it gives no
     # Retry-After. A rejected key rests for at least 10 minutes.
     llm_cooldown_seconds: float = Field(default=60.0, ge=0.0)
+    # A 429 or 503 is retried on the same provider with exponential backoff and
+    # jitter before the next provider is tried. A retry is only made while it
+    # ends within llm_retry_budget_seconds of the start of the request.
+    llm_max_retries: int = Field(default=2, ge=0)
+    llm_retry_base_seconds: float = Field(default=0.5, ge=0.0)
+    llm_retry_max_delay_seconds: float = Field(default=4.0, ge=0.0)
+    llm_retry_budget_seconds: float = Field(default=15.0, ge=0.0)
     intent_confidence_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
     # Each retry is another model call, which counts against free-tier limits.
     intent_validation_max_retries: int = Field(default=1, ge=0)

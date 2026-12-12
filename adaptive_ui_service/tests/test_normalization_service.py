@@ -16,7 +16,7 @@ from loguru import logger
 
 from adaptive_ui_service.app.core import exceptions
 from adaptive_ui_service.app.core.config import Settings
-from adaptive_ui_service.app.services import normalization_service
+from adaptive_ui_service.app.services import llm_providers, normalization_service
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 USER_CONTEXT = {
@@ -315,7 +315,7 @@ def test_validation_exhaustion_uses_global_error_handler_format() -> None:
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("gemini_settings")
 @respx.mock
-async def test_normalize_intent_missing_tool_call_raises_typed_error() -> None:
+async def test_normalize_intent_missing_tool_call_means_no_provider_answered() -> None:
     respx.post(GEMINI_URL).mock(
         return_value=httpx.Response(
             200,
@@ -323,7 +323,7 @@ async def test_normalize_intent_missing_tool_call_raises_typed_error() -> None:
         )
     )
 
-    with pytest.raises(exceptions.NormalizationError):
+    with pytest.raises(llm_providers.LlmUnavailableError):
         await normalization_service.normalize_intent("Move the charts", USER_CONTEXT)
 
 
