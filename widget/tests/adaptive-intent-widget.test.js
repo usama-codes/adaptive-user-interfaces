@@ -111,6 +111,8 @@ function createWidget(
     storage,
     implicitSignals,
     dispatched,
+    page = {},
+    observers = [],
   } = {}
 ) {
   const root = new FakeElement("div");
@@ -135,6 +137,10 @@ function createWidget(
     querySelector(selector) {
       return pageSelectors.includes(selector) ? {} : null;
     },
+    querySelectorAll(selector) {
+      return typeof page[selector] === "function" ? page[selector]() : page[selector] ?? [];
+    },
+    body: new FakeElement("body"),
     createElement(tagName) {
       return new FakeElement(tagName);
     },
@@ -155,6 +161,22 @@ function createWidget(
     console: { error() {}, warn: (...args) => warnings.push(args) },
     localStorage: storage,
     CustomEvent: dispatched ? CustomEvent : undefined,
+    MutationObserver: class {
+      constructor(callback) {
+        this.callback = callback;
+        this.connected = false;
+        observers.push(this);
+      }
+
+      observe() {
+        this.connected = true;
+      }
+
+      disconnect() {
+        this.connected = false;
+      }
+    },
+    setTimeout: () => 0,
   });
 
   return {
@@ -1792,4 +1814,289 @@ test("nothing is recorded without a signed user or when the page turns signals o
   await settle();
 
   assert.equal(storage.length, 0);
+});
+
+// Time chart and grouped tables (T5.1)
+
+const CHART_GRAPH = "opce-project-timeline-graph";
+const GROUP_HEADER = ".wp-table--group-header";
+const GROUP_BY_WEEK = { action: "set_grouping", target: "#time-chart-panel", value: "week" };
+const GROUP_BY_MONTH = { ...GROUP_BY_WEEK, value: "month" };
+const NOVEMBER = {
+  action: "set_date_range",
+  target: "#time-chart-panel",
+  value: { from: "2026-11-01", to: "2026-11-30" },
+};
+const COLLAPSE_ALL = { action: "collapse_all", target: "work_packages" };
+const EXPAND_ALL = { action: "expand_all", target: "work_packages" };
+
+function chartPage() {
+  const graph = new FakeElement(CHART_GRAPH);
+  return { graph, page: { [CHART_GRAPH]: [graph] } };
+}
+
+// Like OpenProject, every toggle rebuilds the header rows.
+function groupTable(identifiers, { rendered = true } = {}) {
+  const collapsed = new Map(identifiers.map((id) => [id, false]));
+  const clicks = [];
+  let rows = [];
+
+  function build() {
+    rows = identifiers.map(function (id) {
+      const expander = {
+        className: `expander icon-context ${collapsed.get(id) ? "icon-plus" : "icon-minus2"}`,
+        click() {
+          clicks.push(id);
+          collapsed.set(id, !collapsed.get(id));
+          build();
+        },
+      };
+      return {
+        dataset: { groupIdentifier: id },
+        querySelector: (selector) => (selector === ".expander" ? expander : null),
+      };
+    });
+  }
+
+  build();
+  const table = {
+    clicks,
+    rendered,
+    collapsedGroups: () => identifiers.filter((id) => collapsed.get(id)),
+    toggleByHand: (id) => rows.find((row) => row.dataset.groupIdentifier === id).querySelector(".expander").click(),
+  };
+  table.rows = () => (table.rendered ? rows : []);
+  return table;
+}
+
+function chartAttributes(graph) {
+  return {
+    scale: graph.getAttribute("data-time-scale"),
+    from: graph.getAttribute("data-date-from"),
+    to: graph.getAttribute("data-date-to"),
+  };
+}
+
+function isoDaysAgo(days) {
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return new Date(today - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+test("grouping the time chart sets its scale without a reload", async () => {
+  const { graph, page } = chartPage();
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(GROUP_BY_MONTH, "Group the work-over-time chart by month") }),
+    { projectId: "1", page, pageSelectors: ["#grids-widgets-project-timeline-box"] }
+  );
+  await settle();
+
+  await submit(widget, "group the work chart by month");
+
+  assert.deepEqual(chartAttributes(graph), { scale: "month", from: null, to: null });
+  assert.ok(
+    messageTexts(widget).includes(
+      "Done: Group the work-over-time chart by month (version 0d3c7a2e)."
+    )
+  );
+  assert.deepEqual(widget.visits, []);
+});
+
+test("a preset date range becomes dates counted from today", async () => {
+  const { graph, page } = chartPage();
+  const lastTwoWeeks = { ...NOVEMBER, value: "last_14_days" };
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(lastTwoWeeks, "Set the work-over-time chart date range") }),
+    { projectId: "1", page }
+  );
+  await settle();
+
+  await submit(widget, "show the last two weeks");
+
+  assert.deepEqual(chartAttributes(graph), {
+    scale: null,
+    from: isoDaysAgo(14),
+    to: isoDaysAgo(0),
+  });
+  assert.ok(
+    messageTexts(widget).includes(
+      "Done: Set the work-over-time chart date range (version 0d3c7a2e). You'll see it on the project overview."
+    )
+  );
+});
+
+test("the chart grouping and range are replayed on load", async () => {
+  const { graph, page } = chartPage();
+  const widget = createWidget(pageFetch({ active: chain(GROUP_BY_WEEK, NOVEMBER) }), {
+    projectId: "1",
+    page,
+  });
+  await settle();
+
+  assert.deepEqual(chartAttributes(graph), {
+    scale: "week",
+    from: "2026-11-01",
+    to: "2026-11-30",
+  });
+  assert.deepEqual(widget.warnings, []);
+  assert.equal(widget.appliedCss(), "");
+});
+
+test("undo restores the previous grouping, then the chart's default", async () => {
+  const { graph, page } = chartPage();
+  const calls = [];
+  const history = [
+    chain(GROUP_BY_WEEK, GROUP_BY_MONTH, NOVEMBER),
+    chain(GROUP_BY_WEEK, GROUP_BY_MONTH),
+    chain(GROUP_BY_WEEK),
+    chain(),
+  ];
+  const rollbacks = () => calls.filter((call) => call.url.endsWith("/rollback")).length;
+  const widget = createWidget(pageFetch({ active: () => history[rollbacks()], calls }), {
+    projectId: "1",
+    page,
+  });
+  await settle();
+  assert.deepEqual(chartAttributes(graph), { scale: "month", from: "2026-11-01", to: "2026-11-30" });
+
+  await clickUndo(widget);
+  assert.deepEqual(chartAttributes(graph), { scale: "month", from: null, to: null });
+  await clickUndo(widget);
+  assert.deepEqual(chartAttributes(graph), { scale: "week", from: null, to: null });
+  await clickUndo(widget);
+  assert.deepEqual(chartAttributes(graph), { scale: null, from: null, to: null });
+});
+
+test("collapse all folds every group and undo expands them again", async () => {
+  const table = groupTable(["1", "2", "3"]);
+  const calls = [];
+  const rolledBack = () => calls.some((call) => call.url.endsWith("/rollback"));
+  const widget = createWidget(
+    pageFetch({
+      active: () => (rolledBack() ? chain() : chain(COLLAPSE_ALL)),
+      intent: approvedIntent(COLLAPSE_ALL, "Collapse all work-package hierarchies"),
+      calls,
+    }),
+    {
+      projectId: "1",
+      pathname: "/projects/demo/work_packages",
+      page: { [GROUP_HEADER]: table.rows },
+      pageSelectors: [GROUP_HEADER],
+    }
+  );
+  await settle();
+  assert.deepEqual(table.collapsedGroups(), ["1", "2", "3"]);
+
+  await clickUndo(widget);
+
+  assert.deepEqual(table.collapsedGroups(), []);
+  assert.deepEqual(table.clicks, ["1", "2", "3", "1", "2", "3"]);
+});
+
+test("an approved collapse all says it is done", async () => {
+  const table = groupTable(["1", "2"]);
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(COLLAPSE_ALL, "Collapse all work-package hierarchies") }),
+    {
+      projectId: "1",
+      pathname: "/projects/demo/work_packages",
+      page: { [GROUP_HEADER]: table.rows },
+      pageSelectors: [GROUP_HEADER],
+    }
+  );
+  await settle();
+
+  await submit(widget, "collapse all groups");
+
+  assert.deepEqual(table.collapsedGroups(), ["1", "2"]);
+  assert.ok(
+    messageTexts(widget).includes(
+      "Done: Collapse all work-package hierarchies (version 0d3c7a2e)."
+    )
+  );
+});
+
+test("groups are folded once the table renders after the page loads", async () => {
+  const table = groupTable(["1", "2"], { rendered: false });
+  const observers = [];
+  createWidget(pageFetch({ active: chain(COLLAPSE_ALL) }), {
+    projectId: "1",
+    page: { [GROUP_HEADER]: table.rows },
+    observers,
+  });
+  await settle();
+  assert.deepEqual(table.collapsedGroups(), []);
+  assert.equal(observers.length, 1);
+  assert.equal(observers[0].connected, true);
+
+  table.rendered = true;
+  observers[0].callback();
+
+  assert.deepEqual(table.collapsedGroups(), ["1", "2"]);
+  assert.equal(observers[0].connected, false);
+});
+
+test("a group opened by hand stays open when another change is applied", async () => {
+  const table = groupTable(["1", "2", "3"]);
+  const widget = createWidget(
+    pageFetch({ active: chain(COLLAPSE_ALL), intent: approvedIntent(HIDE_ASSIGNEE) }),
+    { projectId: "1", page: { [GROUP_HEADER]: table.rows } }
+  );
+  await settle();
+
+  table.toggleByHand("2");
+  await submit(widget, "hide the assignee column");
+
+  assert.deepEqual(table.collapsedGroups(), ["1", "3"]);
+});
+
+test("expand all after collapse all opens every group", async () => {
+  const table = groupTable(["1", "2"]);
+  const widget = createWidget(
+    pageFetch({ active: chain(COLLAPSE_ALL), intent: approvedIntent(EXPAND_ALL, "Expand all work-package hierarchies") }),
+    { projectId: "1", page: { [GROUP_HEADER]: table.rows } }
+  );
+  await settle();
+  assert.deepEqual(table.collapsedGroups(), ["1", "2"]);
+
+  await submit(widget, "expand all");
+
+  assert.deepEqual(table.collapsedGroups(), []);
+});
+
+test("a composite can group and limit the chart in one change", async () => {
+  const { graph, page } = chartPage();
+  const widget = createWidget(
+    pageFetch({
+      active: chain({ action: "composite", target: "view", value: [GROUP_BY_WEEK, NOVEMBER] }),
+    }),
+    { projectId: "1", page }
+  );
+  await settle();
+
+  assert.deepEqual(chartAttributes(graph), { scale: "week", from: "2026-11-01", to: "2026-11-30" });
+});
+
+test("unknown groupings, ranges and targets are not applied", async () => {
+  const { graph, page } = chartPage();
+  const table = groupTable(["1"]);
+  const widget = createWidget(
+    pageFetch({
+      active: chain(
+        { ...GROUP_BY_WEEK, value: "year" },
+        { ...GROUP_BY_WEEK, target: "#grids-widgets-news-box" },
+        { ...NOVEMBER, value: "last_century" },
+        { ...NOVEMBER, value: { from: "2026-12-01", to: "2026-11-01" } },
+        { ...COLLAPSE_ALL, value: true },
+        { ...EXPAND_ALL, target: "#main-menu" }
+      ),
+    }),
+    { projectId: "1", page: { ...page, [GROUP_HEADER]: table.rows } }
+  );
+  await settle();
+
+  assert.deepEqual(chartAttributes(graph), { scale: null, from: null, to: null });
+  assert.deepEqual(table.clicks, []);
+  assert.equal(widget.warnings.length, 1);
+  assert.equal(widget.warnings[0][1].length, 6);
 });

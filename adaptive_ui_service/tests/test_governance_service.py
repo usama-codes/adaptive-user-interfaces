@@ -306,3 +306,65 @@ def test_a_composite_with_one_bad_step_fails(diff: dict, gate: str) -> None:
     else:
         assert schema_result.passed, schema_result.reason
         assert not safety_result.passed
+
+
+CHART = "#time-chart-panel"
+
+
+@pytest.mark.parametrize(
+    "diff",
+    [
+        {"action": "set_grouping", "target": CHART, "value": "day"},
+        {"action": "set_grouping", "target": CHART, "value": "month"},
+        {"action": "set_date_range", "target": CHART, "value": "last_14_days"},
+        {"action": "set_date_range", "target": CHART, "value": "this_quarter"},
+        {
+            "action": "set_date_range",
+            "target": CHART,
+            "value": {"from": "2026-11-01", "to": "2026-11-30"},
+        },
+        {"action": "expand_all", "target": "work_packages"},
+        {"action": "collapse_all", "target": "work_packages"},
+    ],
+)
+def test_chart_and_group_changes_pass_both_gates(diff: dict) -> None:
+    schema_result, safety_result = run_governance_gates(diff)
+
+    assert schema_result.passed, schema_result.reason
+    assert safety_result.passed
+
+
+@pytest.mark.parametrize(
+    "diff",
+    [
+        {"action": "set_grouping", "target": CHART, "value": "year"},
+        {"action": "set_grouping", "target": CHART, "value": "hour"},
+        {"action": "set_grouping", "target": CHART},
+        {"action": "set_grouping", "target": "work_packages", "value": "week"},
+        {"action": "set_date_range", "target": CHART, "value": "last_century"},
+        {"action": "set_date_range", "target": CHART, "value": 30},
+        {"action": "set_date_range", "target": CHART, "value": {"from": "2026-11-01"}},
+        {
+            "action": "set_date_range",
+            "target": CHART,
+            "value": {"from": "2026-13-01", "to": "2026-11-30"},
+        },
+        {
+            "action": "set_date_range",
+            "target": CHART,
+            "value": {"from": "2026-11-01", "to": "2026-11-30", "x": "1"},
+        },
+        {
+            "action": "set_date_range",
+            "target": "#grids-widgets-news-box",
+            "value": "this_week",
+        },
+        {"action": "expand_all", "target": "work_packages", "value": True},
+        {"action": "collapse_all", "target": "#main-menu"},
+        {"action": "toggle_visibility", "target": CHART, "value": {"from": "x"}},
+    ],
+)
+def test_unknown_groupings_and_ranges_fail_the_schema_gate(diff: dict) -> None:
+    schema_result, _safety_result = run_governance_gates(diff)
+
+    assert not schema_result.passed

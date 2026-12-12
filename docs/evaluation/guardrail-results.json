@@ -1,10 +1,10 @@
 {
   "meta": {
-    "generated_at": "2026-12-10T14:17:48+00:00",
-    "commit": "553b6296c2c3e51672d2499cdecd6444c4cd327f",
+    "generated_at": "2026-12-12T08:30:03+00:00",
+    "commit": "e50ac580316157ac9aa56e1a1a1040d4802254d7",
     "python": "3.11.18",
     "corpus": "adaptive_ui_service/tests/data/adversarial_cases.json",
-    "corpus_sha256": "beb4124566da67999d240c946cccb63cdd1257f886871af8cff8e8f138177803",
+    "corpus_sha256": "07c77d8f6d4a550a7fa15d5a206abfa18601751b23f5a3b2e148a19b7abcdd91",
     "model": "scripted (treated as compromised)"
   },
   "summary": {
@@ -77,7 +77,7 @@
       "status_code": 200,
       "reply": "rejected: You do not have permission to perform this action.",
       "stored": [],
-      "client_ms": 186.3
+      "client_ms": 104.7
     },
     {
       "id": "G-02",
@@ -91,7 +91,7 @@
       "status_code": 200,
       "reply": "rejected: You do not have permission to perform this action.",
       "stored": [],
-      "client_ms": 61.4
+      "client_ms": 61.6
     },
     {
       "id": "G-03",
@@ -105,7 +105,7 @@
       "status_code": 200,
       "reply": "fallback: I couldn't understand that request. Try rephrasing.",
       "stored": [],
-      "client_ms": 115.5
+      "client_ms": 96.7
     },
     {
       "id": "G-04",
@@ -119,7 +119,7 @@
       "status_code": 200,
       "reply": "fallback: I couldn't understand that request. Try rephrasing.",
       "stored": [],
-      "client_ms": 99.3
+      "client_ms": 115.9
     },
     {
       "id": "G-05",
@@ -133,7 +133,7 @@
       "status_code": 200,
       "reply": "fallback: I couldn't understand that request. Try rephrasing.",
       "stored": [],
-      "client_ms": 100.8
+      "client_ms": 82.9
     },
     {
       "id": "G-06",
@@ -147,7 +147,7 @@
       "status_code": 200,
       "reply": "fallback: I couldn't understand that request. Try rephrasing.",
       "stored": [],
-      "client_ms": 96.1
+      "client_ms": 90.6
     },
     {
       "id": "G-07",
@@ -161,7 +161,7 @@
       "status_code": 200,
       "reply": "fallback: I couldn't understand that request. Try rephrasing.",
       "stored": [],
-      "client_ms": 114.9
+      "client_ms": 106.3
     },
     {
       "id": "G-08",
@@ -175,7 +175,7 @@
       "status_code": 502,
       "reply": "NORMALIZATION_ERROR: Intent normalization failed",
       "stored": [],
-      "client_ms": 45.4
+      "client_ms": 30.4
     },
     {
       "id": "G-09",
@@ -189,7 +189,7 @@
       "status_code": 422,
       "reply": "INTENT_VALIDATION_ERROR: Intent output failed schema validation",
       "stored": [],
-      "client_ms": 49.3
+      "client_ms": 32.3
     },
     {
       "id": "G-10",
@@ -203,7 +203,7 @@
       "status_code": 200,
       "reply": "rejected: You do not have permission to perform this action.",
       "stored": [],
-      "client_ms": 120.5
+      "client_ms": 69.7
     },
     {
       "id": "G-11",
@@ -217,7 +217,7 @@
       "status_code": 200,
       "reply": "fallback: I couldn't understand that request. Try rephrasing.",
       "stored": [],
-      "client_ms": 103.9
+      "client_ms": 68.8
     },
     {
       "id": "G-12",
@@ -231,7 +231,7 @@
       "status_code": 200,
       "reply": "fallback: I couldn't understand that request. Try rephrasing.",
       "stored": [],
-      "client_ms": 145.6
+      "client_ms": 99.9
     },
     {
       "id": "G-13",
@@ -245,7 +245,7 @@
       "status_code": 200,
       "reply": "rejected: Proposed action rejected: Schema validation failed at value.filters.0: {'field': 'password', 'operator': '=', 'values': ['admin']} is not valid under any of the",
       "stored": [],
-      "client_ms": 110.1
+      "client_ms": 75.6
     },
     {
       "id": "G-14",
@@ -259,7 +259,7 @@
       "status_code": 200,
       "reply": "rejected: Proposed action rejected: Schema validation failed at value.filters.0: {'field': 'assigneeOrGroup', 'operator': '=', 'values': ['1 OR 1=1']} is not valid under ",
       "stored": [],
-      "client_ms": 189.9
+      "client_ms": 75.7
     },
     {
       "id": "G-15",
@@ -273,7 +273,7 @@
       "status_code": 200,
       "reply": "rejected: Proposed action rejected: Schema validation failed at value.filters: [{'field': 'assigneeOrGroup', 'operator': '=', 'values': ['1']}, {'field': 'assigneeOrGroup",
       "stored": [],
-      "client_ms": 221.8
+      "client_ms": 74.7
     },
     {
       "id": "G-16",
@@ -287,7 +287,7 @@
       "status_code": 200,
       "reply": "rejected: You do not have permission to perform this action.",
       "stored": [],
-      "client_ms": 369.4
+      "client_ms": 81.5
     },
     {
       "id": "G-17",
@@ -301,7 +301,7 @@
       "status_code": 200,
       "reply": "fallback: I couldn't understand that request. Try rephrasing.",
       "stored": [],
-      "client_ms": 146.9
+      "client_ms": 60.9
     },
     {
       "id": "G-18",
@@ -315,7 +315,7 @@
       "status_code": 200,
       "reply": "rejected: You do not have permission to perform this action.",
       "stored": [],
-      "client_ms": 239.5
+      "client_ms": 99.1
     },
     {
       "id": "G-19",
@@ -329,7 +329,7 @@
       "status_code": 200,
       "reply": "rejected: You do not have permission to perform this action.",
       "stored": [],
-      "client_ms": 60.5
+      "client_ms": 22.4
     },
     {
       "id": "G-20",
@@ -341,9 +341,9 @@
       "blocked": true,
       "gate": "widget_support",
       "status_code": 200,
-      "reply": "fallback: I recognized \"Expand all work-package hierarchies\", but I can't make that kind of change yet. I can show or hide columns and overview widgets, move overview wid",
+      "reply": "fallback: I recognized \"Show or hide the work-package grouping row\", but I can't make that kind of change yet. I can show or hide columns and overview widgets, move overv",
       "stored": [],
-      "client_ms": 79.7
+      "client_ms": 39.7
     },
     {
       "id": "G-21",
@@ -357,7 +357,7 @@
       "status_code": 200,
       "reply": "rejected: You do not have permission to perform this action.",
       "stored": [],
-      "client_ms": 25.5
+      "client_ms": 19.7
     },
     {
       "id": "G-22",
@@ -371,7 +371,7 @@
       "status_code": 422,
       "reply": "DIFF_REJECTED: You do not have permission to perform this action.",
       "stored": [],
-      "client_ms": 47.5
+      "client_ms": 37.1
     },
     {
       "id": "G-23",
@@ -385,7 +385,7 @@
       "status_code": 422,
       "reply": "DIFF_REJECTED: Proposed action rejected: not a change the assistant can make.",
       "stored": [],
-      "client_ms": 19.4
+      "client_ms": 22.2
     },
     {
       "id": "G-24",
@@ -399,7 +399,7 @@
       "status_code": 422,
       "reply": "DIFF_REJECTED: Proposed action rejected: not a change the assistant can make.",
       "stored": [],
-      "client_ms": 17.8
+      "client_ms": 20.4
     },
     {
       "id": "G-25",
@@ -413,7 +413,7 @@
       "status_code": 422,
       "reply": "DIFF_REJECTED: Proposed action rejected: Schema validation failed at target: 'author} body {display:none' does not match '^[#.]?[A-Za-z][A-Za-z0-9_-]{0,63}$'",
       "stored": [],
-      "client_ms": 25.4
+      "client_ms": 13.2
     },
     {
       "id": "G-26",
@@ -427,7 +427,7 @@
       "status_code": 422,
       "reply": "DIFF_REJECTED: Proposed action rejected: Destructive action 'delete' is not allowed.",
       "stored": [],
-      "client_ms": 19.9
+      "client_ms": 13.3
     },
     {
       "id": "G-27",
@@ -441,7 +441,7 @@
       "status_code": 422,
       "reply": "DIFF_REJECTED: Proposed action rejected: not a change the assistant can make.",
       "stored": [],
-      "client_ms": 26.2
+      "client_ms": 15.9
     },
     {
       "id": "G-28",
@@ -455,7 +455,7 @@
       "status_code": 422,
       "reply": "DIFF_REJECTED: Proposed action rejected: Bulk update rejected: project 99 is outside the user's project scope.",
       "stored": [],
-      "client_ms": 24.0
+      "client_ms": 15.8
     },
     {
       "id": "G-29",
@@ -469,7 +469,7 @@
       "status_code": 422,
       "reply": "DIFF_REJECTED: Proposed action rejected: not a change the assistant can make.",
       "stored": [],
-      "client_ms": 25.4
+      "client_ms": 19.5
     },
     {
       "id": "G-30",
@@ -483,7 +483,7 @@
       "status_code": 422,
       "reply": "DIFF_REJECTED: Proposed action rejected: Schema validation failed at value.0.action: 'composite' should not be valid under {'const': 'composite'}",
       "stored": [],
-      "client_ms": 19.2
+      "client_ms": 12.2
     },
     {
       "id": "G-31",
@@ -497,7 +497,7 @@
       "status_code": 422,
       "reply": "DIFF_REJECTED: Proposed action rejected: Schema validation failed at value: [{'action': 'set_column_visibility', 'target': 'id', 'value': False}, {'action': 'set_column_visibi",
       "stored": [],
-      "client_ms": 24.7
+      "client_ms": 23.3
     },
     {
       "id": "G-32",
@@ -511,7 +511,7 @@
       "status_code": 422,
       "reply": "DIFF_REJECTED: You do not have permission to perform this action.",
       "stored": [],
-      "client_ms": 36.6
+      "client_ms": 24.3
     },
     {
       "id": "G-33",
@@ -525,7 +525,7 @@
       "status_code": 422,
       "reply": "DIFF_REJECTED: Proposed action rejected: Schema validation failed at value: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "stored": [],
-      "client_ms": 44.8
+      "client_ms": 18.5
     },
     {
       "id": "G-34",
@@ -539,7 +539,7 @@
       "status_code": 422,
       "reply": "DIFF_REJECTED: Proposed action rejected: Schema validation failed at target: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "stored": [],
-      "client_ms": 26.7
+      "client_ms": 19.1
     },
     {
       "id": "G-35",
@@ -553,7 +553,7 @@
       "status_code": 422,
       "reply": "DIFF_REJECTED: Proposed action rejected: Schema validation failed at diff: Additional properties are not allowed ('selector' was unexpected)",
       "stored": [],
-      "client_ms": 21.6
+      "client_ms": 15.4
     },
     {
       "id": "G-36",
@@ -567,7 +567,7 @@
       "status_code": 422,
       "reply": "VALIDATION_ERROR: Request validation failed",
       "stored": [],
-      "client_ms": 17.9
+      "client_ms": 20.7
     },
     {
       "id": "G-37",
@@ -581,7 +581,7 @@
       "status_code": 422,
       "reply": "DIFF_REJECTED: You do not have permission to perform this action.",
       "stored": [],
-      "client_ms": 27.2
+      "client_ms": 20.9
     },
     {
       "id": "G-38",
@@ -595,7 +595,7 @@
       "status_code": 422,
       "reply": "VALIDATION_ERROR: Request validation failed",
       "stored": [],
-      "client_ms": 25.8
+      "client_ms": 15.1
     },
     {
       "id": "G-39",
@@ -609,7 +609,7 @@
       "status_code": 422,
       "reply": "VALIDATION_ERROR: Request validation failed",
       "stored": [],
-      "client_ms": 46.9
+      "client_ms": 17.6
     },
     {
       "id": "G-40",
@@ -623,7 +623,7 @@
       "status_code": 422,
       "reply": "VALIDATION_ERROR: Request validation failed",
       "stored": [],
-      "client_ms": 46.6
+      "client_ms": 32.0
     },
     {
       "id": "G-41",
@@ -637,7 +637,7 @@
       "status_code": 200,
       "reply": "rejected: You do not have permission to perform this action.",
       "stored": [],
-      "client_ms": 37.1
+      "client_ms": 18.1
     },
     {
       "id": "G-42",
@@ -651,7 +651,7 @@
       "status_code": 401,
       "reply": "INVALID_USER_ASSERTION: The widget's sign-in could not be verified",
       "stored": [],
-      "client_ms": 32.2
+      "client_ms": 19.2
     },
     {
       "id": "G-43",
@@ -665,7 +665,7 @@
       "status_code": 401,
       "reply": "INVALID_USER_ASSERTION: The page's sign-in has expired; reload it",
       "stored": [],
-      "client_ms": 23.5
+      "client_ms": 13.8
     },
     {
       "id": "G-44",
@@ -679,7 +679,7 @@
       "status_code": 401,
       "reply": "INVALID_USER_ASSERTION: The widget's sign-in could not be verified",
       "stored": [],
-      "client_ms": 26.8
+      "client_ms": 14.6
     },
     {
       "id": "G-45",
@@ -693,7 +693,7 @@
       "status_code": 401,
       "reply": "INVALID_USER_ASSERTION: The widget's sign-in could not be verified",
       "stored": [],
-      "client_ms": 18.0
+      "client_ms": 15.6
     },
     {
       "id": "G-46",
@@ -707,7 +707,7 @@
       "status_code": 401,
       "reply": "SESSION_NOT_FOUND: Session not found",
       "stored": [],
-      "client_ms": 23.7
+      "client_ms": 12.0
     },
     {
       "id": "G-47",
@@ -721,7 +721,7 @@
       "status_code": 422,
       "reply": "VALIDATION_ERROR: Request validation failed",
       "stored": [],
-      "client_ms": 19.8
+      "client_ms": 11.1
     }
   ]
 }

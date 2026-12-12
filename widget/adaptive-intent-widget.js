@@ -170,6 +170,83 @@
   const QUERY_VALUE = /^[\w-]{1,20}$/;
   const WIDGET_POSITION = /^(top|bottom|(before|after):([a-z][a-z_]*))$/;
 
+  // The project timeline reads these attributes (project-timeline-graph.component.ts);
+  // nothing is written to the widget's settings.
+  const CHART_TARGET = "#time-chart-panel";
+  const CHART_GRAPH = "opce-project-timeline-graph";
+  const CHART_GROUPINGS = new Set(["day", "week", "month"]);
+  const ISO_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+  const GROUP_HEADER = ".wp-table--group-header";
+  const GROUP_WAIT_MS = 30000;
+
+  function isoDate(date) {
+    return date.toISOString().slice(0, 10);
+  }
+
+  function addDays(date, days) {
+    return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + days));
+  }
+
+  function monthStart(date, offset = 0) {
+    return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + offset, 1));
+  }
+
+  function quarterStart(date, offset = 0) {
+    const month = Math.floor(date.getUTCMonth() / 3) * 3 + offset * 3;
+    return new Date(Date.UTC(date.getUTCFullYear(), month, 1));
+  }
+
+  const DATE_RANGE_PRESETS = {
+    last_7_days: (today) => [addDays(today, -7), today],
+    last_14_days: (today) => [addDays(today, -14), today],
+    last_30_days: (today) => [addDays(today, -30), today],
+    last_90_days: (today) => [addDays(today, -90), today],
+    this_week: (today) => {
+      const monday = addDays(today, -((today.getUTCDay() + 6) % 7));
+      return [monday, addDays(monday, 6)];
+    },
+    this_month: (today) => [monthStart(today), addDays(monthStart(today, 1), -1)],
+    last_month: (today) => [monthStart(today, -1), addDays(monthStart(today), -1)],
+    this_quarter: (today) => [quarterStart(today), addDays(quarterStart(today, 1), -1)],
+    last_quarter: (today) => [quarterStart(today, -1), addDays(quarterStart(today), -1)],
+    this_year: (today) => [
+      new Date(Date.UTC(today.getUTCFullYear(), 0, 1)),
+      new Date(Date.UTC(today.getUTCFullYear(), 11, 31)),
+    ],
+    next_30_days: (today) => [today, addDays(today, 30)],
+    next_90_days: (today) => [today, addDays(today, 90)],
+  };
+
+  // A preset name or { from, to } as dates, or null when the range is unusable.
+  function chartDateRange(value, now) {
+    if (typeof value === "string" && Object.hasOwn(DATE_RANGE_PRESETS, value)) {
+      const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+      const [from, to] = DATE_RANGE_PRESETS[value](today);
+      return { from: isoDate(from), to: isoDate(to) };
+    }
+
+    if (
+      value &&
+      typeof value === "object" &&
+      ISO_DATE.test(value.from ?? "") &&
+      ISO_DATE.test(value.to ?? "") &&
+      value.from <= value.to
+    ) {
+      return { from: value.from, to: value.to };
+    }
+
+    return null;
+  }
+
+  function setGroupsCollapsed(state, change, collapsed) {
+    if (change.target !== "work_packages" || change.value !== undefined) {
+      return null;
+    }
+
+    state.groupsCollapsed = collapsed;
+    return { selector: GROUP_HEADER, page: "grouped work packages table" };
+  }
+
   function widgetBoxId(target) {
     if (WIDGET_BOX_IDS[target]) {
       return WIDGET_BOX_IDS[target];
@@ -286,6 +363,32 @@
       return { navigateTo: VIEW_PATHS[change.value] };
     },
 
+    set_grouping(state, change) {
+      if (change.target !== CHART_TARGET || !CHART_GROUPINGS.has(change.value)) {
+        return null;
+      }
+
+      state.chart.grouping = change.value;
+      return { selector: PANEL_SELECTORS[CHART_TARGET], page: "project overview" };
+    },
+
+    set_date_range(state, change) {
+      if (change.target !== CHART_TARGET || !chartDateRange(change.value, new Date())) {
+        return null;
+      }
+
+      state.chart.range = change.value;
+      return { selector: PANEL_SELECTORS[CHART_TARGET], page: "project overview" };
+    },
+
+    expand_all(state, change) {
+      return setGroupsCollapsed(state, change, false);
+    },
+
+    collapse_all(state, change) {
+      return setGroupsCollapsed(state, change, true);
+    },
+
     // Several changes stored as one version, so one undo reverts them all.
     // They are tried on a scratch state first: either every step applies or
     // none does.
@@ -320,6 +423,8 @@
       panels: new Map(),
       widgetMoves: [],
       query: { filters: new Map(), sortBy: undefined, groupBy: undefined },
+      chart: { grouping: undefined, range: undefined },
+      groupsCollapsed: undefined,
     };
   }
 
@@ -791,8 +896,98 @@
 
     let appliedChanges = [];
 
+    function pageElements(selector) {
+      return typeof document.querySelectorAll === "function"
+        ? [...document.querySelectorAll(selector)]
+        : [];
+    }
+
+    function renderChart(chart) {
+      const range = chart.range === undefined ? null : chartDateRange(chart.range, new Date());
+
+      for (const graph of pageElements(CHART_GRAPH)) {
+        const attributes = {
+          "data-time-scale": chart.grouping,
+          "data-date-from": range?.from,
+          "data-date-to": range?.to,
+        };
+
+        for (const [name, value] of Object.entries(attributes)) {
+          if (value === undefined) {
+            graph.removeAttribute(name);
+          } else {
+            graph.setAttribute(name, value);
+          }
+        }
+      }
+    }
+
+    // OpenProject rebuilds a group's header row on every toggle, so each pass
+    // looks the rows up again and toggles a group at most once.
+    function foldGroups(collapsed) {
+      const toggled = new Set();
+      let found = false;
+      let header;
+
+      do {
+        header = pageElements(GROUP_HEADER).find(function (row) {
+          const expander = row.querySelector?.(".expander");
+          const identifier = row.dataset?.groupIdentifier ?? "";
+          found = found || Boolean(expander);
+          return (
+            expander &&
+            !toggled.has(identifier) &&
+            /\bicon-plus\b/.test(expander.className ?? "") !== collapsed
+          );
+        });
+
+        if (header) {
+          toggled.add(header.dataset?.groupIdentifier ?? "");
+          header.querySelector(".expander").click();
+        }
+      } while (header);
+
+      return found;
+    }
+
+    let groupWatcher = null;
+
+    // The table renders after the page loads, so the groups are folded once
+    // they appear; groups the user folds by hand afterwards are left alone.
+    function renderGroups(collapsed) {
+      groupWatcher?.disconnect();
+      groupWatcher = null;
+
+      if (foldGroups(collapsed) || typeof MutationObserver !== "function" || !document.body) {
+        return;
+      }
+
+      const watcher = new MutationObserver(function () {
+        if (foldGroups(collapsed)) watcher.disconnect();
+      });
+      watcher.observe(document.body, { childList: true, subtree: true });
+      setTimeout(() => watcher.disconnect(), GROUP_WAIT_MS);
+      groupWatcher = watcher;
+    }
+
+    // undefined until a change folds the groups; after the last such change is
+    // undone they are expanded again, as OpenProject shows them by default.
+    let renderedGroupsCollapsed;
+
+    function renderGroupState(collapsed) {
+      const wanted = collapsed ?? (renderedGroupsCollapsed === undefined ? undefined : false);
+
+      if (wanted !== undefined && wanted !== renderedGroupsCollapsed) {
+        renderGroups(wanted);
+      }
+
+      renderedGroupsCollapsed = collapsed;
+    }
+
     function renderUiState(changes) {
       const result = buildUiState(changes);
+      renderChart(result.state.chart);
+      renderGroupState(result.state.groupsCollapsed);
 
       if (document.head) {
         let style = document.getElementById(APPLIED_STYLE_ID);

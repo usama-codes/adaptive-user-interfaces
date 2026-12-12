@@ -42,12 +42,7 @@ def test_the_manifest_entries_the_widget_cannot_apply() -> None:
 
     # Kept so retrieval still recognizes them; they are answered, never stored.
     assert unsupported == {
-        "time_chart_group_by_week",
-        "time_chart_group_by_month",
-        "time_chart_set_date_range",
         "view_toggle_grouping_row",
-        "view_expand_all_hierarchies",
-        "view_collapse_all_hierarchies",
         "column_manage_custom_fields",
         "widget_reorder_overview_sections",
         "widget_hide_inactive_modules",

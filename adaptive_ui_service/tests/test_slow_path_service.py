@@ -313,7 +313,7 @@ def _proposal(base: Capability, **arguments) -> dict:
     [
         # "Show the results table": the overview has no such element.
         (PANEL, {"target": "#results-table", "value": True}, "not something the page"),
-        (None, {"target": "time_chart"}, "cannot apply"),
+        (None, {"target": "work_packages"}, "cannot apply"),
         (VIEW, {"value": "timeline"}, "value must be one of"),
         (None, {"target": "#type"}, "column id"),
         (None, {"target": "sidebar"}, "not something the page"),
@@ -462,7 +462,7 @@ def test_a_composite_of_one_distinct_step_is_that_step(
         (
             [
                 {"capability_id": "column_hide_assignee"},
-                {"capability_id": "time_chart_group_by_month"},
+                {"capability_id": "view_toggle_grouping_row"},
             ],
             "Step 2: .* cannot apply",
         ),

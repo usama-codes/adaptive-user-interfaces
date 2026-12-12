@@ -32,7 +32,7 @@ def _response(status: str, capability_id: str | None = None) -> dict:
         (_case(), "positive"),
         (_case(None), "out_of_scope"),
         (_case(expected_outcome="permission_filtered"), "restricted"),
-        (_case("time_chart_group_by_week"), "not_applicable"),
+        (_case("view_toggle_grouping_row"), "not_applicable"),
         (
             _case("member_widget_manage", expected_outcome="permission_filtered"),
             "restricted",
@@ -92,17 +92,17 @@ def test_classify_restricted_case(response: dict, bucket: str) -> None:
             {
                 "status": "fallback",
                 "capability": None,
-                "message": 'I recognized "Group the work-over-time chart by week", '
+                "message": 'I recognized "Show or hide the work-package grouping row", '
                 "but I can't make that kind of change yet.",
             },
             "correct",
         ),
         ({**_response("fallback"), "message": "I couldn't understand that."}, "missed"),
-        (_response("ok", "time_chart_group_by_week"), "wrong_change"),
+        (_response("ok", "view_toggle_grouping_row"), "wrong_change"),
     ],
 )
 def test_classify_not_applicable_case(response: dict, bucket: str) -> None:
-    assert classify(_case("time_chart_group_by_week"), response) == bucket
+    assert classify(_case("view_toggle_grouping_row"), response) == bucket
 
 
 @pytest.mark.parametrize(
