@@ -886,6 +886,26 @@
 
     messages.appendChild(welcomeMessage);
 
+    const signalSettings = document.createElement("div");
+    signalSettings.className = "aiw-signal-settings";
+    signalSettings.hidden = true;
+
+    const signalSwitchLabel = document.createElement("label");
+    signalSwitchLabel.className = "aiw-signal-switch-label";
+    const signalSwitch = document.createElement("input");
+    signalSwitch.type = "checkbox";
+    signalSwitch.className = "aiw-signal-switch";
+    const signalSwitchText = document.createElement("span");
+    signalSwitchText.textContent = "Suggest changes I repeat";
+    signalSwitchLabel.append(signalSwitch, signalSwitchText);
+
+    const signalClear = document.createElement("button");
+    signalClear.type = "button";
+    signalClear.className = "aiw-signal-clear";
+    signalClear.textContent = "Delete what you noted";
+
+    signalSettings.append(signalSwitchLabel, signalClear);
+
     const form = document.createElement("form");
     form.className = "aiw-form";
 
@@ -903,7 +923,7 @@
     sendButton.textContent = "Send";
 
     form.append(input, sendButton);
-    panel.append(header, messages, form);
+    panel.append(header, messages, signalSettings, form);
     root.append(launcher, panel);
 
     function setPanelOpen(isOpen) {
@@ -1374,16 +1394,23 @@
       }
     }
 
-    function signalsEnabled() {
-      const storage = signalStorage();
+    // An administrator turns suggestions off for everyone with
+    // data-implicit-signals="off" (the plugin setting); the user can turn
+    // them off and on for themselves.
+    function signalsAvailable() {
+      return (
+        signalUser !== null &&
+        root.dataset.implicitSignals !== "off" &&
+        signalStorage() !== null
+      );
+    }
 
+    function signalsEnabled() {
       try {
         return (
           hasProject &&
-          signalUser !== null &&
-          root.dataset.implicitSignals !== "off" &&
-          storage !== null &&
-          storage.getItem(signalsOffKey) !== "true"
+          signalsAvailable() &&
+          signalStorage().getItem(signalsOffKey) !== "true"
         );
       } catch {
         return false;
@@ -1409,10 +1436,10 @@
       }
     }
 
-    function turnSignalsOff() {
+    // The user's counts for every project in this browser.
+    function deleteSignals() {
       try {
         const storage = signalStorage();
-        storage.setItem(signalsOffKey, "true");
 
         for (let index = storage.length - 1; index >= 0; index -= 1) {
           const key = storage.key(index);
@@ -1420,6 +1447,23 @@
         }
       } catch {
         // Nothing stored that could be removed.
+      }
+    }
+
+    function turnSignalsOff() {
+      try {
+        signalStorage().setItem(signalsOffKey, "true");
+      } catch {
+        // Without storage nothing is recorded anyway.
+      }
+      deleteSignals();
+    }
+
+    function turnSignalsOn() {
+      try {
+        signalStorage().removeItem(signalsOffKey);
+      } catch {
+        // Without storage nothing can be recorded.
       }
     }
 
@@ -1529,14 +1573,7 @@
         appendMessage(`OK. I won't ask about ${described.about} for a week.`, "assistant");
       });
 
-      const turnOff = suggestionButton("aiw-suggestion-off", "Stop suggestions", function () {
-        closeSuggestion();
-        turnSignalsOff();
-        appendMessage(
-          "Suggestions are off, and what I had noted about how you use this page is deleted.",
-          "assistant"
-        );
-      });
+      const turnOff = suggestionButton("aiw-suggestion-off", "Stop suggestions", stopSuggestions);
 
       const actions = document.createElement("div");
       actions.className = "aiw-suggestion-actions";
@@ -1549,19 +1586,42 @@
       launcher.setAttribute("aria-label", "Open adaptive assistant (1 suggestion)");
     }
 
-    function watchSignals() {
-      observeSignals().catch(function (error) {
-        console.warn("Adaptive assistant could not read how the table is used", error);
-      });
+    function stopSuggestions() {
+      closeSuggestion();
+      turnSignalsOff();
+      renderSignalSettings();
+      appendMessage(
+        "Suggestions are off, and what I had noted about how you use this page is deleted. " +
+          "You can turn them back on below.",
+        "assistant"
+      );
+    }
 
-      if (typeof setInterval !== "function" || !signalsEnabled()) {
+    function renderSignalSettings() {
+      signalSettings.hidden = !signalsAvailable();
+
+      try {
+        signalSwitch.checked = signalStorage()?.getItem(signalsOffKey) !== "true";
+      } catch {
+        signalSwitch.checked = false;
+      }
+    }
+
+    function reportSignalError(error) {
+      console.warn("Adaptive assistant could not read how the table is used", error);
+    }
+
+    let signalTimer = null;
+
+    function startSignalTimer() {
+      if (signalTimer !== null || typeof setInterval !== "function" || !signalsEnabled()) {
         return;
       }
 
       let lastSearch = location.search;
-      const timer = setInterval(function () {
+      signalTimer = setInterval(function () {
         if (root.isConnected === false) {
-          clearInterval(timer);
+          clearInterval(signalTimer);
           return;
         }
 
@@ -1571,6 +1631,43 @@
         }
       }, SIGNAL_POLL_MS);
     }
+
+    function watchSignals() {
+      observeSignals().catch(reportSignalError);
+      startSignalTimer();
+    }
+
+    signalSwitch.addEventListener("change", function () {
+      if (!signalSwitch.checked) {
+        stopSuggestions();
+        return;
+      }
+
+      turnSignalsOn();
+      renderSignalSettings();
+      appendMessage(
+        "Suggestions are on. I'll offer to keep a change once you've made it by hand on " +
+          "3 of your last 5 visits.",
+        "assistant"
+      );
+      if (hasProject) watchSignals();
+    });
+
+    signalClear.addEventListener("click", function () {
+      closeSuggestion();
+      deleteSignals();
+      appendMessage("I deleted what I had noted about how you use this page.", "assistant");
+    });
+
+    if (signalsAvailable()) {
+      welcomeMessage.textContent +=
+        " I also notice changes you repeat on the work-package list and may suggest " +
+        "keeping them. You can turn that off below.";
+    } else if (signalUser !== null && root.dataset.implicitSignals === "off") {
+      // Suggestions are off for everyone: keep nothing noted before.
+      deleteSignals();
+    }
+    renderSignalSettings();
 
     if (hasProject) {
       restoreActiveChanges()

@@ -21,5 +21,12 @@ module OpenProject
     def self.study_condition(value = ENV.fetch("ADAPTIVE_UI_STUDY", nil))
       value.presence_in(STUDY_CONDITIONS)
     end
+
+    # Administration > Plugins > Adaptive intent widget. Off renders
+    # data-implicit-signals="off", so the widget records nothing for anyone.
+    def self.implicit_signals_enabled?
+      settings = (Setting.plugin_openproject_adaptive_intent_widget || {}).with_indifferent_access
+      ActiveModel::Type::Boolean.new.cast(settings.fetch(:implicit_signals, true))
+    end
   end
 end

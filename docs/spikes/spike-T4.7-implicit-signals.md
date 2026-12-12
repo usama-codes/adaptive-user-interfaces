@@ -147,8 +147,8 @@ How the acceptance criterion holds:
 | Where? | Only in that browser. Nothing goes to the service or OpenProject until the user accepts. Then only the column id and two counts are sent. The service logs them with `channel: "implicit"` but keeps no signal history. |
 | For how long? | 30 days, rolling. Older visits are dropped on every visit. A snooze lasts 7 days. |
 | Shared computers | Keyed by the user id OpenProject signs into the page. Without a signed user, nothing is recorded. |
-| How is it turned off? | **Stop suggestions** on any suggestion deletes the user's signals for every project in that browser and records the opt-out. An administrator (or a later setting) can turn it off for everyone with `data-implicit-signals="off"` on the widget root. |
-| What's missing | A way to turn suggestions back on, a line in the welcome message saying the assistant notices repeated changes, and the opt-out following the user across browsers. All are in the Sprint 5 tasks. |
+| How is it turned off? | **Stop suggestions** on any suggestion, or the **Suggest changes I repeat** switch in the panel, deletes the user's signals for every project in that browser and records the opt-out; the switch turns it back on. **Delete what you noted** deletes the counts and keeps suggestions on. An administrator turns it off for everyone in Administration → Plugins → Adaptive intent widget, which renders `data-implicit-signals="off"` on the widget root. |
+| What's missing | The opt-out following the user across browsers. Turning suggestions back on (a switch in the panel), the welcome line and the administrator setting were added in T5.3. |
 
 Keeping the counts in the browser is a deliberate choice for this phase.
 Server-side storage would let suggestions follow the user across devices. It
@@ -258,7 +258,7 @@ browser and against a mocked OpenProject.
 |---|---|---|
 | S5-a | **Filter, sort and group signals.** Count `query_props.f`, `t` and `g` against the saved query the same way, and map them to the T4.3 `set_query` capabilities. Extend `implicit_signals` with one signal model per type. **Done in T5.2.** | M |
 | S5-b | **Column-added signal.** The opposite direction of the prototype → `column_show_*`. **Done in T5.2.** | S |
-| S5-c | **Settings and transparency.** A toggle in the chat panel to turn suggestions back on, and one line in the welcome message. Add a plugin setting that renders `data-implicit-signals="off"` so an administrator can disable it. | S |
+| S5-c | **Settings and transparency.** A toggle in the chat panel to turn suggestions back on, and one line in the welcome message. Add a plugin setting that renders `data-implicit-signals="off"` so an administrator can disable it. **Done in T5.3.** | S |
 | S5-d | **Measure it.** Log shown / accepted / not now / stop (counts only) and add acceptance rate to `docs/evaluation/`. Tune the 3-of-5 threshold from real data. | S |
 | S5-e | **Live end-to-end check.** A Playwright (or manual, scripted) run in OpenProject covering the demo script, including Undo. | S |
 | S5-f | **Decide on server-side storage.** Only if the user study asks for cross-device suggestions. It needs retention, deletion and a privacy-notice entry. | spike |

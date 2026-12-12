@@ -13,12 +13,15 @@ the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md
   <%= nonced_javascript_include_tag "study-recorder", defer: true %>
 <% end %>
 <% unless study_condition == "baseline" %>
-  <div
-    id="adaptive-intent-widget-root"
-    data-bff-base-url="<%= ENV.fetch("ADAPTIVE_UI_BFF_URL", "http://localhost:8000") %>"
-    data-project-id="<%= project&.id if project&.persisted? %>"
-    data-user-assertion="<%= OpenProject::AdaptiveIntentWidget::UserAssertion.for(User.current) %>">
-  </div>
+  <%= content_tag :div,
+                  "",
+                  id: "adaptive-intent-widget-root",
+                  data: {
+                    bff_base_url: ENV.fetch("ADAPTIVE_UI_BFF_URL", "http://localhost:8000"),
+                    project_id: (project.id if project&.persisted?).to_s,
+                    user_assertion: OpenProject::AdaptiveIntentWidget::UserAssertion.for(User.current).to_s,
+                    implicit_signals: ("off" unless OpenProject::AdaptiveIntentWidget.implicit_signals_enabled?)
+                  } %>
 
   <%= stylesheet_link_tag "adaptive-intent-widget", media: "all" %>
   <%= nonced_javascript_include_tag "adaptive-intent-widget", defer: true %>

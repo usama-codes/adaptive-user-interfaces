@@ -800,3 +800,21 @@ are the widget's `QUERY_OPERATORS` and values match `^[\w-]{1,20}$`. OpenProject
   is **Hide it** or **Show it** for columns and **Yes, every time** otherwise.
 - **Not now:** snoozes that signal for 7 days. **Stop suggestions:** deletes the
   user's signals for every project and sets `aiw-signals-off:<user_id>`.
+
+### Settings (T5.3)
+
+- **Administrator:** Administration → Plugins → Adaptive intent widget →
+  **Suggest changes users repeat** (`Setting.plugin_openproject_adaptive_intent_widget`,
+  key `implicit_signals`, on by default). Off renders `data-implicit-signals="off"`
+  on the widget root: the widget records nothing, deletes the counts it kept for
+  the signed user in that browser, and shows neither the settings nor the welcome
+  line.
+- **User:** when suggestions are available (signed user, not turned off by the
+  administrator), the panel shows **Suggest changes I repeat** and **Delete what
+  you noted** above the message box, and the welcome message ends with "I also
+  notice changes you repeat on the work-package list and may suggest keeping
+  them. You can turn that off below."
+  - Switching off does what **Stop suggestions** does. Switching on removes
+    `aiw-signals-off:<user_id>` and starts counting on the current page.
+  - **Delete what you noted** deletes the user's counts for every project in this
+    browser and closes an open suggestion; suggestions stay on.
