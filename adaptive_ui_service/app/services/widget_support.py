@@ -7,9 +7,9 @@
 """The changes the browser widget can apply.
 
 The governance gates accept more actions than the widget applies: the manifest
-still lists capabilities such as chart grouping, so retrieval recognizes them,
-but storing one would only make the widget answer "I can't apply that kind of
-change yet". Neither path stores a change outside this list.
+still lists capabilities such as reordering overview sections, so retrieval
+recognizes them, but storing one would only make the widget answer "I can't
+apply that kind of change yet". Neither path stores a change outside this list.
 """
 
 from __future__ import annotations
@@ -24,6 +24,10 @@ WIDGET_ACTIONS = frozenset(
         "move_widget",
         "set_query",
         "select_view",
+        "set_grouping",
+        "set_date_range",
+        "expand_all",
+        "collapse_all",
         # Several of the above, applied and undone together (T4.4).
         "composite",
     }
@@ -34,7 +38,8 @@ WIDGET_VIEWS = frozenset({"list", "gantt", "board", "calendar"})
 
 CAN_DO = (
     "I can show or hide columns and overview widgets, move overview widgets, "
-    "filter, sort or group the work packages, and switch views."
+    "filter, sort or group the work packages, expand or collapse their groups, "
+    "switch views, and group the project timeline or set its date range."
 )
 
 

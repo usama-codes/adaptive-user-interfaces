@@ -37,7 +37,7 @@ def test_every_change_the_widget_can_apply_is_offered_with_its_permissions() -> 
         {"action": "toggle_visibility", "target": "#main-menu", "value": False},
         {"action": "move_widget", "target": "sidebar", "value": "top"},
         {"action": "select_view", "target": "work_packages", "value": "admin"},
-        {"action": "set_grouping", "target": "#time-chart-panel", "value": "month"},
+        {"action": "toggle_grouping_row", "target": "work_packages", "value": True},
         {"action": "bulk_update", "target": "work_packages", "value": "closed"},
         {
             "action": "composite",

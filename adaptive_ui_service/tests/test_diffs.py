@@ -170,7 +170,7 @@ async def test_rejected_diff_stores_nothing(
     [
         {"action": "toggle_visibility", "target": "#main-menu", "value": False},
         {"action": "toggle_visibility", "target": "body", "value": False},
-        {"action": "set_grouping", "target": "#time-chart-panel", "value": "month"},
+        {"action": "toggle_grouping_row", "target": "work_packages", "value": True},
         {
             "action": "bulk_update",
             "target": "work_packages",

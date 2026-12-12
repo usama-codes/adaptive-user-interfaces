@@ -32,10 +32,14 @@ own markup:
   open, closed or every status, overdue, due this week or in the next 7 days,
   updated in the last 7 days; sort by due date, last update, creation date or
   priority; group by assignee, status, type, priority or version, or ungroup.
+- **Project timeline** (`set_grouping`, `set_date_range`, T5.1): group the
+  work-over-time chart by week or month, or limit it to the last 30 days.
+- **Grouped tables** (`expand_all`, `collapse_all`, T5.1): expand or collapse every
+  group of a grouped work-package table.
 
-The other 12 entries (chart grouping and date range, the grouping row, expanding and
-collapsing hierarchies, reordering overview sections, managing widgets, modules,
-custom fields and versions) use actions the widget cannot apply yet (T4.5). They stay
+The other 7 entries (the grouping row, reordering overview sections, managing
+widgets, modules, custom fields and versions) use actions the widget cannot apply
+yet (T4.5). They stay
 in the manifest so retrieval still recognizes them, but neither path stores them: the
 reply names the capability and says the assistant can't make that kind of change yet
 (see "Changes the widget can apply" below). Anything outside the manifest goes to the
@@ -159,7 +163,16 @@ fixed order, before OpenProject permissions are requested:
    64 characters) and a positive `project_id`, and rejects additional properties.
    A composite (T4.4) is `{"action": "composite", "target": "view", "value": [...]}`
    with 2 to 8 steps; each step must be a valid single change, and a step cannot be
-   a composite.
+   a composite. Some actions have their own rules (T5.1):
+
+   | `action` | `target` | `value` |
+   |---|---|---|
+   | `set_grouping` | `#time-chart-panel` | required: `day`, `week` or `month` |
+   | `set_date_range` | `#time-chart-panel` | required: a preset (`last_7_days`, `last_14_days`, `last_30_days`, `last_90_days`, `this_week`, `this_month`, `last_month`, `this_quarter`, `last_quarter`, `this_year`, `next_30_days`, `next_90_days`) or `{"from": "YYYY-MM-DD", "to": "YYYY-MM-DD"}` |
+   | `expand_all`, `collapse_all` | `work_packages` | none |
+
+   Only `set_query` and `set_date_range` take an object `value`. Any other grouping
+   or range is rejected here, not by the widget.
 2. **Gate 2 — Safety classification:** `classify_safety` rejects destructive
    actions (`delete`, `delete_all`, `destroy`, `remove`, `bulk_delete`), unknown
    action types, and `bulk_update` actions without a project scope or targeting
@@ -294,16 +307,17 @@ Status values:
 
 ### Changes the widget can apply (T4.5)
 
-The widget applies five actions: `set_column_visibility`, `toggle_visibility`,
-`move_widget`, `set_query` and `select_view` (`WIDGET_ACTIONS` in
+The widget applies nine actions: `set_column_visibility`, `toggle_visibility`,
+`move_widget`, `set_query`, `select_view` and, since T5.1, `set_grouping`,
+`set_date_range`, `expand_all` and `collapse_all` (`WIDGET_ACTIONS` in
 `app/services/widget_support.py`; a test keeps it in step with the widget's
 handlers). A change with any other action is never stored:
 
 - **Fast path:** a match with another action still goes through governance first, so
   a user without the permission gets `rejected`. Otherwise the response is
   `fallback`, and `message` names the capability and lists what the assistant can
-  do: *I recognized "Group the work-over-time chart by week", but I can't make that
-  kind of change yet. I can show or hide columns and overview widgets, …* The slow
+  do: *I recognized "Show or hide the work-package grouping row", but I can't make
+  that kind of change yet. I can show or hide columns and overview widgets, …* The slow
   path does not run, because the request was understood.
 - **Slow path:** see below. A proposal with another action is `fallback` too.
 
@@ -564,6 +578,9 @@ renders later.
 | `move_widget` | `project_summary`, `project_description`, `work_packages_graph`, or a widget key | `top` (also when missing), `bottom`, `before:<widget>`, `after:<widget>` | moves the widget there; moves are replayed in order | project overview |
 | `set_query` | `work_packages` | query change object (see "Query changes" below) | filters, sorts or groups the table | work packages table |
 | `select_view` | `work_packages` | `list`, `gantt`, `board`, `calendar` | navigates to that view with Turbo, once; not replayed on load; undo returns to the previous view (or the list) | any project page |
+| `set_grouping` | `#time-chart-panel` | `day`, `week`, `month` | sets the Project timeline's time scale (see "Project timeline and grouped tables") | project overview |
+| `set_date_range` | `#time-chart-panel` | a preset or `{"from", "to"}` | shows that period on the Project timeline | project overview |
+| `expand_all` / `collapse_all` | `work_packages` | none | expands or collapses every group of a grouped table | work packages table |
 | `composite` | `view` | a list of the changes above | applies every step in order, or none if any step can't be applied; a view switch in it opens that view, and the list picks up the query when it loads; one undo reverts it | each step's page |
 
 The last change to the same column, element or widget wins. Targets must be
@@ -619,6 +636,31 @@ OpenProject: the change lives in the diff store, per user, and Undo rebuilds the
 query without it. The slow path cannot change a `set_query` value, because its
 tools only accept plain values, but a composite view can combine the existing query
 capabilities (for example my work packages + overdue + sort by due date).
+
+### Project timeline and grouped tables (T5.1)
+
+Like every other change, these come only from the diff store, per user, and are
+replayed from `GET /diffs/active` on each page load. Nothing is written to
+OpenProject's saved queries or widget settings.
+
+- **Time scale and date range:** the widget sets `data-time-scale`,
+  `data-date-from` and `data-date-to` on the `opce-project-timeline-graph`
+  element. The component (`project-timeline-graph.component.ts`) watches them:
+  a scale fixes the axis to days, weeks or months, and a range sets the visible
+  window. With a scale but no range it shows about 4 weeks (day), 6 months (week)
+  or 2 years (month) around today. A preset is turned into dates on each load, so
+  `last_30_days` always ends today. When no change sets them any more, the
+  attributes are removed and the timeline goes back to its automatic scale and
+  first window.
+- **Expand and collapse:** the widget clicks the expander of every group header
+  that is in the wrong state. OpenProject rebuilds a header row on every toggle, so
+  the rows are looked up again before each click. If the table is not rendered
+  yet, it waits for it (up to 30 seconds). Only a change in the wanted state folds
+  the groups, so groups the user opens or closes by hand stay that way when another
+  change is applied.
+- **Undo:** the chain is rebuilt without the undone change, so the previous
+  grouping or range comes back, or the default. When the last expand or collapse
+  is undone, every group is expanded again, as OpenProject shows them by default.
 
 ### Widget positions (T4.2)
 

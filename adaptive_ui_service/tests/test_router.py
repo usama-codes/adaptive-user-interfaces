@@ -281,20 +281,20 @@ def test_route_prefers_the_model_choice_over_a_close_retrieval_hit(
 def test_a_change_the_widget_cannot_apply_is_explained_not_stored(
     capabilities: list[Capability],
 ) -> None:
-    group_by_month = capabilities[3]
-    retriever = StubRetriever([ScoredCapability(capability=group_by_month, score=0.95)])
+    grouping_row = capabilities[3]
+    retriever = StubRetriever([ScoredCapability(capability=grouping_row, score=0.95)])
     fast_path = FastPathService(retriever=retriever, threshold=0.80, candidate_k=10)
 
     decision = router.route(
-        {**VALID_INTENT, "target_capability_id": group_by_month.capability_id},
+        {**VALID_INTENT, "target_capability_id": grouping_row.capability_id},
         _viewer(),
         fast_path,
-        query_text="group the chart by month",
+        query_text="toggle the grouping row",
     )
 
     assert decision.status == "fallback"
     assert decision.capability is None
-    assert group_by_month.name in decision.message
+    assert grouping_row.name in decision.message
     assert "can't make that kind of change" in decision.message
     assert not router.wants_slow_path(decision)
 

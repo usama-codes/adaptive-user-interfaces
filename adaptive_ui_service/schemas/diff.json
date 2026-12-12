@@ -123,8 +123,25 @@
                 "$ref": "#/$defs/query_change"
               }
             }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "not": {
+                  "enum": [
+                    "set_query",
+                    "set_date_range"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "action"
+            ]
           },
-          "else": {
+          "then": {
             "properties": {
               "value": {
                 "type": [
@@ -134,6 +151,104 @@
                   "null"
                 ]
               }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "set_grouping"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "target": {
+                "const": "#time-chart-panel"
+              },
+              "value": {
+                "$ref": "#/$defs/chart_grouping"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "set_date_range"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "target": {
+                "const": "#time-chart-panel"
+              },
+              "value": {
+                "$ref": "#/$defs/date_range"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "expand_all"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "const": "work_packages"
+              }
+            },
+            "not": {
+              "required": [
+                "value"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "collapse_all"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "const": "work_packages"
+              }
+            },
+            "not": {
+              "required": [
+                "value"
+              ]
             }
           }
         }
@@ -362,6 +477,51 @@
                 "type": "string",
                 "pattern": "^[1-9][0-9]{0,9}$"
               }
+            }
+          }
+        }
+      ]
+    },
+    "chart_grouping": {
+      "enum": [
+        "day",
+        "week",
+        "month"
+      ]
+    },
+    "date_range": {
+      "oneOf": [
+        {
+          "enum": [
+            "last_7_days",
+            "last_14_days",
+            "last_30_days",
+            "last_90_days",
+            "this_week",
+            "this_month",
+            "last_month",
+            "this_quarter",
+            "last_quarter",
+            "this_year",
+            "next_30_days",
+            "next_90_days"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "to"
+          ],
+          "properties": {
+            "from": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+            },
+            "to": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
             }
           }
         }

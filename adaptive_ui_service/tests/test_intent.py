@@ -1136,7 +1136,7 @@ def test_no_stored_change_has_an_action_the_widget_cannot_apply(
             assert body["version_id"] is None
             assert "can't make that kind of change" in body["message"]
 
-    assert len(unsupported) == 12
+    assert len(unsupported) == 7
     assert len(stored_diffs) == len(manifest) - len(unsupported)
     assert {diff["payload"]["action"] for diff in stored_diffs} <= WIDGET_ACTIONS
     # Understood but not applicable: the slow path is not asked to approximate it.
@@ -1154,14 +1154,14 @@ def _slow_path_turns(*turns: httpx.Response) -> list[httpx.Response]:
 @pytest.mark.parametrize(
     ("raw_text", "turns"),
     [
-        # C-049: before T4.5 the chart's date range was stretched to this.
+        # Before T4.5 the slow path stretched an unsupported change to fit.
         (
-            "Change the project start date to January",
+            "Show the grouping row",
             [
                 _tool_calls_response(
                     (
                         "get_manifest_entry",
-                        {"capability_id": "time_chart_set_date_range"},
+                        {"capability_id": "view_toggle_grouping_row"},
                     )
                 )
             ],
@@ -1187,7 +1187,7 @@ def _slow_path_turns(*turns: httpx.Response) -> list[httpx.Response]:
             ],
         ),
     ],
-    ids=["C-049", "results-table"],
+    ids=["grouping-row", "results-table"],
 )
 def test_out_of_scope_slow_path_requests_store_nothing(
     pipeline_client,
