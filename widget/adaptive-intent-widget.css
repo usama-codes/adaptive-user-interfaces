@@ -187,6 +187,39 @@
   color: #ffffff;
 }
 
+#adaptive-intent-widget-root .aiw-signal-settings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid #d8dee4;
+  background: #ffffff;
+  color: #57606a;
+  font-size: 12px;
+}
+
+#adaptive-intent-widget-root .aiw-signal-settings[hidden] {
+  display: none;
+}
+
+#adaptive-intent-widget-root .aiw-signal-switch-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+#adaptive-intent-widget-root .aiw-signal-clear {
+  padding: 2px 8px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #24292f;
+  font-size: 12px;
+  cursor: pointer;
+}
+
 #adaptive-intent-widget-root .aiw-suggestion-button:disabled {
   opacity: 0.6;
   cursor: wait;

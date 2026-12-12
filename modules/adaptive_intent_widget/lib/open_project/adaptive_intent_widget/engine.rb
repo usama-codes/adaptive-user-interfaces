@@ -16,6 +16,10 @@ module OpenProject::AdaptiveIntentWidget
 
     register "openproject-adaptive_intent_widget",
              author_url: "https://www.openproject.org",
+             settings: {
+               default: { "implicit_signals" => true },
+               partial: "settings/openproject_adaptive_intent_widget"
+             },
              bundled: false
 
     initializer "openproject_adaptive_intent_widget.assets" do |app|

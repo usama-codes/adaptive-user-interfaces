@@ -1641,7 +1641,7 @@ function signalFetch({ calls = [], active = chain(), accepted } = {}) {
 
 async function visitTable(
   storage,
-  { columns = ["id", "subject", "status"], props, ...options } = {}
+  { columns = ["id", "subject", "status"], props, page = {}, ...options } = {}
 ) {
   const widget = createWidget(signalFetch(options), {
     projectId: "7",
@@ -1649,6 +1649,7 @@ async function visitTable(
     pathname: "/projects/demo/work_packages",
     search: tableWithProps(props ?? { c: columns }),
     storage,
+    ...page,
   });
   await settle();
   return widget;
@@ -1984,6 +1985,111 @@ test("columns counted by the T4.7 prototype keep counting", async () => {
     openSuggestion(widget).findByClass("aiw-suggestion-text").textContent,
     "You hid the Author column on 3 of your last 3 visits. Hide it for you?"
   );
+});
+
+// Signal settings (T5.3)
+
+const SIGNALS_OFF_KEY = "aiw-signals-off:31";
+
+function signalSettings(widget) {
+  const settings = widget.root.findByClass("aiw-signal-settings");
+  return {
+    settings,
+    toggle: widget.root.findByClass("aiw-signal-switch"),
+    clear: widget.root.findByClass("aiw-signal-clear"),
+  };
+}
+
+async function setSuggestions(widget, on) {
+  const { toggle } = signalSettings(widget);
+  toggle.checked = on;
+  await toggle.listeners.change();
+  await settle();
+}
+
+test("suggestions can be turned off and back on from the panel", async () => {
+  const storage = new FakeStorage();
+  await visitTable(storage);
+  const widget = await visitTable(storage);
+  assert.equal(signalSettings(widget).settings.hidden, false);
+  assert.equal(signalSettings(widget).toggle.checked, true);
+
+  await setSuggestions(widget, false);
+
+  assert.equal(storage.getItem(SIGNAL_KEY), null);
+  assert.equal(storage.getItem(SIGNALS_OFF_KEY), "true");
+  assert.ok(messageTexts(widget).at(-1).startsWith("Suggestions are off"));
+  await visitTable(storage);
+  assert.equal(storage.getItem(SIGNAL_KEY), null);
+
+  const again = await visitTable(storage);
+  assert.equal(signalSettings(again).toggle.checked, false);
+  await setSuggestions(again, true);
+
+  assert.equal(storage.getItem(SIGNALS_OFF_KEY), null);
+  assert.ok(messageTexts(again).at(-1).startsWith("Suggestions are on"));
+  assert.equal(JSON.parse(storage.getItem(SIGNAL_KEY)).visits.length, 1);
+  await visitTable(storage);
+  assert.ok(openSuggestion(await visitTable(storage)));
+});
+
+test("stop suggestions on a card also turns the panel switch off", async () => {
+  const storage = new FakeStorage();
+  await visitTable(storage);
+  await visitTable(storage);
+  const widget = await visitTable(storage);
+
+  await click(widget, "aiw-suggestion-off");
+
+  assert.equal(signalSettings(widget).toggle.checked, false);
+  assert.ok(messageTexts(widget).at(-1).endsWith("You can turn them back on below."));
+});
+
+test("delete what you noted removes the counts but keeps suggestions on", async () => {
+  const storage = new FakeStorage({ "aiw-signals:31:8": "{}", "aiw-signals:12:7": "{}" });
+  await visitTable(storage);
+  await visitTable(storage);
+  const widget = await visitTable(storage);
+  assert.ok(openSuggestion(widget));
+
+  await signalSettings(widget).clear.listeners.click();
+
+  assert.equal(storage.getItem(SIGNAL_KEY), null);
+  assert.equal(storage.getItem("aiw-signals:31:8"), null);
+  assert.equal(storage.getItem("aiw-signals:12:7"), "{}");
+  assert.equal(storage.getItem(SIGNALS_OFF_KEY), null);
+  assert.equal(signalSettings(widget).toggle.checked, true);
+  assert.equal(openSuggestion(widget), null);
+  assert.equal(messageTexts(widget).at(-1), "I deleted what I had noted about how you use this page.");
+});
+
+test("the welcome message says repeated changes are noticed only when they are", async () => {
+  const notice = "I also notice changes you repeat on the work-package list";
+  const signedIn = await visitTable(new FakeStorage());
+  const signedOut = await visitTable(new FakeStorage(), { page: { userAssertion: "" } });
+  const turnedOff = await visitTable(new FakeStorage(), { page: { implicitSignals: "off" } });
+
+  assert.ok(messageTexts(signedIn)[0].includes(notice));
+  assert.ok(messageTexts(signedIn)[0].endsWith("You can turn that off below."));
+  for (const widget of [signedOut, turnedOff]) {
+    assert.ok(!messageTexts(widget)[0].includes(notice));
+    assert.equal(signalSettings(widget).settings.hidden, true);
+  }
+});
+
+test("with suggestions off for everyone, nothing is counted and earlier counts are deleted", async () => {
+  const visits = [Date.now() - 2000, Date.now() - 1000];
+  const storage = new FakeStorage({
+    [SIGNAL_KEY]: JSON.stringify({ visits, seen: { "column_hidden:author": visits }, snoozed: {} }),
+    "aiw-signals:31:8": "{}",
+  });
+  const calls = [];
+
+  const widget = await visitTable(storage, { calls, page: { implicitSignals: "off" } });
+
+  assert.equal(storage.length, 0);
+  assert.equal(openSuggestion(widget), null);
+  assert.ok(calls.every((call) => !call.url.startsWith("/api/v3/")));
 });
 
 // Time chart and grouped tables (T5.1)
