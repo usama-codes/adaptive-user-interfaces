@@ -59,7 +59,10 @@ async def db_engine(migrated_database: None) -> AsyncIterator[AsyncEngine]:
     engine = create_async_engine(TEST_DATABASE_URL, poolclass=pool.NullPool)
     async with engine.begin() as connection:
         await connection.execute(
-            text("TRUNCATE audit_log, diffs, versions RESTART IDENTITY")
+            text(
+                "TRUNCATE audit_log, diffs, versions, suggestion_event_counts "
+                "RESTART IDENTITY"
+            )
         )
     yield engine
     await engine.dispose()

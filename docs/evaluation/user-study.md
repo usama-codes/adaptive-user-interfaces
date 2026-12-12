@@ -290,6 +290,15 @@ reported as exploratory.
   - Assistant outcomes (ok / fallback / rejected / error) and messages per task.
 - **Order and set:** we check that the first condition and the task set do not
   change the result (time ratio by group). A large effect is reported.
+- **Suggestions (secondary, T5.5):** in the assistant condition, the widget's
+  suggestions stay on. After each session, `scripts.report_suggestion_metrics`
+  gives the number shown and the acceptance rate per signal type:
+  accepted ÷ (accepted + not now + stopped). The not-now and stop rates are
+  reported next to it. Sessions are short, so few suggestions are expected. The
+  numbers are reported as descriptive, not tested, and are not used for
+  objectives 1–4. A task where the participant accepted a suggestion still
+  counts toward time and clicks. The facilitator notes it, so we can see
+  whether suggestions shortened the task.
 - **Exclusions:**
   - A session is excluded only for a technical failure that stopped a whole
     condition (the build or the service down for more than one task). The

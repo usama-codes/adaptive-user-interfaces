@@ -295,6 +295,31 @@ Objectives 1–4 (task time, clicks, success rate, SUS) are measured in a user
 study against plain OpenProject. The protocol, tasks and analysis plan are in
 [`user-study.md`](user-study.md), and the pilot in [`pilot-notes.md`](pilot-notes.md).
 
+## Implicit-signal suggestions (T5.5)
+
+The 3-of-5 rule for offering a suggestion (T4.7) was a guess. To tell whether
+suggestions help or annoy, the widget reports every suggestion it shows and
+how the user answers it (`POST /suggestions/events`, see the service
+`CONTRACTS.md`). Only counts per capability, signal type and outcome are
+stored.
+
+**Metric:** the acceptance rate per signal type is
+
+- `acceptance_rate` = accepted ÷ (accepted + not now + stopped), the main
+  number: how often a user who answered a suggestion took it;
+- `acceptance_per_shown` = accepted ÷ shown. An unanswered card is shown again
+  on the next visit, so this is lower;
+- `not_now_rate` and `stop_rate`, both out of answered. A high stop rate means
+  suggestions annoy.
+
+A signal type is worth keeping if its acceptance rate is at least 50% and its
+stop rate is under 10%, with at least 10 answered suggestions. Below that, we
+raise its threshold or drop it.
+
+**Results:** no data yet. The first numbers come from the user-study pilot
+(T5.6) and are added here as a table from the report. With no events, the
+report shows every count as 0 and every rate as `-`.
+
 ## Adversarial guardrails (T4.8)
 
 Objective 5 says no unsafe change reaches the user. The test corpus
@@ -438,3 +463,18 @@ TEST_DATABASE_URL=postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5433/ad
 ```
 
 It writes `docs/evaluation/composite-results.json`.
+
+### 7. Suggestion acceptance
+
+The counts are in the service's database, so the stack does not need to be
+running. Apply the migrations first (`alembic -c adaptive_ui_service/alembic.ini
+upgrade head`), then:
+
+```bash
+DATABASE_URL=postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5433/adaptive_ui \
+  .venv/bin/python -m scripts.report_suggestion_metrics \
+  --out docs/evaluation/suggestion-metrics.json
+```
+
+It prints one row per signal type and a total, and writes the full report (also
+per capability) as JSON.
