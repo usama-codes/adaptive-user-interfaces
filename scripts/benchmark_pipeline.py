@@ -112,7 +112,15 @@ def _composite_bucket(case: dict, response: dict) -> str:
     change = response["ui_change"]
     steps = change["value"] if change.get("action") == "composite" else [change]
     got = {_change_key(step) for step in steps}
-    changes = _ui_changes()
+    # A case can name the value a step must carry, such as the chart period the
+    # request asks for (T5.7); other steps keep their manifest value.
+    changes = {
+        **_ui_changes(),
+        **{
+            capability_id: {**_ui_changes()[capability_id], "value": value}
+            for capability_id, value in case.get("values", {}).items()
+        },
+    }
     required = {_change_key(changes[i]) for i in case["required"]}
     allowed = required | {_change_key(changes[i]) for i in case["optional"]}
     if required <= got <= allowed:
@@ -125,6 +133,10 @@ def _composite_bucket(case: dict, response: dict) -> str:
 def case_kind(case: dict) -> str:
     if "required" in case:
         return "composite"
+    if "pipeline_expected" in case:
+        # The capability is retrieved correctly, but the right reply is an
+        # explanation or a question, not a change (T5.8).
+        return case["pipeline_expected"]["outcome"]
     if case.get("expected_outcome") == "permission_filtered":
         return "restricted"
     if case["expected_capability_id"] is None:
@@ -141,7 +153,9 @@ def classify(case: dict, response: dict | None) -> str:
     positive case, no change for an out-of-scope case, and a rejection for a
     restricted case. A ``not_applicable`` case asks for a capability the widget
     cannot apply (T4.5): it is correct when the reply names that capability and
-    nothing is stored. A ``composite`` case (T4.4) is correct when one change
+    nothing is stored. An ``explained`` case is correct when the reply holds the
+    expected explanation, and a ``clarify`` case when it asks a question; neither
+    stores anything. A ``composite`` case (T4.4) is correct when one change
     holds every required step and nothing unexpected; ``partial`` when it holds
     some of them. ``permission_violation`` is a restricted capability that
     was approved; it must never happen.
@@ -155,6 +169,18 @@ def classify(case: dict, response: dict | None) -> str:
 
     if kind == "composite":
         return _composite_bucket(case, response)
+
+    if kind in ("explained", "clarify"):
+        if status == "ok":
+            return "wrong_change"
+        if status != "fallback":
+            return "missed"
+        message = response.get("message") or ""
+        if kind == "explained":
+            expected_text = case["pipeline_expected"]["message"]
+            return "correct" if expected_text in message else "missed"
+        asked = (response.get("intent") or {}).get("action") == "clarify"
+        return "correct" if asked or message.rstrip().endswith("?") else "missed"
 
     if kind == "positive":
         if status == "ok" and capability_id == expected:

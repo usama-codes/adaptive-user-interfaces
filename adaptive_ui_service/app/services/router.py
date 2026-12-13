@@ -24,6 +24,12 @@ from adaptive_ui_service.app.services.widget_support import (
 )
 
 SLOW_PATH_PLACEHOLDER_MESSAGE = "slow path not available yet"
+CLOSEST_SUGGESTION = (
+    'I couldn\'t make that exact change. The closest I can do is "{name}"; '
+    "ask for it if that is what you meant."
+)
+# Below this retrieval score a suggestion is more likely to confuse than help.
+SUGGESTION_MIN_SCORE = 0.6
 # "compose": the request needs several changes, which only the slow path builds.
 NON_EXECUTABLE_ACTIONS = frozenset({"clarify", "unsupported", "compose"})
 
@@ -31,7 +37,8 @@ NON_EXECUTABLE_ACTIONS = frozenset({"clarify", "unsupported", "compose"})
 # the model, so one confident match cannot take only part of it.
 _SEVERAL_CHANGES = re.compile(
     r"\b(and|then|plus|also|as well as)\b|[,;&+]|\b(mode|set ?up|layout|workspace)\b"
-    r"|\b(sorted|grouped|ordered|filtered) by\b",
+    # "grouped by month" is the chart's time scale, one change (T5.7).
+    r"|\b(sorted|grouped|ordered|filtered) by\b(?! (the )?(days?|weeks?|months?)\b)",
     re.IGNORECASE,
 )
 
@@ -97,6 +104,18 @@ def intent_for_capability(capability: Capability, confidence: float) -> dict:
     }
 
 
+def compose_intent(candidates: Sequence[ScoredCapability]) -> dict:
+    """The intent of a request the slow path composes without normalization
+    (T5.9). Its confidence is the best retrieval score."""
+    return {
+        "action": "compose",
+        "target_capability_id": None,
+        "destination": None,
+        "confidence": round(max((c.score for c in candidates), default=0.0), 4),
+        "clarification_question": None,
+    }
+
+
 def intent_for_match(candidate: ScoredCapability) -> dict:
     """Build the intent for a request matched by retrieval alone, without the
     language model."""
@@ -131,6 +150,34 @@ def route_proposal(
         intent=intent_for_capability(proposal, intent.get("confidence", 0.0)),
         capability=proposal,
         message=proposal.name,
+    )
+
+
+def closest_suggestion(
+    intent: dict, candidates: Sequence[ScoredCapability]
+) -> RouteDecision | None:
+    """A fallback that names the closest change the widget can apply, for a
+    slow-path proposal that was refused. Nothing is stored; the user can ask
+    for the named change. The model's own choice comes first when retrieval
+    found it."""
+    applicable = [
+        candidate.capability
+        for candidate in sorted(candidates, key=lambda c: c.score, reverse=True)
+        if candidate.score >= SUGGESTION_MIN_SCORE and applies(candidate.capability)
+    ]
+    if not applicable:
+        return None
+    chosen = intent.get("target_capability_id")
+    closest = next(
+        (c for c in applicable if c.capability_id == chosen),
+        applicable[0],
+    )
+    return RouteDecision(
+        status="fallback",
+        intent=intent,
+        capability=None,
+        message=CLOSEST_SUGGESTION.format(name=closest.name),
+        slow_path_allowed=False,
     )
 
 

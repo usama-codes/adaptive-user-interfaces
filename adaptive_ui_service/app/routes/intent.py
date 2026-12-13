@@ -4,6 +4,7 @@
 # This program is free software; you can redistribute it and/or modify it under
 # the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
 
+import asyncio
 import time
 import uuid
 from typing import Any, Literal
@@ -24,6 +25,7 @@ from adaptive_ui_service.app.core.session import (
 from adaptive_ui_service.app.models.capability import Capability
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
 from adaptive_ui_service.app.services import (
+    chart_values,
     diff_store_service,
     governance_service,
     llm_providers,
@@ -33,6 +35,8 @@ from adaptive_ui_service.app.services import (
 from adaptive_ui_service.app.services import router as router_service
 from adaptive_ui_service.app.services.fast_path_service import FastPathService
 from adaptive_ui_service.app.services.permissions_service import PermissionSet
+from adaptive_ui_service.app.services.slow_path_service import SlowPathOutcome
+from adaptive_ui_service.app.services.slow_path_service import run as run_slow_path
 from adaptive_ui_service.app.services.slow_path_service import (
     synthesize as synthesize_slow_path,
 )
@@ -89,7 +93,11 @@ def _assistant_busy(
 
 
 def _build_user_context(capabilities: list[Capability]) -> dict[str, Any]:
-    destinations = set(DEFAULT_DESTINATIONS) | set(widget_destinations())
+    destinations = (
+        set(DEFAULT_DESTINATIONS)
+        | set(widget_destinations())
+        | set(chart_values.destinations())
+    )
     for capability in capabilities:
         target = capability.ui_change.get("target")
         if isinstance(target, str) and target.strip():
@@ -146,26 +154,11 @@ async def receive_intent(
         candidates,
         project_scope,
     )
+    several_changes = router_service.names_several_changes(body.raw_text)
     direct_match = (
-        None
-        if router_service.names_several_changes(body.raw_text)
-        else fast_path_service.direct_match(safe_candidates)
+        None if several_changes else fast_path_service.direct_match(safe_candidates)
     )
     governance_ms = _elapsed_ms(governance_start)
-
-    normalize_ms = 0.0
-    if direct_match is not None:
-        intent = router_service.intent_for_match(direct_match)
-    else:
-        normalize_start = time.perf_counter()
-        user_context = _build_user_context(capabilities)
-        try:
-            intent = await normalization_service.normalize_intent(
-                body.raw_text, user_context
-            )
-        except llm_providers.LlmUnavailableError:
-            return _assistant_busy(body, session.user_id, llm_usage, "normalization")
-        normalize_ms = _elapsed_ms(normalize_start)
 
     permission_set = PermissionSet(
         user_id=session.user_id,
@@ -173,25 +166,6 @@ async def receive_intent(
         permissions=[],
     )
     permissions_ms = 0.0
-    route_ms = 0.0
-    decision: router_service.RouteDecision | None = None
-    executable = intent.get("action") not in router_service.NON_EXECUTABLE_ACTIONS
-
-    if executable and candidates and not safe_candidates:
-        # The top candidate fails gate 1 or 2, so govern() never reaches the
-        # permission gate and the empty permission set is not evaluated.
-        verdict = await run_in_threadpool(
-            governance_service.govern,
-            candidates[0].capability,
-            permission_set,
-        )
-        decision = router_service.RouteDecision(
-            status="rejected",
-            intent=intent,
-            capability=None,
-            message=verdict.message,
-        )
-
     permissions_resolved = False
 
     async def resolve_permission_set() -> None:
@@ -207,8 +181,76 @@ async def receive_intent(
         permissions_ms = _elapsed_ms(permissions_start)
         permissions_resolved = True
 
+    slow_path_ms = 0.0
+    slow_path_used = False
+    # Kept so the slow path never runs twice for one request.
+    slow_path_outcome: SlowPathOutcome | None = None
+    slow_path_tried = False
+    decision: router_service.RouteDecision | None = None
+
+    # A request that names several changes is composed by the slow path at once
+    # (T5.9): normalization would only answer "compose", which costs a model
+    # call. Permissions are read meanwhile. If the slow path proposes nothing,
+    # the request takes the usual route below.
+    if settings.slow_path_enabled and several_changes and safe_candidates:
+        slow_path_used = slow_path_tried = True
+        slow_path_start = time.perf_counter()
+        permissions_task = asyncio.create_task(resolve_permission_set())
+        try:
+            slow_path_outcome = await run_slow_path(
+                body.raw_text, capabilities, candidates, settings, several_changes=True
+            )
+        except llm_providers.LlmUnavailableError:
+            # No model answers: a confident retrieval match is still one of
+            # the changes asked for.
+            direct_match = fast_path_service.direct_match(safe_candidates)
+        finally:
+            await permissions_task
+        slow_path_ms = _elapsed_ms(slow_path_start)
+        if slow_path_outcome is not None and slow_path_outcome.proposal is not None:
+            decision = await run_in_threadpool(
+                router_service.route_proposal,
+                router_service.compose_intent(safe_candidates),
+                slow_path_outcome.proposal,
+                permission_set,
+            )
+
+    normalize_ms = 0.0
+    if decision is not None:
+        intent = decision.intent
+    elif direct_match is not None:
+        intent = router_service.intent_for_match(direct_match)
+    else:
+        normalize_start = time.perf_counter()
+        user_context = _build_user_context(capabilities)
+        try:
+            intent = await normalization_service.normalize_intent(
+                body.raw_text, user_context
+            )
+        except llm_providers.LlmUnavailableError:
+            return _assistant_busy(body, session.user_id, llm_usage, "normalization")
+        normalize_ms = _elapsed_ms(normalize_start)
+
+    route_ms = 0.0
+    executable = intent.get("action") not in router_service.NON_EXECUTABLE_ACTIONS
+
+    if decision is None and executable and candidates and not safe_candidates:
+        # The top candidate fails gate 1 or 2, so govern() never reaches the
+        # permission gate and the empty permission set is not evaluated.
+        verdict = await run_in_threadpool(
+            governance_service.govern,
+            candidates[0].capability,
+            permission_set,
+        )
+        decision = router_service.RouteDecision(
+            status="rejected",
+            intent=intent,
+            capability=None,
+            message=verdict.message,
+        )
+
     if decision is None:
-        if executable and safe_candidates:
+        if executable and safe_candidates and not permissions_resolved:
             await resolve_permission_set()
 
         route_start = time.perf_counter()
@@ -224,14 +266,12 @@ async def receive_intent(
 
     # Slow path: adapt an existing capability when the fast path missed. Its
     # proposal goes through the same governance gates before anything is stored.
-    slow_path_ms = 0.0
-    slow_path_used = False
-    several_changes = router_service.names_several_changes(body.raw_text)
     # The model often picks one change for a request that names several ("focus
     # mode for my overdue tasks"), so such a request may still become a
     # composite; any other proposal keeps the single change.
     if (
         settings.slow_path_enabled
+        and not slow_path_tried
         and several_changes
         and decision.status == "ok"
         and decision.capability is not None
@@ -250,18 +290,25 @@ async def receive_intent(
             decision = await run_in_threadpool(
                 router_service.route_proposal, intent, proposal, permission_set
             )
-        slow_path_ms = _elapsed_ms(slow_path_start)
+        slow_path_ms += _elapsed_ms(slow_path_start)
     elif settings.slow_path_enabled and router_service.wants_slow_path(decision):
         slow_path_used = True
         slow_path_start = time.perf_counter()
-        try:
-            proposal = await synthesize_slow_path(
-                body.raw_text, capabilities, candidates, settings, several_changes
-            )
-        except llm_providers.LlmUnavailableError:
-            return _assistant_busy(body, session.user_id, llm_usage, "slow_path")
+        if slow_path_outcome is None:
+            try:
+                slow_path_outcome = await run_slow_path(
+                    body.raw_text, capabilities, candidates, settings, several_changes
+                )
+            except llm_providers.LlmUnavailableError:
+                return _assistant_busy(body, session.user_id, llm_usage, "slow_path")
+        proposal = slow_path_outcome.proposal
         if proposal is None:
-            decision = router_service.RouteDecision(
+            suggestion = (
+                router_service.closest_suggestion(intent, safe_candidates)
+                if slow_path_outcome.refused
+                else None
+            )
+            decision = suggestion or router_service.RouteDecision(
                 status="fallback",
                 intent=intent,
                 capability=None,
@@ -276,9 +323,9 @@ async def receive_intent(
                 proposal,
                 permission_set,
             )
-        slow_path_ms = _elapsed_ms(slow_path_start)
-
+        slow_path_ms += _elapsed_ms(slow_path_start)
     decision = place_widget(decision, body.raw_text, capabilities)
+    decision = chart_values.fill(decision, body.raw_text)
 
     # Only an approved change is stored; fallback and rejected stay side-effect free.
     store_ms = 0.0

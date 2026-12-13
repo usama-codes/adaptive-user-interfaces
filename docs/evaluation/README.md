@@ -1,7 +1,8 @@
 # T3.9 — End-to-end tests and full-pipeline results
 
-This is the evidence behind the mid-defense numbers. Every number below comes
-from [`pipeline-results.json`](pipeline-results.json), which also holds every
+This is the evidence behind the mid-defense numbers. The table below is the T3.9
+run; the latest run (60 / 60) is in [Sprint 5 (T5.7–T5.9)](#sprint-5-t57t59), and
+[`pipeline-results.json`](pipeline-results.json) now holds that run, with every
 case's response, path, per-stage timings and provider warnings.
 
 ## Results at a glance
@@ -98,6 +99,7 @@ missing permission, for example:
 ### Open, for the team
 
 Fixed since this run:
+- **C-024, C-019, C-029:** T5.7 and T5.8; see [Sprint 5](#sprint-5-t57t59).
 - **C-002, C-033:** T4.6; see [Fast-path retrieval (T4.6)](#fast-path-retrieval-t46).
 - **C-049, "Show the results table":** T4.5; see [Slow-path scope (T4.5)](#slow-path-scope-t45).
 - **"need points on the table":** T4.1 adds the column.
@@ -288,6 +290,65 @@ C-001, C-002, C-004, C-013 and C-033 are now matched directly.
 **Every capability:** each of the 119 capability names was sent as a request.
 None is matched directly to another capability. Before, "Show work packages I
 created" went to `query_filter_assigned_to_me`; it now goes to the model.
+
+## Sprint 5 (T5.7–T5.9)
+
+Runs on 2026-12-13, `gemini-3.5-flash-lite` with `GEMINI_REASONING_EFFORT=low`,
+`FAST_PATH_THRESHOLD=0.80`, the slow path enabled. Main corpus with 4 s between
+cases, composites with 10 s.
+
+| Measure | T4.5 run (2026-12-10) | Now |
+|---|---:|---:|
+| Baseline 18 | 18 / 18 | **18 / 18** |
+| All 60 | 58 / 60 | **60 / 60** |
+| Composite views | 9 / 10 | **11 / 12** (two new cases) |
+| Permission violations | 0 | **0** |
+| Composite latency p50 / p95 | 4.7 / 9.3 s | **2.4 / 3.7 s** |
+| All 60, latency p50 / p95 | 101 / 4062 ms | 150 / 6317 ms |
+| Fast-path benchmark at 0.80 (correct / wrong / fallback / filtered) | 32 / 1 / 18 / 9 | 32 / 1 / 18 / 9 |
+
+What changed:
+
+- **T5.7, chart actions on both paths.** Since T5.1 the widget applies the chart's
+  time scale and date range and expand/collapse, so 8 corpus cases that used to be
+  `not_applicable` are now positive and all pass, including C-004, C-024 and
+  C-033. The scale or period named in the request is stored ("the last month"
+  stores `last_month`, "the past two weeks" `last_14_days`); see "Chart time scale
+  and period" in `adaptive_ui_service/CONTRACTS.md`. New capability
+  `time_chart_group_by_day`. Two composite cases: K-11 (period and day scale, the
+  period's value is checked) and K-12 (group by status and collapse).
+  `FAST_PATH_AGREEMENT_TOP_K` goes from 3 to 5: with five close time-chart
+  capabilities, "chart off" (C-023) had the model's right choice in 4th place and
+  fell to the slow path. "grouped by day/week/month" no longer counts as several
+  changes, so C-004 is matched directly again (190 ms instead of 7 s).
+- **T5.8, replies instead of misses.** A slow-path proposal that a check refuses
+  now gets a reply naming the closest capability. C-024 itself is now matched on
+  the fast path, because the slow path sees the time-chart capabilities. The
+  harness has two new kinds: `explained` (C-019, the sidebar reply) and `clarify`
+  (C-029, "put the summary somewhere else" now asks where).
+- **T5.9, latency.** A request that names several changes goes straight to the
+  slow path, without normalization, which only answered `"compose"`; permissions
+  are read at the same time. Composite requests spend 144 ms on average in
+  normalization instead of 2.8 s (only K-09 normalized, after the slow path
+  proposed nothing). `reasoning_effort: low` for Gemini cut a
+  normalization call's median from 3.2 s to 2.1 s in a 8-request comparison, with
+  the same answers. The widget shows "Working on it…" after 1 s.
+
+Per path (all 60): direct fast path p50 126 ms, fast path with the model 2.6 s,
+slow path 4.4 s. The p95 of all 60 is higher than in the T4.5 run because 8 cases
+that used to stop at "can't make that change" now reach the model or the slow path
+and apply the change.
+
+**Composite misses.** K-12 "Group my work packages by status and collapse all the
+groups" stored the grouping and the collapse but not the "assigned to me" filter
+(scored `partial`). In two extra runs of K-05 and K-12 with and without
+`reasoning_effort`, K-05 sometimes added a Gantt view to its "planning view" and
+K-12 sometimes dropped the filter or proposed nothing, with both settings, so this
+is the model's run-to-run variation, not the setting. The expand/collapse
+capabilities were named "hierarchies", but since T5.1 the widget folds groups, so
+the model sometimes found nothing for "collapse all the groups"; they are now named
+"groups". In the final run K-12 proposed both steps, but one run is not enough to
+say the rename fixed it.
 
 ## User study (T4.9)
 

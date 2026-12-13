@@ -169,3 +169,19 @@ def test_place_leaves_other_decisions_alone() -> None:
     assert (
         widget_placement.place(approved_hide, "to the sidebar", MOVES) is approved_hide
     )
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["put the summary somewhere else", "move the project summary elsewhere"],
+)
+def test_a_move_to_no_named_place_asks_where(text: str) -> None:
+    summary = _move("project_summary")
+
+    decision = widget_placement.place(_approved(summary), text, MOVES)
+
+    assert decision.status == "fallback"
+    assert decision.capability is None
+    assert decision.intent["action"] == "clarify"
+    assert decision.message.startswith("Where should the project_summary widget go?")
+    assert decision.intent["clarification_question"] == decision.message

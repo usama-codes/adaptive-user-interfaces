@@ -17,6 +17,9 @@ class LlmProvider(BaseModel):
     api_key: SecretStr
     model: str = Field(min_length=1)
     timeout: float | None = Field(default=None, gt=0)
+    # Sent as `reasoning_effort` when set. Less thinking answers sooner; only
+    # set it for a model that accepts the field (T5.9).
+    reasoning_effort: str | None = Field(default=None, min_length=1)
 
     @property
     def endpoint(self) -> str:

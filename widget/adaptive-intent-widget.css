@@ -25,6 +25,13 @@
   font-weight: 600;
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  touch-action: none;
+  user-select: none;
+}
+
+#adaptive-intent-widget-root .aiw-dragging {
+  cursor: grabbing;
+  opacity: 0.9;
 }
 
 #adaptive-intent-widget-root .aiw-launcher:hover,
@@ -63,6 +70,9 @@
   padding: 14px 16px;
   background: #1f6feb;
   color: #ffffff;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
 }
 
 #adaptive-intent-widget-root .aiw-header h2 {
@@ -92,7 +102,9 @@
 }
 
 #adaptive-intent-widget-root .aiw-undo:disabled {
-  opacity: 0.6;
+  border-color: rgba(255, 255, 255, 0.35);
+  color: rgba(255, 255, 255, 0.45);
+  background: transparent;
   cursor: not-allowed;
 }
 

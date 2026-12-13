@@ -44,6 +44,28 @@
     ]
   },
   {
+    "capability_id": "time_chart_group_by_day",
+    "name": "Group the work-over-time chart by day",
+    "description": "Display the work-over-time chart with daily grouping.",
+    "category": "time_charts",
+    "required_permissions": [
+      "view_project",
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_grouping",
+      "target": "#time-chart-panel",
+      "value": "day"
+    },
+    "examples": [
+      "group the chart by day",
+      "show the time chart daily",
+      "daily view of work over time",
+      "the chart grouped by day",
+      "timeline split into days"
+    ]
+  },
+  {
     "capability_id": "time_chart_group_by_week",
     "name": "Group the work-over-time chart by week",
     "description": "Display the work-over-time chart with weekly grouping.",
@@ -110,7 +132,10 @@
       "show this quarter in the time chart",
       "only recent weeks in the timeline chart",
       "show the chart for the last few weeks",
-      "the work chart for last month only"
+      "the work chart for last month only",
+      "show the last 7 days in the time chart",
+      "the work chart for this month",
+      "time chart for the last quarter"
     ]
   },
   {
@@ -215,8 +240,8 @@
   },
   {
     "capability_id": "view_expand_all_hierarchies",
-    "name": "Expand all work-package hierarchies",
-    "description": "Expand all parent and child work-package rows in the current view.",
+    "name": "Expand all groups in the work-package table",
+    "description": "Expand all groups and parent and child work-package rows in the current view.",
     "category": "view_toggles",
     "required_permissions": [
       "view_work_packages"
@@ -229,13 +254,15 @@
       "expand all",
       "expand all rows",
       "open every parent work package",
-      "show all child work packages"
+      "show all child work packages",
+      "expand all groups",
+      "open every group in the table"
     ]
   },
   {
     "capability_id": "view_collapse_all_hierarchies",
-    "name": "Collapse all work-package hierarchies",
-    "description": "Collapse all parent and child work-package rows in the current view.",
+    "name": "Collapse all groups in the work-package table",
+    "description": "Collapse all groups and parent and child work-package rows in the current view.",
     "category": "view_toggles",
     "required_permissions": [
       "view_work_packages"
@@ -248,7 +275,9 @@
       "collapse all",
       "collapse all rows",
       "close every parent work package",
-      "hide child work packages"
+      "hide child work packages",
+      "collapse all groups",
+      "fold every group in the table"
     ]
   },
   {

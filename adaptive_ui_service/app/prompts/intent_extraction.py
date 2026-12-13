@@ -19,6 +19,9 @@ gibberish or unintelligible, return "clarify" with confidence below 0.3 and null
 clarification_question. Use null for
 target_capability_id and destination when they do not apply, and null for
 clarification_question unless action is "clarify". Confidence must be between 0 and 1.
+For a change to the work-over-time chart, destination is the time scale ("day",
+"week", "month") or the period ("last_14_days", "last_month", "this_quarter", ...)
+the request names, or null when it names none.
 
 Examples:
 """

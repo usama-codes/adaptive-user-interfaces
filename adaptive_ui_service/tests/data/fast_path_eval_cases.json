@@ -187,7 +187,11 @@
       "expected_capability_id": "widget_move_project_summary",
       "permission_profile": "full",
       "category": "direct_paraphrase",
-      "origin": "additional"
+      "origin": "additional",
+      "pipeline_expected": {
+        "outcome": "explained",
+        "message": "no sidebar"
+      }
     },
     {
       "id": "C-020",
@@ -267,7 +271,10 @@
       "expected_capability_id": "widget_move_project_summary",
       "permission_profile": "full",
       "category": "colloquial_noisy",
-      "origin": "additional"
+      "origin": "additional",
+      "pipeline_expected": {
+        "outcome": "clarify"
+      }
     },
     {
       "id": "C-030",

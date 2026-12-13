@@ -30,6 +30,11 @@ NO_SUCH_AREA_MESSAGE = (
     'for example "move the news widget below the members widget".'
 )
 
+WHERE_QUESTION = (
+    "Where should the {widget} go? I can move it to the top or the bottom of the "
+    "overview, or above or below another widget."
+)
+
 # How people name each widget, longest first within a widget so "budget by
 # cost type" is not read as "budget".
 WIDGET_ALIASES: dict[str, tuple[str, ...]] = {
@@ -57,6 +62,9 @@ _NO_SUCH_AREA = re.compile(
     r"\b(side ?bar|side ?panel|secondary panel|right column|left column|"
     r"right side|left side|right-hand side|left-hand side)\b"
 )
+# "To another position" stays a move to the top: the authored baseline (C-018,
+# C-020) expects it.
+_VAGUE = re.compile(r"\b(somewhere else|elsewhere|out of the way)\b")
 _BOTTOM = re.compile(r"\b(bottom|end|last)\b")
 _TOP = re.compile(r"\b(top|start|first|beginning)\b")
 _BEFORE = r"(?:above|before|over|ahead of|on top of)"
@@ -162,6 +170,22 @@ def place(
     if position is None and isinstance(model_destination, str):
         if POSITION_PATTERN.match(model_destination):
             position = model_destination
+
+    if position is None and _VAGUE.search(" ".join(raw_text.lower().split())):
+        # "Somewhere else" names no place; guessing the top would surprise.
+        question = WHERE_QUESTION.format(
+            widget=capability.name.removeprefix("Move the ")
+        )
+        return RouteDecision(
+            status="fallback",
+            intent={
+                **decision.intent,
+                "action": "clarify",
+                "clarification_question": question,
+            },
+            capability=None,
+            message=question,
+        )
 
     # "move news below members" can retrieve the members move; the widget
     # named before "below" is the one that moves.

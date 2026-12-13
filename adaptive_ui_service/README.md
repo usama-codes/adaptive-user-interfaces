@@ -118,6 +118,12 @@ Fill these in `adaptive_ui_service/.env` (copied from `.env.example`):
      with the provider's name, and each request logs `llm_providers` in
      `intent_pipeline_completed`, so you can see when the second one is used.
 
+- `GEMINI_REASONING_EFFORT` (optional, default `low`): sent to Gemini as
+  `reasoning_effort`. With `low`, the median normalization call took about 2.1 s
+  instead of 3.2 s, with the same answers (T5.9). Empty sends nothing; `none` is
+  refused by Gemini 3.5. Another provider in `LLM_PROVIDERS` can set its own
+  `"reasoning_effort"`; leave it out for a model that does not accept the field.
+
 - `LLM_MAX_RETRIES`, `LLM_RETRY_BASE_SECONDS`, `LLM_RETRY_MAX_DELAY_SECONDS`,
   `LLM_RETRY_BUDGET_SECONDS` (optional): a `429` or `503` is retried on the same
   provider with exponential backoff and jitter (defaults `2`, `0.5`, `4`, `15`)

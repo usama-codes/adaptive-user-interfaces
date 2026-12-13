@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
     gemini_timeout: float = 30.0
+    # "low" cut Gemini 3.5 Flash-Lite's median latency by about a third with the same
+    # answers (T5.9); empty sends no reasoning_effort.
+    gemini_reasoning_effort: str | None = "low"
     # Fallback providers after GEMINI_*, as a JSON list of objects with name,
     # base_url, api_key, model and optional timeout. Tried in order.
     llm_providers: list[LlmProvider] = Field(default_factory=list)
@@ -50,7 +53,7 @@ class Settings(BaseSettings):
     fast_path_candidate_k: int = Field(default=10, ge=1)
     # A match below the threshold is still accepted when the language model chose
     # the same capability and retrieval ranks it in its top k with this score.
-    fast_path_agreement_top_k: int = Field(default=3, ge=0)
+    fast_path_agreement_top_k: int = Field(default=5, ge=0)
     fast_path_agreement_min_score: float = Field(default=0.5, ge=0.0, le=1.0)
     # Skip the language model when retrieval alone is confident: the top match
     # reaches the threshold and leads the runner-up by at least this margin.

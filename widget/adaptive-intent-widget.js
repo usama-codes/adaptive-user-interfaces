@@ -178,6 +178,13 @@
   const ISO_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
   const GROUP_HEADER = ".wp-table--group-header";
   const GROUP_WAIT_MS = 30000;
+  // A fast-path reply arrives in well under a second; a longer wait means the
+  // request went to the language model or the slow path (T5.9).
+  const WORKING_DELAY_MS = 1000;
+  const WORKING_MESSAGE = "Working on it…";
+  const DRAG_THRESHOLD_PX = 4;
+  const LAUNCHER_POSITION_KEY = "aiw-position:launcher";
+  const PANEL_POSITION_KEY = "aiw-position:panel";
 
   function isoDate(date) {
     return date.toISOString().slice(0, 10);
@@ -931,16 +938,143 @@
       launcher.setAttribute("aria-expanded", String(isOpen));
 
       if (isOpen) {
+        // A hidden panel has no size, so its saved place is checked on opening.
+        restorePosition(panel, PANEL_POSITION_KEY);
         input.focus();
       } else {
         launcher.focus();
       }
     }
 
+    function viewportSize() {
+      return {
+        width: globalThis.innerWidth ?? 0,
+        height: globalThis.innerHeight ?? 0,
+      };
+    }
+
+    function placeElement(element, left, top) {
+      const { width, height } = viewportSize();
+      const box = element.getBoundingClientRect?.();
+
+      if (!element.style || !box || width === 0 || height === 0) {
+        return null;
+      }
+
+      const x = Math.min(Math.max(0, left), Math.max(0, width - box.width));
+      const y = Math.min(Math.max(0, top), Math.max(0, height - box.height));
+      element.style.left = `${Math.round(x)}px`;
+      element.style.top = `${Math.round(y)}px`;
+      element.style.right = "auto";
+      element.style.bottom = "auto";
+      return { left: Math.round(x), top: Math.round(y) };
+    }
+
+    function savedPosition(key) {
+      try {
+        const position = JSON.parse(signalStorage()?.getItem(key) ?? "null");
+        return Number.isFinite(position?.left) && Number.isFinite(position?.top)
+          ? position
+          : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function restorePosition(element, key) {
+      const position = savedPosition(key);
+      if (position) placeElement(element, position.left, position.top);
+    }
+
+    function makeDraggable(element, handle, key) {
+      let drag = null;
+
+      handle.addEventListener("pointerdown", function (event) {
+        if (event.button !== 0 || (handle !== element && event.target?.closest?.("button"))) {
+          return;
+        }
+
+        const box = element.getBoundingClientRect?.();
+        if (!box) return;
+
+        delete handle.dataset.justDragged;
+        drag = {
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          offsetX: event.clientX - box.left,
+          offsetY: event.clientY - box.top,
+          moved: false,
+        };
+        handle.setPointerCapture?.(event.pointerId);
+      });
+
+      handle.addEventListener("pointermove", function (event) {
+        if (!drag || event.pointerId !== drag.pointerId) return;
+
+        // A press that moves less than this is still a click.
+        if (
+          !drag.moved &&
+          Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) <
+            DRAG_THRESHOLD_PX
+        ) {
+          return;
+        }
+
+        drag.moved = true;
+        element.classList?.add("aiw-dragging");
+        drag.position = placeElement(
+          element,
+          event.clientX - drag.offsetX,
+          event.clientY - drag.offsetY
+        );
+      });
+
+      function endDrag(event) {
+        if (!drag || event.pointerId !== drag.pointerId) return;
+
+        if (drag.moved) {
+          element.classList?.remove("aiw-dragging");
+          // The click that ends a drag of the launcher must not open the panel.
+          handle.dataset.justDragged = "true";
+
+          try {
+            if (drag.position) signalStorage()?.setItem(key, JSON.stringify(drag.position));
+          } catch {
+            // Storage blocked: the position lasts until the page changes.
+          }
+        }
+
+        drag = null;
+      }
+
+      handle.addEventListener("pointerup", endDrag);
+      handle.addEventListener("pointercancel", endDrag);
+      restorePosition(element, key);
+    }
+
+    makeDraggable(launcher, launcher, LAUNCHER_POSITION_KEY);
+    makeDraggable(panel, header, PANEL_POSITION_KEY);
+
+    globalThis.addEventListener?.("resize", function () {
+      restorePosition(launcher, LAUNCHER_POSITION_KEY);
+      if (!panel.hidden) restorePosition(panel, PANEL_POSITION_KEY);
+    });
+
+    // Undo is greyed out once there is no stored change left to revert. Until
+    // the first read of the history answers, it stays available.
+    let undoAvailable = true;
+
+    function setUndoAvailable(available) {
+      undoAvailable = available;
+      undoButton.disabled = !available || form.getAttribute("aria-busy") === "true";
+      undoButton.title = available ? "Undo the last change" : "Nothing to undo";
+    }
+
     function setBusy(isBusy) {
       input.disabled = isBusy;
       sendButton.disabled = isBusy;
-      undoButton.disabled = isBusy;
+      undoButton.disabled = isBusy || !undoAvailable;
 
       if (isBusy) {
         form.setAttribute("aria-busy", "true");
@@ -959,6 +1093,7 @@
       message.textContent = text;
       messages.appendChild(message);
       messages.scrollTop = messages.scrollHeight;
+      return message;
     }
 
     // Sends a request with the current session. If the session expired, a new
@@ -1295,6 +1430,7 @@
       }
 
       const active = await response.json();
+      setUndoAvailable(Boolean(active?.version_id));
       appliedChanges = Array.isArray(active?.diffs)
         ? active.diffs.map((diff) => diff.payload)
         : [];
@@ -1331,9 +1467,32 @@
       return true;
     }
 
+    // A chart setting changes nothing visible while the chart itself is
+    // hidden or has nothing to draw, so the reply says why.
+    function chartNote(change, state, elsewhere) {
+      const chartSetting = steps(change).some(
+        (step) => step?.action === "set_grouping" || step?.action === "set_date_range"
+      );
+
+      if (!chartSetting) {
+        return "";
+      }
+
+      if (state.panels.get(PANEL_SELECTORS[CHART_TARGET]) === false) {
+        return ' The work chart is hidden, so say "show the work over time chart" to see it.';
+      }
+
+      if (!elsewhere && pageElements(CHART_GRAPH).length === 0) {
+        return " The work chart has nothing to show yet: it draws the project's phases, milestones and sprints.";
+      }
+
+      return "";
+    }
+
     async function applyApprovedChange(change, versionId, description) {
       appliedChanges = appliedChanges.concat([change]);
-      const { latest } = renderUiState(appliedChanges);
+      if (versionId) setUndoAvailable(true);
+      const { latest, state } = renderUiState(appliedChanges);
       const version = versionId ? ` (version ${versionId.slice(0, 8)})` : "";
 
       if (!latest) {
@@ -1377,7 +1536,7 @@
       const where = isOnPage(latest.selector)
         ? ""
         : ` You'll see it on the ${latest.page}.`;
-      return `Done: ${description}${version}.${where}`;
+      return `Done: ${description}${version}.${where}${chartNote(change, state, where)}`;
     }
 
     // The user id OpenProject signed, so two people sharing a browser never
@@ -1729,6 +1888,7 @@
 
     function displayUndoResult(result) {
       if (result.status === "nothing") {
+        setUndoAvailable(false);
         appendMessage("There's nothing to undo.", "assistant");
         return;
       }
@@ -1832,6 +1992,11 @@
     }
 
     launcher.addEventListener("click", function () {
+      if (launcher.dataset.justDragged) {
+        delete launcher.dataset.justDragged;
+        return;
+      }
+
       setPanelOpen(true);
     });
 
@@ -1852,6 +2017,11 @@
       input.value = "";
       setBusy(true);
       sendButton.textContent = "Sending…";
+      let working = null;
+      const workingTimer = setTimeout(function () {
+        working = appendMessage(WORKING_MESSAGE, "assistant");
+        working.className += " aiw-working";
+      }, WORKING_DELAY_MS);
 
       try {
         const result = await submitIntent(message);
@@ -1862,6 +2032,8 @@
         appendMessage(getUserFriendlyError(error), "assistant");
         input.value = message;
       } finally {
+        clearTimeout(workingTimer);
+        working?.remove();
         setBusy(false);
         sendButton.textContent = "Send";
         input.focus();

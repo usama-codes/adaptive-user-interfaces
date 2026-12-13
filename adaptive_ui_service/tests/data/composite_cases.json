@@ -1,5 +1,5 @@
 {
-  "description": "Requests that need several changes at once (T4.4). A case is correct when the response is one change whose steps include every `required` capability's ui_change and nothing outside `required` and `optional`.",
+  "description": "Requests that need several changes at once (T4.4). A case is correct when the response is one change whose steps include every `required` capability's ui_change and nothing outside `required` and `optional`. A case may give `values`: the value a step must carry, by capability id (T5.7).",
   "permission_profiles": {
     "full": [
       "view_project",
@@ -140,6 +140,34 @@
       ],
       "permission_profile": "full",
       "origin": "composite_t44"
+    },
+    {
+      "id": "K-11",
+      "text": "Focus the work chart on the last two weeks, day by day",
+      "required": [
+        "time_chart_set_date_range",
+        "time_chart_group_by_day"
+      ],
+      "optional": [
+        "time_chart_show_hide"
+      ],
+      "values": {
+        "time_chart_set_date_range": "last_14_days"
+      },
+      "permission_profile": "full",
+      "origin": "composite_t57"
+    },
+    {
+      "id": "K-12",
+      "text": "Group my work packages by status and collapse all the groups",
+      "required": [
+        "query_filter_assigned_to_me",
+        "query_group_status",
+        "view_collapse_all_hierarchies"
+      ],
+      "optional": [],
+      "permission_profile": "full",
+      "origin": "composite_t57"
     }
   ]
 }
