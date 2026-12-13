@@ -645,3 +645,36 @@ async def test_a_held_change_is_kept_when_the_model_does_not_compose(
     assert proposal is not None
     assert proposal.capability_id == "synthesized_column_hide_assignee_type"
     assert len(scripted.requests) == 3
+
+
+def test_chart_values_must_be_ones_the_widget_knows() -> None:
+    date_range = Capability(
+        capability_id="time_chart_set_date_range",
+        name="Set the work-over-time chart date range",
+        description="Limit the work-over-time chart to a period.",
+        category="time_charts",
+        required_permissions=["view_project", "view_work_packages"],
+        ui_change={
+            "action": "set_date_range",
+            "target": "#time-chart-panel",
+            "value": "last_30_days",
+        },
+    )
+    manifest = {date_range.capability_id: date_range}
+    arguments = {
+        "base_capability_id": date_range.capability_id,
+        "name": "Last two weeks",
+        "description": "Show the last two weeks on the chart.",
+        "target": "#time-chart-panel",
+        "value": "last_14_days",
+    }
+
+    proposal = slow_path_service.build_proposal(
+        arguments, manifest, {date_range.capability_id}
+    )
+    assert proposal.ui_change["value"] == "last_14_days"
+
+    with pytest.raises(slow_path_service.ProposalError, match="last_7_days"):
+        slow_path_service.build_proposal(
+            {**arguments, "value": "weekly"}, manifest, {date_range.capability_id}
+        )

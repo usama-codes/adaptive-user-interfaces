@@ -172,6 +172,32 @@ async def test_rate_limited_provider_is_skipped_until_it_recovers(
 
 @pytest.mark.asyncio
 @respx.mock
+async def test_reasoning_effort_is_sent_only_to_providers_that_set_it(
+    use_settings,
+) -> None:
+    use_settings()
+    gemini = respx.post(GEMINI_URL).mock(return_value=httpx.Response(503))
+    groq = respx.post(GROQ_URL).mock(return_value=_ok())
+
+    assert await _normalize() == INTENT
+
+    assert json.loads(gemini.calls[0].request.content)["reasoning_effort"] == "low"
+    assert "reasoning_effort" not in json.loads(groq.calls[0].request.content)
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_an_empty_gemini_reasoning_effort_sends_none(use_settings) -> None:
+    use_settings(gemini_reasoning_effort="")
+    gemini = respx.post(GEMINI_URL).mock(return_value=_ok())
+
+    assert await _normalize() == INTENT
+
+    assert "reasoning_effort" not in json.loads(gemini.calls[0].request.content)
+
+
+@pytest.mark.asyncio
+@respx.mock
 async def test_bad_request_moves_on_without_resting(use_settings) -> None:
     use_settings()
     gemini = respx.post(GEMINI_URL).mock(return_value=httpx.Response(400))

@@ -351,8 +351,10 @@ def test_a_compose_intent_goes_to_the_slow_path(capabilities: list[Capability]) 
         ("Hide the Status column", False),
         ("Switch work packages to Gantt view", False),
         ("show my open work packages sorted by due date", True),
-        # Costs one model call; the model still picks the single grouping.
-        ("Display the timeline grouped by month", True),
+        # The chart's time scale is one change (T5.7).
+        ("Display the timeline grouped by month", False),
+        ("Show the chart grouped by week instead of month", False),
+        ("show closed work packages grouped by version", True),
         ("Group the work chart by week", False),
         ("Move the project summary widget to the bottom", False),
     ],

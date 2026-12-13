@@ -113,6 +113,7 @@ function createWidget(
     dispatched,
     page = {},
     observers = [],
+    timers = {},
   } = {}
 ) {
   const root = new FakeElement("div");
@@ -176,7 +177,8 @@ function createWidget(
         this.connected = false;
       }
     },
-    setTimeout: () => 0,
+    setTimeout: timers.setTimeout ?? (() => 0),
+    clearTimeout: timers.clearTimeout ?? (() => {}),
   });
 
   return {
@@ -412,6 +414,42 @@ test("input and send button remain disabled while intent is in flight", async ()
   assert.equal(widget.sendButton.disabled, false);
   assert.equal(widget.sendButton.textContent, "Send");
   assert.equal(widget.form.getAttribute("aria-busy"), null);
+});
+
+test("a slow reply shows that the assistant is working, then removes it", async () => {
+  let releaseIntent;
+  const intentPending = new Promise((resolve) => {
+    releaseIntent = resolve;
+  });
+  const scheduled = [];
+  const cleared = [];
+  const widget = createWidget(
+    async (url) => {
+      if (url.endsWith("/session")) return sessionResponse();
+      return intentPending;
+    },
+    {
+      timers: {
+        setTimeout: (callback, delay) => scheduled.push({ callback, delay }),
+        clearTimeout: (id) => cleared.push(id),
+      },
+    }
+  );
+
+  const submission = submit(widget);
+  await new Promise((resolve) => setImmediate(resolve));
+
+  const working = scheduled.find((timer) => timer.delay === 1000);
+  assert.ok(working, "a working timer is scheduled");
+  working.callback();
+  const bubble = widget.messages.findByClass("aiw-working");
+  assert.equal(bubble.textContent, "Working on it…");
+
+  releaseIntent(intentResponse("fallback", { message: "Please rephrase your request." }));
+  await submission;
+
+  assert.equal(bubble.removed, true);
+  assert.equal(cleared.length, 1);
 });
 
 test("a second 401 does not trigger another session refresh", async () => {

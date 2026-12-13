@@ -284,12 +284,19 @@ Status values:
      `intent` is built from the match (`confidence` is the retrieval score).
      `FAST_PATH_SKIP_LLM=false` turns this off. A request that names several
      changes (it has "and", "then", "plus", "also", a comma, `;`, `&` or `+`, the
-     words "mode", "set up" or "layout", or "sorted/grouped/ordered/filtered by")
-     always goes to the model, so one confident match cannot take only part of it
-     (T4.4). If the model still picks a single change for such a request, the slow
-     path is asked for a composite; only a composite replaces the single change.
+     words "mode", "set up" or "layout", or "sorted/grouped/ordered/filtered by"
+     other than "grouped by day/week/month", the chart's time scale) is never matched
+     directly, so one confident match cannot take only part of it (T4.4). Since T5.9
+     the slow path composes such a request at once, without normalization (which
+     would only answer `"compose"`), while the user's permissions are read; its
+     `intent` is `{"action": "compose", "target_capability_id": null, ...}` with
+     the best retrieval score as `confidence`, then the proposal's own intent. If
+     it proposes nothing, the request goes on to step 3 and the slow path is not
+     run again. If no provider answers it, a confident direct match (step 2) is
+     still used, or else the assistant is busy.
   3. Otherwise the model normalizes the request. Its `target_capability_id` is
-     used when it is among the top `FAST_PATH_AGREEMENT_TOP_K` (3) candidates
+     used when it is among the top `FAST_PATH_AGREEMENT_TOP_K` (5, was 3 before
+     T5.7 added more close time-chart capabilities) candidates
      with a score of at least `FAST_PATH_AGREEMENT_MIN_SCORE` (0.5); if not, a
      top match at or above the threshold is used.
   4. If that finds nothing, the slow path runs (see below), unless the model asked a
@@ -305,9 +312,9 @@ Status values:
   providers (T5.4), the response is `fallback` with `message`
   `"The assistant is busy right now. Try again in a moment."` and `intent`
   `{"action": "unsupported", "target_capability_id": null, "destination": null,
-  "confidence": 0.0, "clarification_question": null}`. Nothing is stored. If the
-  fast path already found a single change and only the composite check on the slow
-  path is busy, that single change is kept.
+  "confidence": 0.0, "clarification_question": null}`. Nothing is stored. If a
+  request names several changes and only the slow path is busy, a confident direct
+  match is kept (T5.9).
 - `rejected`: governance rejected the proposal (every candidate failed gate 1 or 2,
   or the confident match or a slow-path proposal failed a gate); `capability` is
   `null`, the forbidden capability is never exposed, and nothing is stored.
@@ -380,12 +387,21 @@ What it may propose (T4.5):
   - `move_widget`: a widget the overview has.
 
   So it cannot invent an element such as a "results table". `select_view` values must
-  be `list`, `gantt`, `board` or `calendar`.
+  be `list`, `gantt`, `board` or `calendar`; `set_grouping` values `day`, `week` or
+  `month`; `set_date_range` values one of the presets (T5.7).
 - **Data edits:** the prompt says changing project data (dates, names, fields,
   members, roles, settings, modules, creating or deleting anything) is out of scope,
   and the model must call no tool rather than stretch a capability to approximate it.
 
 An out-of-scope request gets the standard `fallback` and nothing is stored.
+
+When the model did propose a change but a check refused it (for example a made-up
+`#time-chart-panel-weekly`), and it then gives up, the `fallback` names the closest
+retrieved capability the widget can apply instead (T5.8): *I couldn't make that
+exact change. The closest I can do is "Group the work-over-time chart by week"; ask
+for it if that is what you meant.* The model's own `target_capability_id` is
+preferred when retrieval found it. Only candidates scoring at least 0.6 are named;
+otherwise the reply is the standard fallback. Nothing is stored either way.
 
 An invalid tool call is sent back to the model with the reason. The loop ends after
 `SLOW_PATH_MAX_RETRIES` (default `3`) retries, `SLOW_PATH_MAX_TURNS` (default `6`)
@@ -575,6 +591,11 @@ applies UI changes (T3.7) listens for it and re-applies `GET /diffs/active`.
 
 ## Widget applies changes (T3.7)
 
+While a request is in flight the send button reads "Sending…". If no reply has
+come after 1 second, which in practice means the request went to the language
+model or the slow path, an assistant message "Working on it…" (class
+`aiw-working`) appears and is removed when the reply arrives (T5.9).
+
 The widget turns the stored `ui_change` payloads into page changes without a
 reload. It keeps the active chain (the `payload` of each diff from
 `GET /diffs/active`, oldest first), folds it into one UI state, and writes that
@@ -673,6 +694,34 @@ OpenProject's saved queries or widget settings.
   grouping or range comes back, or the default. When the last expand or collapse
   is undone, every group is expanded again, as OpenProject shows them by default.
 
+### Chart time scale and period (T5.7)
+
+The manifest has one capability per time scale (`time_chart_group_by_day`,
+`_week`, `_month`) and one date-range capability, stored with `last_30_days`.
+`chart_values` reads the scale or period from the request text, so it also works
+when the model is skipped, and puts it in the change's `value`. Only the value
+changes, never the action or target, so the gates' decision still holds.
+
+| Request | Stored `value` |
+|---|---|
+| "weekly", "by week", "per week" (also day and month) | `week` |
+| "by week instead of month" | `week` (the scale after "instead of" / "rather than" is ignored) |
+| "last week", "past 7 days" | `last_7_days` |
+| "last two weeks", "past fortnight", "last 14 days" | `last_14_days` |
+| "past month", "last 30 days" | `last_30_days` |
+| "last month", "last quarter" | `last_month`, `last_quarter` (calendar periods) |
+| "past three months", "past quarter" | `last_90_days` |
+| "this week/month/quarter/year" | `this_week`, … |
+| "next 30 days", "coming month" | `next_30_days` |
+| "from 2026-01-01 to 2026-02-15" | `{"from": "2026-01-01", "to": "2026-02-15"}` |
+
+A period with no preset ("last 3 weeks", "last year") keeps the stored default, as
+does a request that names none. When the text names none, the model's
+`destination` is used if it is a scale or preset (they are in its
+`destinations`). Every step of a composite is filled the same way, so "the last two
+weeks, day by day" stores `last_14_days` and `day`. A value the diff schema rejects
+leaves the change as it was.
+
 ### Widget positions (T4.2)
 
 The position of a move is stored as its `value`. The diff schema only accepts
@@ -682,7 +731,10 @@ The position of a move is stored as its `value`. The diff schema only accepts
   ("to the bottom", "at the end", "first", "below the news widget", "above the
   description"), so it also works when the model is skipped. When the text names
   none, the model's `destination` is used if it is one of these positions (they
-  are listed in its `destinations`); otherwise the widget goes to the top.
+  are listed in its `destinations`); otherwise the widget goes to the top. A
+  request for "somewhere else", "elsewhere" or "out of the way" gets a question
+  instead (*Where should the project summary widget go? …*), with `intent.action`
+  `clarify`, and nothing is stored (T5.8).
 - **Which widget moves:** the widget named before "above"/"below" is the one
   that moves, even if retrieval matched the other one ("move news below members"
   moves News).

@@ -28,6 +28,7 @@ from adaptive_ui_service.app.services import (
     normalization_service,
     permissions_service,
 )
+from adaptive_ui_service.app.services import router as router_service
 from adaptive_ui_service.app.services.fast_path_service import FastPathService
 from adaptive_ui_service.app.services.widget_support import WIDGET_ACTIONS, applies
 
@@ -1139,6 +1140,51 @@ def test_widget_moves_store_where_the_widget_goes(
         assert [diff["payload"] for diff in stored_diffs] == [body["ui_change"]]
 
 
+@respx.mock
+@pytest.mark.parametrize(
+    ("raw_text", "stored_value"),
+    [
+        ("show the last two weeks in the work chart", "last_14_days"),
+        ("limit the time chart", "last_30_days"),
+    ],
+)
+def test_chart_periods_store_the_requested_value(
+    pipeline_client,
+    stored_diffs: list[dict],
+    raw_text: str,
+    stored_value: str,
+) -> None:
+    client, store, _retriever = pipeline_client
+    session = store.create_session(user_id=1, project_id=10)
+    date_range = Capability(
+        capability_id="time_chart_set_date_range",
+        name="Set the work-over-time chart date range",
+        description="Limit the work-over-time chart to a period.",
+        category="time_charts",
+        required_permissions=["view_project", "view_work_packages"],
+        ui_change={
+            "action": "set_date_range",
+            "target": "#time-chart-panel",
+            "value": "last_30_days",
+        },
+    )
+    _use_direct_matches([ScoredCapability(capability=date_range, score=0.95)])
+    _mock_openproject_permissions(
+        project_id=10,
+        role_id=1,
+        permissions=["view_project", "view_work_packages"],
+    )
+
+    response = client.post(
+        "/intent", json={"session_id": session.session_id, "raw_text": raw_text}
+    )
+
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["ui_change"] == {**date_range.ui_change, "value": stored_value}
+    assert [diff["payload"] for diff in stored_diffs] == [body["ui_change"]]
+
+
 def _all_permissions(capabilities: list[Capability]) -> list[str]:
     return sorted(
         {permission for c in capabilities for permission in c.required_permissions}
@@ -1254,6 +1300,60 @@ def test_out_of_scope_slow_path_requests_store_nothing(
     assert "error" in json.loads(sent_back["content"])
 
 
+@respx.mock
+@pytest.mark.parametrize(
+    ("score", "names_the_capability"), [(0.76, True), (0.45, False)]
+)
+def test_a_refused_proposal_names_the_closest_capability(
+    pipeline_client,
+    monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
+    score: float,
+    names_the_capability: bool,
+) -> None:
+    """C-024: the model made up a weekly panel, which the target check refused."""
+    client, store, retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    manifest = load_manifest()
+    app.dependency_overrides[dependencies.get_capabilities] = lambda: manifest
+    by_week = next(c for c in manifest if c.capability_id == "time_chart_group_by_week")
+    session = store.create_session(user_id=1, project_id=10)
+    retriever["results"] = [ScoredCapability(capability=by_week, score=score)]
+    respx.post(GEMINI_URL).mock(
+        side_effect=_slow_path_turns(
+            _tool_calls_response(
+                ("get_manifest_entry", {"capability_id": "time_chart_hide"})
+            ),
+            _tool_calls_response(
+                (
+                    "synthesize_component",
+                    {
+                        "base_capability_id": "time_chart_hide",
+                        "name": "Weekly work graph",
+                        "description": "Show the weekly work graph.",
+                        "target": "#time-chart-panel-weekly",
+                    },
+                )
+            ),
+        )
+    )
+
+    body = client.post(
+        "/intent",
+        json={"session_id": session.session_id, "raw_text": "weekly work graph please"},
+    ).json()
+
+    assert body["status"] == "fallback"
+    assert body["version_id"] is None
+    assert stored_diffs == []
+    if names_the_capability:
+        assert body["message"] == router_service.CLOSEST_SUGGESTION.format(
+            name=by_week.name
+        )
+    else:
+        assert body["message"] == normalization_service.FALLBACK_MESSAGE
+
+
 # Composite views (T4.4)
 
 COMPOSE_INTENT = {
@@ -1365,14 +1465,15 @@ def test_a_request_for_several_changes_does_not_skip_the_model(
     # Clear enough to skip the model if the request asked for one change.
     _use_direct_matches([ScoredCapability(capability=capabilities[0], score=0.97)])
     _mock_openproject_permissions(permissions=["view_work_packages"])
-    normalize, compose = _compose_replies(
+    _normalize, compose = _compose_replies(
         {"capability_id": "column_hide_assignee"},
         {"capability_id": "column_hide_assignee", "target": "type"},
     )
     read = _tool_calls_response(
         ("get_manifest_entry", {"capability_id": "column_hide_assignee"})
     )
-    gemini = respx.post(GEMINI_URL).mock(side_effect=[normalize, read, compose])
+    # The slow path composes it at once; normalization is not asked (T5.9).
+    gemini = respx.post(GEMINI_URL).mock(side_effect=[read, compose])
 
     response = client.post(
         "/intent",
@@ -1383,8 +1484,9 @@ def test_a_request_for_several_changes_does_not_skip_the_model(
     )
 
     body = response.json()
-    assert gemini.called
+    assert gemini.call_count == 2
     assert body["status"] == "ok"
+    assert body["intent"]["action"] == "compose"
     assert [step["target"] for step in body["ui_change"]["value"]] == [
         "assignedTo",
         "type",
@@ -1434,8 +1536,10 @@ def test_a_request_for_several_changes_can_still_become_a_composite(
         if composes
         else httpx.Response(200, json={"choices": [{"message": {"content": "One."}}]})
     )
+    # The slow path runs first (T5.9). Normalization runs only when it does not
+    # compose.
     gemini = respx.post(GEMINI_URL).mock(
-        side_effect=[_single_choice("column_show_status"), slow_path_reply]
+        side_effect=[slow_path_reply, _single_choice("column_show_status")]
     )
 
     body = client.post(
@@ -1447,31 +1551,29 @@ def test_a_request_for_several_changes_can_still_become_a_composite(
     ).json()
 
     assert body["status"] == "ok"
-    assert gemini.call_count == 2
+    assert gemini.call_count == (1 if composes else 2)
     if composes:
         assert body["ui_change"]["action"] == "composite"
     else:
         assert body["ui_change"] == capabilities[1].ui_change
     assert [diff["payload"] for diff in stored_diffs] == [body["ui_change"]]
-    hint = json.loads(gemini.calls[1].request.content)["messages"][1]["content"]
+    hint = json.loads(gemini.calls[0].request.content)["messages"][1]["content"]
     assert "compose_view" in hint
 
 
 @respx.mock
-def test_a_busy_slow_path_keeps_the_single_change(
+def test_a_busy_slow_path_keeps_a_confident_single_change(
     pipeline_client,
     capabilities: list[Capability],
     monkeypatch: pytest.MonkeyPatch,
     stored_diffs: list[dict],
 ) -> None:
-    client, store, retriever = pipeline_client
+    client, store, _retriever = pipeline_client
     _enable_slow_path(monkeypatch)
     session = store.create_session(user_id=42, project_id=10)
-    retriever["results"] = [ScoredCapability(capability=capabilities[1], score=0.70)]
+    _use_direct_matches([ScoredCapability(capability=capabilities[1], score=0.97)])
     _mock_openproject_permissions(permissions=["view_work_packages"])
-    respx.post(GEMINI_URL).mock(
-        side_effect=[_single_choice("column_show_status")] + [httpx.Response(503)] * 3
-    )
+    gemini = respx.post(GEMINI_URL).mock(return_value=httpx.Response(503))
 
     body = client.post(
         "/intent",
@@ -1484,3 +1586,20 @@ def test_a_busy_slow_path_keeps_the_single_change(
     assert body["status"] == "ok"
     assert body["ui_change"] == capabilities[1].ui_change
     assert [diff["payload"] for diff in stored_diffs] == [body["ui_change"]]
+    calls = gemini.call_count
+
+    # Without a confident match the assistant says it is busy; the slow path
+    # is not asked twice.
+    _use_direct_matches([ScoredCapability(capability=capabilities[1], score=0.70)])
+    body = client.post(
+        "/intent",
+        json={
+            "session_id": session.session_id,
+            "raw_text": "show the status column, in the gantt chart",
+        },
+    ).json()
+
+    assert body["status"] == "fallback"
+    assert body["message"] == normalization_service.BUSY_MESSAGE
+    assert len(stored_diffs) == 1
+    assert gemini.call_count >= calls

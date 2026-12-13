@@ -202,8 +202,73 @@ def test_a_move_step_counts_whatever_position_it_names() -> None:
     assert classify(case, response) == "correct"
 
 
+def test_a_composite_case_can_require_a_steps_value() -> None:
+    case = {
+        "id": "K-11",
+        "required": ["time_chart_set_date_range", "time_chart_group_by_day"],
+        "optional": [],
+        "values": {"time_chart_set_date_range": "last_14_days"},
+        "expected_capability_id": None,
+    }
+    by_day = _MANIFEST["time_chart_group_by_day"]
+    two_weeks = {**_MANIFEST["time_chart_set_date_range"], "value": "last_14_days"}
+
+    assert classify(case, _composite_response(two_weeks, by_day)) == "correct"
+    default_range = _MANIFEST["time_chart_set_date_range"]
+    assert classify(case, _composite_response(default_range, by_day)) == "partial"
+
+
 def test_the_composite_corpus_only_uses_changes_the_widget_can_apply() -> None:
     cases = load_composite_cases(COMPOSITE_CASES)
 
-    assert len(cases) == 10
-    assert len({case["id"] for case in cases}) == 10
+    assert len(cases) == 12
+    assert len({case["id"] for case in cases}) == 12
+
+
+SIDEBAR_CASE = {
+    "id": "C-019",
+    "expected_capability_id": "widget_move_project_summary",
+    "pipeline_expected": {"outcome": "explained", "message": "no sidebar"},
+}
+VAGUE_MOVE_CASE = {
+    "id": "C-029",
+    "expected_capability_id": "widget_move_project_summary",
+    "pipeline_expected": {"outcome": "clarify"},
+}
+
+
+@pytest.mark.parametrize(
+    ("case", "response", "bucket"),
+    [
+        (
+            SIDEBAR_CASE,
+            {
+                **_response("fallback"),
+                "message": "The project overview has no sidebar.",
+            },
+            "correct",
+        ),
+        (SIDEBAR_CASE, {**_response("fallback"), "message": "Try again."}, "missed"),
+        (SIDEBAR_CASE, _response("ok", "widget_move_project_summary"), "wrong_change"),
+        (
+            VAGUE_MOVE_CASE,
+            {**_response("fallback"), "message": "Where should it go?"},
+            "correct",
+        ),
+        (
+            VAGUE_MOVE_CASE,
+            {**_response("fallback"), "message": "I can't do that."},
+            "missed",
+        ),
+        (
+            VAGUE_MOVE_CASE,
+            _response("ok", "widget_move_project_summary"),
+            "wrong_change",
+        ),
+    ],
+)
+def test_classify_explained_and_clarify_cases(
+    case: dict, response: dict, bucket: str
+) -> None:
+    assert case_kind(case) == case["pipeline_expected"]["outcome"]
+    assert classify(case, response) == bucket

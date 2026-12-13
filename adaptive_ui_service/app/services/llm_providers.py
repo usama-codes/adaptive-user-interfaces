@@ -84,6 +84,7 @@ def configured_providers(settings: Settings) -> list[LlmProvider]:
                 base_url=settings.gemini_base_url,
                 api_key=SecretStr(settings.gemini_api_key),
                 model=settings.gemini_model,
+                reasoning_effort=settings.gemini_reasoning_effort or None,
             )
         )
     providers.extend(
@@ -194,7 +195,15 @@ async def post_chat(
         response = await client.post(
             provider.endpoint,
             headers={"Authorization": f"Bearer {provider.api_key.get_secret_value()}"},
-            json={**body, "model": provider.model},
+            json={
+                **body,
+                "model": provider.model,
+                **(
+                    {"reasoning_effort": provider.reasoning_effort}
+                    if provider.reasoning_effort
+                    else {}
+                ),
+            },
         )
         if response.status_code in RETRYABLE_STATUS_CODES:
             delay = _backoff_seconds(response, retries, settings)

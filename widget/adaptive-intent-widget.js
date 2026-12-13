@@ -178,6 +178,10 @@
   const ISO_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
   const GROUP_HEADER = ".wp-table--group-header";
   const GROUP_WAIT_MS = 30000;
+  // A fast-path reply arrives in well under a second; a longer wait means the
+  // request went to the language model or the slow path (T5.9).
+  const WORKING_DELAY_MS = 1000;
+  const WORKING_MESSAGE = "Working on it…";
 
   function isoDate(date) {
     return date.toISOString().slice(0, 10);
@@ -959,6 +963,7 @@
       message.textContent = text;
       messages.appendChild(message);
       messages.scrollTop = messages.scrollHeight;
+      return message;
     }
 
     // Sends a request with the current session. If the session expired, a new
@@ -1852,6 +1857,11 @@
       input.value = "";
       setBusy(true);
       sendButton.textContent = "Sending…";
+      let working = null;
+      const workingTimer = setTimeout(function () {
+        working = appendMessage(WORKING_MESSAGE, "assistant");
+        working.className += " aiw-working";
+      }, WORKING_DELAY_MS);
 
       try {
         const result = await submitIntent(message);
@@ -1862,6 +1872,8 @@
         appendMessage(getUserFriendlyError(error), "assistant");
         input.value = message;
       } finally {
+        clearTimeout(workingTimer);
+        working?.remove();
         setBusy(false);
         sendButton.textContent = "Send";
         input.focus();

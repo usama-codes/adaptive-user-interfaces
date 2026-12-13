@@ -1,9 +1,9 @@
 {
   "metadata": {
-    "run_at": "2026-12-10T02:39:05+00:00",
-    "commit": "77c444a929325b5437e50c1044bff5a3d321edaf",
+    "run_at": "2026-12-13T06:52:29+00:00",
+    "commit": "fb1b840498553f9ce6aaf7789fc6bd31f2a538b7",
     "corpus": "adaptive_ui_service/tests/data/composite_cases.json",
-    "corpus_sha256": "a2f2b2854b29c78bffc688e4b7297d86c51fdfbed00dcf1a331b55280a996bb3",
+    "corpus_sha256": "ef45d5b2d132a994532e75a08697a268e4ee5470ead2e87d361a82cb38466d73",
     "project_id": 1,
     "fast_path_threshold": 0.8,
     "fast_path_skip_llm": true,
@@ -19,58 +19,49 @@
     "delay_between_cases_s": 10.0
   },
   "composite": {
-    "cases": 10,
+    "cases": 12,
     "accuracy": {
-      "numerator": 8,
-      "denominator": 10,
-      "value": 0.8
+      "numerator": 11,
+      "denominator": 12,
+      "value": 0.9166666666666666
     },
     "counts": {
-      "correct": 8,
-      "error": 1,
+      "correct": 11,
       "partial": 1
     },
     "by_kind": {
       "composite": {
-        "correct": 8,
-        "error": 1,
+        "correct": 11,
         "partial": 1
       }
     },
     "permission_violations": 0,
     "wrong_changes": 0,
     "paths": {
-      "slow_path": 9,
-      "unknown": 1
+      "slow_path": 12
     },
     "latency_ms": {
-      "min_ms": 1928.33,
-      "p50_ms": 4688.25,
-      "p95_ms": 9293.483499999998,
-      "max_ms": 9718.72
+      "min_ms": 1648.14,
+      "p50_ms": 2360.295,
+      "p95_ms": 3733.4375,
+      "max_ms": 3772.46
     },
     "latency_ms_by_path": {
       "slow_path": {
-        "min_ms": 3444.44,
-        "p50_ms": 4894.16,
-        "p95_ms": 9340.732,
-        "max_ms": 9718.72
-      },
-      "unknown": {
-        "min_ms": 1928.33,
-        "p50_ms": 1928.33,
-        "p95_ms": 1928.33,
-        "max_ms": 1928.33
+        "min_ms": 1648.14,
+        "p50_ms": 2360.295,
+        "p95_ms": 3733.4375,
+        "max_ms": 3772.46
       }
     },
     "mean_stage_ms": {
-      "normalize_ms": 2829.72,
-      "governance_ms": 31.13,
-      "permissions_ms": 95.28,
-      "route_ms": 0.54,
-      "slow_path_ms": 3290.24,
-      "store_ms": 44.08,
-      "total_ms": 6195.85
+      "normalize_ms": 144.39,
+      "governance_ms": 37.79,
+      "permissions_ms": 99.01,
+      "route_ms": 0.05,
+      "slow_path_ms": 2431.57,
+      "store_ms": 39.34,
+      "total_ms": 2657.51
     }
   },
   "records": [
@@ -83,7 +74,7 @@
       "expected_capability_id": null,
       "http_status": 200,
       "status": "ok",
-      "returned_capability_id": "composite_focus_on_my_overdue_tasks",
+      "returned_capability_id": "composite_focus_on_my_overdue_work",
       "ui_change": {
         "action": "composite",
         "target": "view",
@@ -138,15 +129,15 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 4894.16,
+      "client_ms": 2119.63,
       "log": {
-        "normalize_ms": 2072.86,
-        "governance_ms": 160.73,
-        "permissions_ms": 61.86,
-        "route_ms": 0.84,
-        "slow_path_ms": 2585.86,
-        "store_ms": 66.61,
-        "total_ms": 4887.06
+        "normalize_ms": 0.0,
+        "governance_ms": 60.11,
+        "permissions_ms": 75.42,
+        "route_ms": 0.0,
+        "slow_path_ms": 1889.02,
+        "store_ms": 150.7,
+        "total_ms": 2105.8
       },
       "warnings": []
     },
@@ -207,15 +198,15 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 4482.34,
+      "client_ms": 2294.42,
       "log": {
-        "normalize_ms": 2034.84,
-        "governance_ms": 24.72,
-        "permissions_ms": 67.43,
-        "route_ms": 0.51,
-        "slow_path_ms": 2399.13,
-        "store_ms": 19.98,
-        "total_ms": 4479.32
+        "normalize_ms": 0.0,
+        "governance_ms": 50.34,
+        "permissions_ms": 70.24,
+        "route_ms": 0.0,
+        "slow_path_ms": 2195.46,
+        "store_ms": 33.5,
+        "total_ms": 2284.45
       },
       "warnings": []
     },
@@ -268,15 +259,15 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 3938.26,
+      "client_ms": 1648.14,
       "log": {
-        "normalize_ms": 1986.34,
-        "governance_ms": 15.6,
-        "permissions_ms": 59.17,
-        "route_ms": 0.66,
-        "slow_path_ms": 1918.07,
-        "store_ms": 14.63,
-        "total_ms": 3935.42
+        "normalize_ms": 0.0,
+        "governance_ms": 45.67,
+        "permissions_ms": 155.66,
+        "route_ms": 0.0,
+        "slow_path_ms": 1576.53,
+        "store_ms": 20.04,
+        "total_ms": 1644.35
       },
       "warnings": []
     },
@@ -287,18 +278,39 @@
       "kind": "composite",
       "account": "admin",
       "expected_capability_id": null,
-      "http_status": 502,
-      "status": null,
-      "returned_capability_id": null,
-      "ui_change": null,
-      "error": "{\"error\":{\"code\":\"NORMALIZATION_ERROR\",\"message\":\"Intent normalization failed\"}}",
-      "bucket": "error",
-      "path": "unknown",
-      "client_ms": 1928.33,
-      "log": null,
-      "warnings": [
-        "WARNING llm_provider_failed {'provider': 'gemini', 'model': 'gemini-3.5-flash-lite', 'error': 'HTTPStatusError', 'status_code': 503, 'cooldown_seconds': 60.0}"
-      ]
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_hide_author_and_type_columns",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_column_visibility",
+            "target": "author",
+            "value": false
+          },
+          {
+            "action": "set_column_visibility",
+            "target": "type",
+            "value": false
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 2113.13,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 37.36,
+        "permissions_ms": 83.75,
+        "route_ms": 0.0,
+        "slow_path_ms": 2029.96,
+        "store_ms": 39.12,
+        "total_ms": 2109.15
+      },
+      "warnings": []
     },
     {
       "id": "K-05",
@@ -309,7 +321,7 @@
       "expected_capability_id": null,
       "http_status": 200,
       "status": "ok",
-      "returned_capability_id": "composite_planning_view_sorted_by_due_date",
+      "returned_capability_id": "composite_planning_view",
       "ui_change": {
         "action": "composite",
         "target": "view",
@@ -339,15 +351,15 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 9718.72,
+      "client_ms": 3517.67,
       "log": {
-        "normalize_ms": 1884.85,
-        "governance_ms": 13.47,
-        "permissions_ms": 79.9,
-        "route_ms": 0.44,
-        "slow_path_ms": 7727.99,
-        "store_ms": 87.74,
-        "total_ms": 9714.64
+        "normalize_ms": 0.0,
+        "governance_ms": 50.38,
+        "permissions_ms": 113.02,
+        "route_ms": 0.0,
+        "slow_path_ms": 3433.26,
+        "store_ms": 23.61,
+        "total_ms": 3512.37
       },
       "warnings": []
     },
@@ -380,15 +392,15 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 8773.75,
+      "client_ms": 2426.17,
       "log": {
-        "normalize_ms": 6614.28,
-        "governance_ms": 18.18,
-        "permissions_ms": 75.9,
-        "route_ms": 0.59,
-        "slow_path_ms": 2125.25,
-        "store_ms": 12.79,
-        "total_ms": 8771.24
+        "normalize_ms": 0.0,
+        "governance_ms": 71.12,
+        "permissions_ms": 91.43,
+        "route_ms": 0.0,
+        "slow_path_ms": 2304.97,
+        "store_ms": 38.99,
+        "total_ms": 2418.23
       },
       "warnings": []
     },
@@ -433,15 +445,15 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 4039.48,
+      "client_ms": 1908.21,
       "log": {
-        "normalize_ms": 1994.82,
-        "governance_ms": 11.63,
-        "permissions_ms": 277.88,
-        "route_ms": 0.55,
-        "slow_path_ms": 2014.3,
-        "store_ms": 15.24,
-        "total_ms": 4036.67
+        "normalize_ms": 0.0,
+        "governance_ms": 31.25,
+        "permissions_ms": 199.06,
+        "route_ms": 0.0,
+        "slow_path_ms": 1818.23,
+        "store_ms": 40.04,
+        "total_ms": 1903.46
       },
       "warnings": []
     },
@@ -454,7 +466,7 @@
       "expected_capability_id": null,
       "http_status": 200,
       "status": "ok",
-      "returned_capability_id": "composite_put_project_description_at_the_top_and_hide_news",
+      "returned_capability_id": "composite_put_description_at_top_and_hide_news",
       "ui_change": {
         "action": "composite",
         "target": "view",
@@ -472,17 +484,17 @@
         ]
       },
       "error": null,
-      "bucket": "partial",
+      "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 8702.59,
+      "client_ms": 3701.51,
       "log": {
-        "normalize_ms": 2553.54,
-        "governance_ms": 12.98,
-        "permissions_ms": 110.16,
-        "route_ms": 0.35,
-        "slow_path_ms": 6047.32,
-        "store_ms": 83.76,
-        "total_ms": 8698.1
+        "normalize_ms": 0.0,
+        "governance_ms": 15.75,
+        "permissions_ms": 94.74,
+        "route_ms": 0.0,
+        "slow_path_ms": 3655.42,
+        "store_ms": 23.57,
+        "total_ms": 3697.31
       },
       "warnings": []
     },
@@ -523,15 +535,15 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 3444.44,
+      "client_ms": 3772.46,
       "log": {
-        "normalize_ms": 1835.75,
-        "governance_ms": 11.34,
-        "permissions_ms": 66.08,
-        "route_ms": 0.62,
-        "slow_path_ms": 1509.82,
-        "store_ms": 82.65,
-        "total_ms": 3440.37
+        "normalize_ms": 1732.68,
+        "governance_ms": 17.42,
+        "permissions_ms": 72.35,
+        "route_ms": 0.59,
+        "slow_path_ms": 2002.18,
+        "store_ms": 15.99,
+        "total_ms": 3769.01
       },
       "warnings": []
     },
@@ -544,7 +556,7 @@
       "expected_capability_id": null,
       "http_status": 200,
       "status": "ok",
-      "returned_capability_id": "composite_closed_work_packages_grouped_by_version",
+      "returned_capability_id": "composite_everyone_s_closed_work_packages_by_version",
       "ui_change": {
         "action": "composite",
         "target": "view",
@@ -583,15 +595,98 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 7802.05,
+      "client_ms": 3087.17,
       "log": {
-        "normalize_ms": 4490.17,
-        "governance_ms": 11.52,
-        "permissions_ms": 59.16,
-        "route_ms": 0.34,
-        "slow_path_ms": 3284.38,
-        "store_ms": 13.35,
-        "total_ms": 7799.86
+        "normalize_ms": 0.0,
+        "governance_ms": 34.87,
+        "permissions_ms": 74.2,
+        "route_ms": 0.0,
+        "slow_path_ms": 3015.51,
+        "store_ms": 29.37,
+        "total_ms": 3083.38
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-11",
+      "text": "Focus the work chart on the last two weeks, day by day",
+      "origin": "composite_t57",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_last_two_weeks_day_by_day",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_date_range",
+            "target": "#time-chart-panel",
+            "value": "last_14_days"
+          },
+          {
+            "action": "set_grouping",
+            "target": "#time-chart-panel",
+            "value": "day"
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 3600.03,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 13.65,
+        "permissions_ms": 73.76,
+        "route_ms": 0.0,
+        "slow_path_ms": 3538.4,
+        "store_ms": 39.45,
+        "total_ms": 3595.95
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-12",
+      "text": "Group my work packages by status and collapse all the groups",
+      "origin": "composite_t57",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_group_by_status_and_collapse_groups",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "group_by": "status"
+            }
+          },
+          {
+            "action": "collapse_all",
+            "target": "work_packages"
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "partial",
+      "path": "slow_path",
+      "client_ms": 1770.42,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 25.6,
+        "permissions_ms": 84.47,
+        "route_ms": 0.0,
+        "slow_path_ms": 1719.9,
+        "store_ms": 17.64,
+        "total_ms": 1766.72
       },
       "warnings": []
     }

@@ -27,6 +27,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from loguru import logger
@@ -47,6 +48,12 @@ from adaptive_ui_service.app.services.change_scope import (
     COLUMN_ID,
     known_targets,
     required_permissions,
+)
+from adaptive_ui_service.app.services.chart_values import (
+    DATE_PRESETS,
+    DATE_RANGE_ACTION,
+    GROUPING_ACTION,
+    GROUPINGS,
 )
 from adaptive_ui_service.app.services.governance_service import COMPOSITE_ACTION
 from adaptive_ui_service.app.services.widget_placement import POSITION_PATTERN
@@ -82,9 +89,17 @@ def _check_target(
         )
 
 
+_ALLOWED_VALUES = {
+    "select_view": tuple(sorted(WIDGET_VIEWS)),
+    GROUPING_ACTION: GROUPINGS,
+    DATE_RANGE_ACTION: DATE_PRESETS,
+}
+
+
 def _check_value(base: Capability, value: Any) -> None:
-    if base.ui_change["action"] == "select_view" and value not in WIDGET_VIEWS:
-        raise ProposalError(f"value must be one of: {', '.join(sorted(WIDGET_VIEWS))}.")
+    allowed = _ALLOWED_VALUES.get(base.ui_change["action"])
+    if allowed is not None and value not in allowed:
+        raise ProposalError(f"value must be one of: {', '.join(allowed)}.")
 
 
 def _slug(text: str) -> str:
@@ -323,6 +338,15 @@ def _user_message(
     )
 
 
+@dataclass(frozen=True)
+class SlowPathOutcome:
+    """A proposal, not yet governed, or None. `refused` is True when the model
+    proposed a change and a check refused it, for example a made-up panel."""
+
+    proposal: Capability | None
+    refused: bool = False
+
+
 async def synthesize(
     raw_text: str,
     capabilities: Sequence[Capability],
@@ -330,7 +354,18 @@ async def synthesize(
     settings: Settings,
     several_changes: bool = False,
 ) -> Capability | None:
-    """Run the agent loop. Returns a proposal, not yet governed, or None.
+    outcome = await run(raw_text, capabilities, candidates, settings, several_changes)
+    return outcome.proposal
+
+
+async def run(
+    raw_text: str,
+    capabilities: Sequence[Capability],
+    candidates: Sequence[ScoredCapability],
+    settings: Settings,
+    several_changes: bool = False,
+) -> SlowPathOutcome:
+    """Run the agent loop.
 
     A model call fails when its tool calls are invalid or name an unknown
     capability or tool. The loop retries up to `slow_path_max_retries` failures
@@ -355,6 +390,10 @@ async def synthesize(
     ]
     failures = 0
     held: Capability | None = None
+    refused = False
+
+    def outcome(proposal: Capability | None) -> SlowPathOutcome:
+        return SlowPathOutcome(proposal=proposal, refused=refused)
 
     for turn in range(1, settings.slow_path_max_turns + 1):
         try:
@@ -365,7 +404,7 @@ async def synthesize(
         except llm_providers.LlmUnavailableError:
             logger.bind(turn=turn).warning("slow_path_llm_unavailable")
             if held is not None:
-                return held
+                return outcome(held)
             raise
 
         message = _first_message(payload)
@@ -375,7 +414,7 @@ async def synthesize(
             logger.bind(
                 turn=turn, reply=reply[:200] if isinstance(reply, str) else None
             ).info("slow_path_gave_up")
-            return held
+            return outcome(held)
 
         # Other keys are kept: Gemini 3 rejects the next turn unless each call
         # carries back its extra_content (the thought signature).
@@ -424,6 +463,8 @@ async def synthesize(
                     raise ProposalError(f"Unknown tool {name!r}.")
             except ProposalError as error:
                 failed = True
+                if name in (SYNTHESIZE_COMPONENT_TOOL, COMPOSE_VIEW_TOOL):
+                    refused = True
                 result = {"error": str(error)}
                 logger.bind(turn=turn, tool=name, error=str(error)).warning(
                     "slow_path_tool_failed"
@@ -442,7 +483,7 @@ async def synthesize(
                 failures=failures,
                 capability_id=proposal.capability_id,
             ).info("slow_path_proposed")
-            return proposal
+            return outcome(proposal)
 
         if failed:
             failures += 1
@@ -450,7 +491,7 @@ async def synthesize(
                 logger.bind(turn=turn, failures=failures).warning(
                     "slow_path_retries_exhausted"
                 )
-                return held
+                return outcome(held)
 
     logger.bind(failures=failures).warning("slow_path_turns_exhausted")
-    return held
+    return outcome(held)
