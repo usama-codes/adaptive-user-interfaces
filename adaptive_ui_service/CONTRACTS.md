@@ -583,7 +583,18 @@ On a project page the widget creates its session with that page's `project_id`
 (from `data-project-id` on the widget root) and shows an **Undo** button in its
 header. Clicking it reads `GET /diffs/active` and, if there is an active
 version, calls the rollback endpoint for it. Outside a project the button is
-hidden, because diffs are stored per project.
+hidden, because diffs are stored per project. When the active chain is empty
+(no `version_id`, or the last change was just undone) the button is disabled and
+greyed out, with the tooltip "Nothing to undo"; an approved change enables it
+again. Until the first `GET /diffs/active` answers it stays enabled.
+
+### Moving the widget
+
+The **Chat** launcher and the open panel can each be dragged to another place
+on the screen: the launcher directly, the panel by its header (not its buttons).
+A press that moves less than 4 px is still a click. Each position is kept in
+`localStorage` (`aiw-position:launcher`, `aiw-position:panel`) and clamped to
+the window when the page loads, the panel opens or the window is resized.
 
 After a successful undo the widget root dispatches an `aiw:state-changed`
 event with `detail.versionId` (the new active version, or `null`). The code that
@@ -721,6 +732,13 @@ does a request that names none. When the text names none, the model's
 `destinations`). Every step of a composite is filled the same way, so "the last two
 weeks, day by day" stores `last_14_days` and `day`. A value the diff schema rejects
 leaves the change as it was.
+
+A scale or period changes nothing visible while the chart is hidden (an earlier
+`toggle_visibility` of `#time-chart-panel` to `false`) or has nothing to draw
+(the project has no phases, milestones or sprints). The widget still stores and
+applies it, and the reply adds why it can't be seen: *The work chart is hidden,
+so say "show the work over time chart" to see it.* or *The work chart has
+nothing to show yet: …*
 
 ### Widget positions (T4.2)
 

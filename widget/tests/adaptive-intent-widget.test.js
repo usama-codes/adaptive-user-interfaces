@@ -33,6 +33,20 @@ class FakeElement {
     this.hidden = false;
     this.scrollTop = 0;
     this.scrollHeight = 0;
+    this.style = {};
+    this.rect = { left: 0, top: 0, width: 0, height: 0 };
+    this.classList = {
+      add: (name) => {
+        if (!this.className.split(" ").includes(name)) this.className += ` ${name}`;
+      },
+      remove: (name) => {
+        this.className = this.className.split(" ").filter((part) => part !== name).join(" ");
+      },
+    };
+  }
+
+  getBoundingClientRect() {
+    return this.rect;
   }
 
   append(...elements) {
@@ -114,6 +128,7 @@ function createWidget(
     page = {},
     observers = [],
     timers = {},
+    viewport,
   } = {}
 ) {
   const root = new FakeElement("div");
@@ -179,6 +194,8 @@ function createWidget(
     },
     setTimeout: timers.setTimeout ?? (() => 0),
     clearTimeout: timers.clearTimeout ?? (() => {}),
+    innerWidth: viewport?.width,
+    innerHeight: viewport?.height,
   });
 
   return {
@@ -195,6 +212,8 @@ function createWidget(
     sendButton: root.findByClass("aiw-send"),
     messages: root.findByClass("aiw-messages"),
     undoButton: root.findByClass("aiw-undo"),
+    panel: root.findByClass("aiw-panel"),
+    header: root.findByClass("aiw-header"),
   };
 }
 
@@ -2517,4 +2536,153 @@ test("unknown groupings, ranges and targets are not applied", async () => {
   assert.deepEqual(table.clicks, []);
   assert.equal(widget.warnings.length, 1);
   assert.equal(widget.warnings[0][1].length, 6);
+});
+
+test("undo is greyed out when there is no change to revert", async () => {
+  const widget = createWidget(pageFetch(), { projectId: "1" });
+  await settle();
+
+  assert.equal(widget.undoButton.disabled, true);
+  assert.equal(widget.undoButton.title, "Nothing to undo");
+});
+
+test("undo becomes available after a change and greys out after undoing it", async () => {
+  let active = chain();
+  const widget = createWidget(
+    pageFetch({
+      active: () => active,
+      intent: approvedIntent(HIDE_ASSIGNEE),
+    }),
+    { projectId: "1", pageSelectors: [".wp-table--cell-td.assignee"] }
+  );
+  await settle();
+
+  await submit(widget, "hide the assignee column");
+  assert.equal(widget.undoButton.disabled, false);
+
+  active = chain(HIDE_ASSIGNEE);
+  await clickUndo(widget);
+  assert.equal(widget.undoButton.disabled, false);
+
+  active = chain();
+  await clickUndo(widget);
+  assert.equal(widget.undoButton.disabled, true);
+});
+
+test("a chart setting on a hidden chart says how to show the chart", async () => {
+  const { page } = chartPage();
+  const widget = createWidget(
+    pageFetch({
+      active: chain(HIDE_TIME_CHART),
+      intent: approvedIntent(GROUP_BY_MONTH, "Group the work-over-time chart by month"),
+    }),
+    { projectId: "1", page, pageSelectors: ["#grids-widgets-project-timeline-box"] }
+  );
+  await settle();
+
+  await submit(widget, "group the work chart by month");
+
+  assert.ok(
+    messageTexts(widget).includes(
+      "Done: Group the work-over-time chart by month (version 0d3c7a2e). " +
+        'The work chart is hidden, so say "show the work over time chart" to see it.'
+    )
+  );
+});
+
+test("a chart setting on an empty chart says what the chart draws", async () => {
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(GROUP_BY_MONTH, "Group the work-over-time chart by month") }),
+    { projectId: "1", pageSelectors: ["#grids-widgets-project-timeline-box"] }
+  );
+  await settle();
+
+  await submit(widget, "group the work chart by month");
+
+  assert.ok(
+    messageTexts(widget).includes(
+      "Done: Group the work-over-time chart by month (version 0d3c7a2e). " +
+        "The work chart has nothing to show yet: it draws the project's phases, milestones and sprints."
+    )
+  );
+});
+
+function pointer(type, x, y, extra = {}) {
+  return { type, button: 0, pointerId: 1, clientX: x, clientY: y, target: {}, ...extra };
+}
+
+test("dragging the launcher moves it, keeps it on screen and remembers where", async () => {
+  const storage = new FakeStorage();
+  const widget = createWidget(pageFetch(), {
+    projectId: "1",
+    storage,
+    viewport: { width: 1000, height: 800 },
+  });
+  const launcher = widget.launcher;
+  launcher.rect = { left: 900, top: 740, width: 80, height: 40 };
+
+  launcher.listeners.pointerdown(pointer("pointerdown", 920, 750));
+  launcher.listeners.pointermove(pointer("pointermove", 300, 200));
+  launcher.listeners.pointermove(pointer("pointermove", -500, 2000));
+  launcher.listeners.pointerup(pointer("pointerup", -500, 2000));
+  launcher.listeners.click();
+
+  assert.deepEqual(
+    [launcher.style.left, launcher.style.top, launcher.style.right, launcher.style.bottom],
+    ["0px", "760px", "auto", "auto"]
+  );
+  assert.deepEqual(JSON.parse(storage.getItem("aiw-position:launcher")), { left: 0, top: 760 });
+  assert.equal(widget.panel.hidden, true, "the click ending a drag does not open the panel");
+
+  launcher.listeners.click();
+  assert.equal(widget.panel.hidden, false);
+
+  const again = createWidget(pageFetch(), {
+    projectId: "1",
+    storage,
+    viewport: { width: 1000, height: 800 },
+  });
+  assert.deepEqual([again.launcher.style.left, again.launcher.style.top], ["0px", "760px"]);
+});
+
+test("a press that barely moves still opens the panel", async () => {
+  const widget = createWidget(pageFetch(), {
+    projectId: "1",
+    storage: new FakeStorage(),
+    viewport: { width: 1000, height: 800 },
+  });
+  widget.launcher.rect = { left: 900, top: 740, width: 80, height: 40 };
+
+  widget.launcher.listeners.pointerdown(pointer("pointerdown", 920, 750));
+  widget.launcher.listeners.pointermove(pointer("pointermove", 922, 751));
+  widget.launcher.listeners.pointerup(pointer("pointerup", 922, 751));
+  widget.launcher.listeners.click();
+
+  assert.equal(widget.panel.hidden, false);
+  assert.equal(widget.launcher.style.left, undefined);
+});
+
+test("the panel is dragged by its header but not by the header's buttons", async () => {
+  const storage = new FakeStorage();
+  const widget = createWidget(pageFetch(), {
+    projectId: "1",
+    storage,
+    viewport: { width: 1000, height: 800 },
+  });
+  widget.panel.rect = { left: 600, top: 200, width: 360, height: 480 };
+
+  widget.header.listeners.pointerdown(
+    pointer("pointerdown", 700, 210, { target: { closest: () => ({}) } })
+  );
+  widget.header.listeners.pointermove(pointer("pointermove", 100, 100));
+  assert.equal(widget.panel.style.left, undefined);
+
+  widget.header.listeners.pointerdown(
+    pointer("pointerdown", 700, 210, { target: { closest: () => null } })
+  );
+  widget.header.listeners.pointermove(pointer("pointermove", 200, 110));
+  widget.header.listeners.pointerup(pointer("pointerup", 200, 110));
+
+  assert.deepEqual([widget.panel.style.left, widget.panel.style.top], ["100px", "100px"]);
+  assert.deepEqual(JSON.parse(storage.getItem("aiw-position:panel")), { left: 100, top: 100 });
 });
