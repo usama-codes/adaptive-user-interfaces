@@ -1,0 +1,14 @@
+---
+en:
+  adaptive_intent_widget:
+    label_implicit_signals: "Suggestions from repeated changes"
+    settings:
+      implicit_signals: "Suggest changes users repeat"
+      implicit_signals_caption: >-
+        The assistant notices when a user makes the same change to the work-package
+        list by hand on several visits and offers to keep it. The counts stay in the
+        user's browser. Turn this off to stop suggestions and the counting for every user.
+  plugin_openproject_adaptive_intent_widget:
+    description: >-
+      Adds the adaptive assistant chat to OpenProject pages.
+    name: "Adaptive intent widget"

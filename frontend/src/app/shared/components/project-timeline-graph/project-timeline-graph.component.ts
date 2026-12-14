@@ -54,6 +54,15 @@ import { ProjectTimelineTooltipPopover } from './project-timeline-tooltip.popove
 
 export type { ProjectTimelineItem } from './project-timeline-item.builder';
 
+type TimeScale = 'day'|'week'|'month';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+// How much a fixed scale shows around today when no date range is given.
+const SCALE_SPAN_DAYS:Record<TimeScale, number> = { day: 28, week: 182, month: 730 };
+// Set per user by the adaptive assistant (widget/adaptive-intent-widget.js).
+const VIEW_ATTRIBUTES = ['data-time-scale', 'data-date-from', 'data-date-to'];
+
 @Component({
   selector: 'opce-project-timeline-graph',
   templateUrl: './project-timeline-graph.component.html',
@@ -86,6 +95,7 @@ export class ProjectTimelineGraphComponent {
     () => this.itemBuilder.buildAccessibleItems(this.phases(), this.milestones(), this.sprints()),
   );
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly pathHelper = inject(PathHelperService);
   private readonly itemBuilder = inject(ProjectTimelineItemBuilder);
   private readonly tooltip = inject(ProjectTimelineTooltipBuilder);
@@ -93,12 +103,15 @@ export class ProjectTimelineGraphComponent {
   private timeline:Timeline | null = null;
   private itemsDataset:DataSet<ProjectTimelineItem> | null = null;
   private tooltipPopover:ProjectTimelineTooltipPopover | null = null;
+  private defaultWindow:{ start:Date, end:Date } | null = null;
+  private viewObserver:MutationObserver | null = null;
 
   protected readonly ready = signal(false);
 
   constructor() {
     afterNextRender(() => this.initTimeline(this.phases(), this.milestones(), this.sprints()));
     inject(DestroyRef).onDestroy(() => {
+      this.viewObserver?.disconnect();
       this.tooltipPopover?.destroy();
       this.timeline?.destroy();
       this.timeline = null;
@@ -161,7 +174,45 @@ export class ProjectTimelineGraphComponent {
       showCurrentTime: true,
       cluster: { maxItems: 1, clusterCriteria: this.shouldCluster.bind(this) },
     });
+    this.applyViewAttributes();
+    this.viewObserver = new MutationObserver(() => this.applyViewAttributes());
+    this.viewObserver.observe(this.host.nativeElement, { attributes: true, attributeFilter: VIEW_ATTRIBUTES });
     this.ready.set(true);
+  }
+
+  private applyViewAttributes():void {
+    if (!this.timeline) return;
+
+    const { timeScale, dateFrom, dateTo } = this.host.nativeElement.dataset;
+    const scale = ['day', 'week', 'month'].includes(timeScale ?? '') ? timeScale as TimeScale : null;
+    const range = dateFrom && dateTo && ISO_DATE.test(dateFrom) && ISO_DATE.test(dateTo) && dateFrom <= dateTo
+      ? { start: new Date(dateFrom), end: new Date(new Date(dateTo).getTime() + DAY_MS) }
+      : null;
+
+    if (!scale && !range) {
+      this.restoreDefaultView();
+      return;
+    }
+
+    this.defaultWindow ??= this.timeline.getWindow();
+    this.timeline.setOptions({ timeAxis: scale ? { scale, step: 1 } : {} });
+
+    if (range) {
+      this.timeline.setWindow(range.start, range.end, { animation: false });
+    } else if (scale) {
+      const halfSpan = (SCALE_SPAN_DAYS[scale] / 2) * DAY_MS;
+      this.timeline.setWindow(new Date(Date.now() - halfSpan), new Date(Date.now() + halfSpan), { animation: false });
+    }
+  }
+
+  // Until the assistant sets a scale or range the timeline keeps vis-timeline's own
+  // fit untouched; reapplying it reflows the gate clusters.
+  private restoreDefaultView():void {
+    if (!this.timeline || !this.defaultWindow) return;
+
+    this.timeline.setOptions({ timeAxis: {} });
+    this.timeline.setWindow(this.defaultWindow.start, this.defaultWindow.end, { animation: false });
+    this.defaultWindow = null;
   }
 
   protected highlightAccessibleItem(id:string):void {

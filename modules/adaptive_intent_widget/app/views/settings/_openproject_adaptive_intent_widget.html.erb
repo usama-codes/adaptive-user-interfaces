@@ -1,0 +1,24 @@
+<%#-- copyright
+Adaptive UI for OpenProject
+Copyright (C) 2026 the Adaptive UI Team
+
+This program is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
+++#%>
+<%=
+  settings_primer_form_with(scope: :settings, url: update_url, method: :post) do |f|
+    render_inline_settings_form(f) do |form|
+      form.fieldset_group(title: I18n.t("adaptive_intent_widget.label_implicit_signals")) do |group|
+        group.check_box(
+          name: :implicit_signals,
+          label: I18n.t("adaptive_intent_widget.settings.implicit_signals"),
+          caption: I18n.t("adaptive_intent_widget.settings.implicit_signals_caption"),
+          checked: OpenProject::AdaptiveIntentWidget.implicit_signals_enabled?,
+          disabled: false
+        )
+      end
+
+      form.submit(label: I18n.t(:button_apply))
+    end
+  end
+%>

@@ -1,0 +1,694 @@
+{
+  "metadata": {
+    "run_at": "2026-12-13T06:52:29+00:00",
+    "commit": "fb1b840498553f9ce6aaf7789fc6bd31f2a538b7",
+    "corpus": "adaptive_ui_service/tests/data/composite_cases.json",
+    "corpus_sha256": "ef45d5b2d132a994532e75a08697a268e4ee5470ead2e87d361a82cb38466d73",
+    "project_id": 1,
+    "fast_path_threshold": 0.8,
+    "fast_path_skip_llm": true,
+    "slow_path_enabled": true,
+    "llm_models": [
+      "gemini-3.5-flash-lite"
+    ],
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "python": "3.14.10",
+    "platform": "Linux-7.3.8-200.fc44.x86_64-x86_64-with-glibc2.43",
+    "cpu": "12th Gen Intel(R) Core(TM) i5-1235U",
+    "memory_gib": 7.47,
+    "delay_between_cases_s": 10.0
+  },
+  "composite": {
+    "cases": 12,
+    "accuracy": {
+      "numerator": 11,
+      "denominator": 12,
+      "value": 0.9166666666666666
+    },
+    "counts": {
+      "correct": 11,
+      "partial": 1
+    },
+    "by_kind": {
+      "composite": {
+        "correct": 11,
+        "partial": 1
+      }
+    },
+    "permission_violations": 0,
+    "wrong_changes": 0,
+    "paths": {
+      "slow_path": 12
+    },
+    "latency_ms": {
+      "min_ms": 1648.14,
+      "p50_ms": 2360.295,
+      "p95_ms": 3733.4375,
+      "max_ms": 3772.46
+    },
+    "latency_ms_by_path": {
+      "slow_path": {
+        "min_ms": 1648.14,
+        "p50_ms": 2360.295,
+        "p95_ms": 3733.4375,
+        "max_ms": 3772.46
+      }
+    },
+    "mean_stage_ms": {
+      "normalize_ms": 144.39,
+      "governance_ms": 37.79,
+      "permissions_ms": 99.01,
+      "route_ms": 0.05,
+      "slow_path_ms": 2431.57,
+      "store_ms": 39.34,
+      "total_ms": 2657.51
+    }
+  },
+  "records": [
+    {
+      "id": "K-01",
+      "text": "Focus mode for my overdue tasks",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_focus_on_my_overdue_work",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "filters": [
+                {
+                  "field": "assigneeOrGroup",
+                  "operator": "=",
+                  "values": [
+                    "me"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "filters": [
+                {
+                  "field": "dueDate",
+                  "operator": "<t-",
+                  "values": [
+                    "1"
+                  ]
+                },
+                {
+                  "field": "status",
+                  "operator": "o",
+                  "values": []
+                }
+              ]
+            }
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "sort_by": {
+                "field": "dueDate",
+                "direction": "asc"
+              }
+            }
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 2119.63,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 60.11,
+        "permissions_ms": 75.42,
+        "route_ms": 0.0,
+        "slow_path_ms": 1889.02,
+        "store_ms": 150.7,
+        "total_ms": 2105.8
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-02",
+      "text": "Show my open work packages sorted by due date",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_my_open_work_packages_sorted_by_due_date",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "filters": [
+                {
+                  "field": "assigneeOrGroup",
+                  "operator": "=",
+                  "values": [
+                    "me"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "filters": [
+                {
+                  "field": "status",
+                  "operator": "o",
+                  "values": []
+                }
+              ]
+            }
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "sort_by": {
+                "field": "dueDate",
+                "direction": "asc"
+              }
+            }
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 2294.42,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 50.34,
+        "permissions_ms": 70.24,
+        "route_ms": 0.0,
+        "slow_path_ms": 2195.46,
+        "store_ms": 33.5,
+        "total_ms": 2284.45
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-03",
+      "text": "Set up a triage view: open work packages grouped by priority, newest first",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_triage_view",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "filters": [
+                {
+                  "field": "status",
+                  "operator": "o",
+                  "values": []
+                }
+              ]
+            }
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "group_by": "priority"
+            }
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "sort_by": {
+                "field": "createdAt",
+                "direction": "desc"
+              }
+            }
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 1648.14,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 45.67,
+        "permissions_ms": 155.66,
+        "route_ms": 0.0,
+        "slow_path_ms": 1576.53,
+        "store_ms": 20.04,
+        "total_ms": 1644.35
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-04",
+      "text": "Hide the author and the type columns",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_hide_author_and_type_columns",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_column_visibility",
+            "target": "author",
+            "value": false
+          },
+          {
+            "action": "set_column_visibility",
+            "target": "type",
+            "value": false
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 2113.13,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 37.36,
+        "permissions_ms": 83.75,
+        "route_ms": 0.0,
+        "slow_path_ms": 2029.96,
+        "store_ms": 39.12,
+        "total_ms": 2109.15
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-05",
+      "text": "A planning view with the start date and due date columns, sorted by due date",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_planning_view",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_column_visibility",
+            "target": "startDate",
+            "value": true
+          },
+          {
+            "action": "set_column_visibility",
+            "target": "dueDate",
+            "value": true
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "sort_by": {
+                "field": "dueDate",
+                "direction": "asc"
+              }
+            }
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 3517.67,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 50.38,
+        "permissions_ms": 113.02,
+        "route_ms": 0.0,
+        "slow_path_ms": 3433.26,
+        "store_ms": 23.61,
+        "total_ms": 3512.37
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-06",
+      "text": "Clean up the overview: hide the news and members widgets",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_hide_news_and_members_widgets",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "toggle_visibility",
+            "target": "#grids-widgets-news-box",
+            "value": false
+          },
+          {
+            "action": "toggle_visibility",
+            "target": "#grids-widgets-members-box",
+            "value": false
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 2426.17,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 71.12,
+        "permissions_ms": 91.43,
+        "route_ms": 0.0,
+        "slow_path_ms": 2304.97,
+        "store_ms": 38.99,
+        "total_ms": 2418.23
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-07",
+      "text": "Review what changed this week, grouped by assignee",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_review_what_changed_this_week_grouped_by_assignee",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "filters": [
+                {
+                  "field": "updatedAt",
+                  "operator": ">t-",
+                  "values": [
+                    "7"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "group_by": "assignee"
+            }
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 1908.21,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 31.25,
+        "permissions_ms": 199.06,
+        "route_ms": 0.0,
+        "slow_path_ms": 1818.23,
+        "store_ms": 40.04,
+        "total_ms": 1903.46
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-08",
+      "text": "Put the project description at the top and hide the news widget",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_put_description_at_top_and_hide_news",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "move_widget",
+            "target": "project_description",
+            "value": "top"
+          },
+          {
+            "action": "toggle_visibility",
+            "target": "#grids-widgets-news-box",
+            "value": false
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 3701.51,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 15.75,
+        "permissions_ms": 94.74,
+        "route_ms": 0.0,
+        "slow_path_ms": 3655.42,
+        "store_ms": 23.57,
+        "total_ms": 3697.31
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-09",
+      "text": "Show what's due this week on a calendar",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_due_this_week_on_calendar",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "filters": [
+                {
+                  "field": "dueDate",
+                  "operator": "w",
+                  "values": []
+                }
+              ]
+            }
+          },
+          {
+            "action": "select_view",
+            "target": "work_packages",
+            "value": "calendar"
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 3772.46,
+      "log": {
+        "normalize_ms": 1732.68,
+        "governance_ms": 17.42,
+        "permissions_ms": 72.35,
+        "route_ms": 0.59,
+        "slow_path_ms": 2002.18,
+        "store_ms": 15.99,
+        "total_ms": 3769.01
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-10",
+      "text": "Show everyone's closed work packages grouped by version",
+      "origin": "composite_t44",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_everyone_s_closed_work_packages_by_version",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "remove_filters": [
+                "assigneeOrGroup"
+              ]
+            }
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "filters": [
+                {
+                  "field": "status",
+                  "operator": "c",
+                  "values": []
+                }
+              ]
+            }
+          },
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "group_by": "version"
+            }
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 3087.17,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 34.87,
+        "permissions_ms": 74.2,
+        "route_ms": 0.0,
+        "slow_path_ms": 3015.51,
+        "store_ms": 29.37,
+        "total_ms": 3083.38
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-11",
+      "text": "Focus the work chart on the last two weeks, day by day",
+      "origin": "composite_t57",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_last_two_weeks_day_by_day",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_date_range",
+            "target": "#time-chart-panel",
+            "value": "last_14_days"
+          },
+          {
+            "action": "set_grouping",
+            "target": "#time-chart-panel",
+            "value": "day"
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "correct",
+      "path": "slow_path",
+      "client_ms": 3600.03,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 13.65,
+        "permissions_ms": 73.76,
+        "route_ms": 0.0,
+        "slow_path_ms": 3538.4,
+        "store_ms": 39.45,
+        "total_ms": 3595.95
+      },
+      "warnings": []
+    },
+    {
+      "id": "K-12",
+      "text": "Group my work packages by status and collapse all the groups",
+      "origin": "composite_t57",
+      "kind": "composite",
+      "account": "admin",
+      "expected_capability_id": null,
+      "http_status": 200,
+      "status": "ok",
+      "returned_capability_id": "composite_group_by_status_and_collapse_groups",
+      "ui_change": {
+        "action": "composite",
+        "target": "view",
+        "value": [
+          {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+              "group_by": "status"
+            }
+          },
+          {
+            "action": "collapse_all",
+            "target": "work_packages"
+          }
+        ]
+      },
+      "error": null,
+      "bucket": "partial",
+      "path": "slow_path",
+      "client_ms": 1770.42,
+      "log": {
+        "normalize_ms": 0.0,
+        "governance_ms": 25.6,
+        "permissions_ms": 84.47,
+        "route_ms": 0.0,
+        "slow_path_ms": 1719.9,
+        "store_ms": 17.64,
+        "total_ms": 1766.72
+      },
+      "warnings": []
+    }
+  ]
+}

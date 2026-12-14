@@ -1,0 +1,62 @@
+name: Python CI
+
+on:
+  push:
+    branches:
+      - develop
+      - main
+  pull_request:
+    branches:
+      - develop
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Python quality and tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: adaptive_ui
+          POSTGRES_PASSWORD: adaptive_ui
+          POSTGRES_DB: adaptive_ui
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U adaptive_ui -d adaptive_ui"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5432/adaptive_ui
+      TEST_DATABASE_URL: postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5432/adaptive_ui
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install CPU-only PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Run pre-commit
+        run: pre-commit run --all-files
+
+      - name: Apply migrations
+        run: alembic -c adaptive_ui_service/alembic.ini upgrade head
+
+      - name: Run tests
+        run: python -m pytest

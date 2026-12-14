@@ -65,6 +65,7 @@ npm-debug.log*
 /app/assets/javascripts/editor/*
 /app/assets/javascripts/locales/*.*
 /frontend/src/locales/*
+!/frontend/src/locales/ci-placeholder.json
 /modules/*/frontend/module/module
 /config/additional_environment.rb
 /config/configuration.yml
@@ -123,6 +124,12 @@ db/*.sql
 
 # Local development docker
 /.env
+/adaptive_ui_service/.env
+/adaptive_ui_service/data/index/*
+!/adaptive_ui_service/data/index/.gitkeep
+__pycache__/
+*.py[cod]
+.pytest_cache/
 /docker-compose.override.yml
 
 # Local development direnv files
@@ -138,8 +145,6 @@ AGENTS.local.md
 CLAUDE.local.md
 
 /.lefthook-local/
-
-frontend/package-lock.json
 
 # Testing and nextcloud infrastructure
 acme.json
