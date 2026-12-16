@@ -12,6 +12,7 @@ from adaptive_ui_service.app.services.governance_service import (
     PERMISSION_REJECTED_MESSAGE,
     classify_safety,
     govern,
+    permission_rejected_message,
     run_governance_gates,
 )
 from adaptive_ui_service.app.services.permissions_service import PermissionSet
@@ -150,7 +151,9 @@ def test_viewer_is_rejected_for_elevated_capability(
 
     assert decision.status == "rejected"
     assert decision.reasons == ("Missing required permissions: manage_dashboards.",)
-    assert decision.message == PERMISSION_REJECTED_MESSAGE
+    assert decision.message == (
+        f'{PERMISSION_REJECTED_MESSAGE} It needs the "Manage dashboards" permission.'
+    )
 
 
 def test_admin_is_still_rejected_for_destructive_capability(
@@ -367,3 +370,11 @@ def test_unknown_groupings_and_ranges_fail_the_schema_gate(diff: dict) -> None:
     schema_result, _safety_result = run_governance_gates(diff)
 
     assert not schema_result.passed
+
+
+def test_permission_message_names_each_missing_permission() -> None:
+    assert permission_rejected_message(["manage_members", "view_work_packages"]) == (
+        f"{PERMISSION_REJECTED_MESSAGE} It needs these permissions: "
+        '"Manage members", "View work packages".'
+    )
+    assert permission_rejected_message([]) == PERMISSION_REJECTED_MESSAGE

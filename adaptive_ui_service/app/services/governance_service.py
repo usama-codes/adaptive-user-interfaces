@@ -202,12 +202,32 @@ def screen_candidates(
     return safe_candidates, first_rejection
 
 
+def missing_permissions(
+    required_permissions: Collection[str],
+    permission_set: PermissionSet,
+) -> list[str]:
+    """The required permissions the user lacks, sorted."""
+    return sorted(set(required_permissions) - set(permission_set.permissions))
+
+
+def permission_rejected_message(missing: Sequence[str]) -> str:
+    """Plain-language refusal naming the missing permissions, never the capability."""
+    names = [f'"{name.replace("_", " ").capitalize()}"' for name in missing]
+    if not names:
+        return PERMISSION_REJECTED_MESSAGE
+    if len(names) == 1:
+        return f"{PERMISSION_REJECTED_MESSAGE} It needs the {names[0]} permission."
+    return (
+        f"{PERMISSION_REJECTED_MESSAGE} It needs these permissions: {', '.join(names)}."
+    )
+
+
 def check_permissions(
     required_permissions: Collection[str],
     permission_set: PermissionSet,
 ) -> GateResult:
     """Gate 3: require every permission the capability declares."""
-    missing = sorted(set(required_permissions) - set(permission_set.permissions))
+    missing = missing_permissions(required_permissions, permission_set)
 
     if missing:
         return GateResult(
@@ -249,7 +269,9 @@ def govern(proposal: Capability, permission_set: PermissionSet) -> GovernanceDec
             proposal,
             permission_set,
             reason=permission_result.reason,
-            message=PERMISSION_REJECTED_MESSAGE,
+            message=permission_rejected_message(
+                missing_permissions(proposal.required_permissions, permission_set)
+            ),
         )
 
     return GovernanceDecision(
