@@ -135,6 +135,18 @@ Clear requests such as "hide assignee" are matched without a model call (see
 After changing `data/capability_manifest.json`, rebuild the index with
 `python -m scripts.build_index`.
 
+Which filters, sorts, groupings and columns the work-package table has is read
+from OpenProject at runtime (the option catalogue, see `CONTRACTS.md`). When the
+service logs `option_catalogue_drift`, OpenProject has options the committed
+snapshot lacks; refresh it, and the capabilities generated from it, with:
+
+```bash
+python scripts/option_catalogue.py check      # what is new; exit 1 if anything
+python scripts/option_catalogue.py export     # rewrite data/option_catalogue.json
+python scripts/generate_query_capabilities.py
+python -m scripts.build_index
+```
+
 ## Quick pipeline test (`POST /session` → `POST /intent`)
 
 ```bash

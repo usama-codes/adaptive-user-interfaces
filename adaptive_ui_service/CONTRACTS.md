@@ -32,10 +32,19 @@ own markup:
   open, closed or every status, overdue, due this week or in the next 7 days,
   updated in the last 7 days; sort by due date, last update, creation date or
   priority; group by assignee, status, type, priority or version, or ungroup.
+  Since T6.0 also, generated from the option catalogue (see "Option catalogue"
+  below): only one status, one type or one priority (one entry per value OpenProject
+  has), and every other grouping the table offers. Other filters, sorts and
+  groupings reach the slow path, which may use any option the catalogue lists.
 - **Project timeline** (`set_grouping`, `set_date_range`, T5.1): group the
   work-over-time chart by week or month, or limit it to the last 30 days.
 - **Grouped tables** (`expand_all`, `collapse_all`, T5.1): expand or collapse every
   group of a grouped work-package table.
+
+The 36 generated entries have ids starting `query_status_`, `query_type_`,
+`query_priority_` and `query_group_by_`, and name values rather than ids
+(`"values": ["In progress"]`). `scripts/generate_query_capabilities.py` rewrites
+them from the snapshot; it never touches hand-written entries.
 
 The other 7 entries (the grouping row, reordering overview sections, managing
 widgets, modules, custom fields and versions) use actions the widget cannot apply
@@ -172,7 +181,11 @@ fixed order, before OpenProject permissions are requested:
    | `expand_all`, `collapse_all` | `work_packages` | none |
 
    Only `set_query` and `set_date_range` take an object `value`. Any other grouping
-   or range is rejected here, not by the widget.
+   or range is rejected here, not by the widget. For `set_query` the schema checks
+   shape only (T6.0): field, sort and grouping names are identifiers, operators are
+   ones OpenProject uses, values are plain text of at most 100 characters, and at
+   most 5 filters. Whether the table has them is the option gate's check (see
+   "Option catalogue").
 2. **Gate 2 — Safety classification:** `classify_safety` rejects destructive
    actions (`delete`, `delete_all`, `destroy`, `remove`, `bulk_delete`), unknown
    action types, and `bulk_update` actions without a project scope or targeting
@@ -403,6 +416,15 @@ for it if that is what you meant.* The model's own `target_capability_id` is
 preferred when retrieval found it. Only candidates scoring at least 0.6 are named;
 otherwise the reply is the standard fallback. Nothing is stored either way.
 
+Since T6.0 the model also gets `query_options`, the option catalogue's summary: each
+filter with its operators and the value each takes (and the values of lists such as
+statuses and types, but never people's names), every sort field, grouping and
+column. It may adapt any `set_query` capability with an object value naming any of
+them, by name or id; the option gate turns names into ids. When the gate refuses a
+proposal (no status "Doing" here) and the model gives up, the reply is the gate's
+message, not the closest capability: *There is no status called "Doing" here. Pick
+one of: New, In progress, …*
+
 An invalid tool call is sent back to the model with the reason. The loop ends after
 `SLOW_PATH_MAX_RETRIES` (default `3`) retries, `SLOW_PATH_MAX_TURNS` (default `6`)
 model calls, or a reply without a tool call; then the response is the standard
@@ -420,7 +442,8 @@ when no provider is configured), `DIFF_WRITE_CONFLICT`
 (`409`, another change for the same project was stored at the same time; retry),
 and `INTERNAL_ERROR` (`500`).
 Per-stage latencies (`session_ms`, `normalize_ms`, `governance_ms`,
-`permissions_ms`, `route_ms`, `store_ms`, `total_ms`), the stored
+`permissions_ms`, `route_ms`, `slow_path_ms`, `catalogue_ms`, `store_ms`,
+`total_ms`), the stored
 `version_id`, the providers that answered (`llm_providers`, one per model call) and
 the retries they took (`llm_retries`) are logged via `loguru` in
 `intent_pipeline_completed`, or in `intent_assistant_busy` when no provider answered.
@@ -449,7 +472,11 @@ through the same gates as a chat request:
 3. permissions (gate 3): the user's OpenProject permissions in the project must
    include every permission the manifest asks for the same action on the same
    target, for every step. Otherwise the request fails with `DIFF_REJECTED`,
-   `"You do not have permission to perform this action."`.
+   `"You do not have permission to perform this action."`;
+4. options (T6.0): every filter, operator, value, sort, grouping and column must be
+   one the project's table has (see "Option catalogue"). Names are stored as this
+   instance's ids. Otherwise the request fails with `DIFF_REJECTED`, `"Proposed
+   action rejected: <the gate's message>"`.
 
 Request body:
 
@@ -660,15 +687,22 @@ can never inject arbitrary CSS.
 
 Every key is optional, but at least one is required.
 
-- **`filters`** replace any filter on the same field. The diff schema allows only
-  these fields and operators, so the schema gate rejects anything else:
+- **`filters`** replace any filter on the same field. Any filter the project's
+  table has may be used, with the operators OpenProject offers for it (T6.0; before,
+  a fixed list of 13 fields). Common ones:
 
   | Fields | Operators | Values |
   |---|---|---|
-  | `status` | `o` open, `c` closed, `*` any | none |
-  | `assigneeOrGroup`, `assignee`, `author`, `responsible` | `=`, `!`, `*`, `!*` | `me` or user ids |
-  | `dueDate`, `startDate`, `createdAt`, `updatedAt` | `<t-` more than N days ago, `>t-` less than N days ago, `<t+` in less than N days, `>t+` in more than N days, `t` today, `w` this week, `*`, `!*` | at most one number of days |
-  | `type`, `priority`, `version`, `category` | `=`, `!`, `*`, `!*` | ids |
+  | `status` | `o` open, `c` closed, `*` any, `=` is, `!` is not | none, or statuses |
+  | `assigneeOrGroup`, `assignee`, `author`, `responsible`, `watcher` | `=`, `!`, `*`, `!*` | `me` or people |
+  | `dueDate`, `startDate`, `createdAt`, `updatedAt` | `<t-` more than N days ago, `>t-` less than N days ago, `t-` N days ago, `<t+` in less than N days, `>t+` in more than N days, `t+` in N days, `t` today, `w` this week, `=d` on, `<>d` between, `>d` on or after, `<d` on or before, `*`, `!*` | a number of days, or dates `YYYY-MM-DD` |
+  | `type`, `priority`, `targetVersion`, `category`, `project` | `=`, `!` (some also `*`, `!*`) | listed values |
+  | `subject`, `description`, `comment` | `~` contains, `!~` does not contain | text |
+  | `customFieldN` | depends on the field's format | as above |
+
+  The full list for an instance is `data/option_catalogue.json`. Values may be
+  names (`"In progress"`, `"Bug"`, `"Ayesha"`) or ids; the option gate stores ids.
+  Each field may appear once per change.
 
 - **`remove_filters`** drops the filters on those fields.
 - **`sort_by`** replaces the sort; `direction` is `asc` or `desc`.
@@ -676,9 +710,60 @@ Every key is optional, but at least one is required.
 
 Filters only narrow what the user can already see, and nothing is saved in
 OpenProject: the change lives in the diff store, per user, and Undo rebuilds the
-query without it. The slow path cannot change a `set_query` value, because its
-tools only accept plain values, but a composite view can combine the existing query
-capabilities (for example my work packages + overdue + sort by due date).
+query without it. The slow path can adapt a `set_query` value with any option the
+catalogue lists (T6.0), and a composite view can combine query capabilities (for
+example my work packages + overdue + sort by due date).
+
+### Option catalogue (T6.0)
+
+[`app/services/option_catalogue.py`](app/services/option_catalogue.py) holds every
+option the project's work-package table offers, as OpenProject lists it:
+
+- **Live:** one `POST /api/v3/queries/form` with the project gives every filter with
+  its operators and the value type each operator takes, every column, sort and
+  grouping. Each value list it links to (statuses, types, priorities, versions,
+  categories, people, roles, …) is one `GET`, all at the same time. The service
+  account reads them.
+- **Cache:** per project, for 10 minutes. `POST /session` starts the read, so a
+  request seldom waits for it; an expired catalogue is still used while a new one
+  is read. Measured on the dev instance: about 3 s for the first read of a project
+  after the service starts, 0 ms after.
+- **Snapshot:** when OpenProject cannot be read, `data/option_catalogue.json` is
+  used, and the read is retried after a minute. It holds the options of every
+  project on the dev instance, and only the value lists that name no person and
+  are the same everywhere (statuses, types, priorities, roles, project phases,
+  custom field options).
+
+**Option gate.** Before a change is stored (`POST /intent` and `POST /diffs`), every
+`set_query` value and `set_column_visibility` target goes through the catalogue:
+
+- field, sort and grouping names resolve by id, alias (`version` → `targetVersions`)
+  or label (`Finish date` → `dueDate`);
+- the operator must be one that filter offers, and the values must fit the type it
+  takes: none, numbers, dates, `true`/`false`, text, or listed values;
+- a listed value matches its id or its name, ignoring case and punctuation, and a
+  plural matches its singular (`bugs` → `Bug`); for people, `me` and a unique name
+  or first name. Several matches ask which one.
+
+A change that fails is not stored and the reply says why: *There is no status called
+"Doing" here. Pick one of: …* (people are never listed). It is logged as
+`option_rejected`. Column targets the widget maps itself (`assignedTo`) are kept.
+
+**New options.** The service logs `option_catalogue_drift` with every filter,
+operator, column, sort, grouping or listed value (except custom fields) that a live
+catalogue has and the snapshot lacks. To take them in:
+
+```bash
+.venv/bin/python scripts/option_catalogue.py check    # lists them; exit 1 if any
+.venv/bin/python scripts/option_catalogue.py export   # rewrites the snapshot
+.venv/bin/python scripts/generate_query_capabilities.py
+.venv/bin/python scripts/build_index.py
+```
+
+`tests/test_option_catalogue.py` fails when the snapshot has an operator the schema,
+the widget or the service does not accept, a field the schema cannot name, a manifest
+query or column change the catalogue refuses, or a status, type, priority or grouping
+without a fast-path entry.
 
 ### Project timeline and grouped tables (T5.1)
 

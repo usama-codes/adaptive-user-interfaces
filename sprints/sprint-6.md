@@ -32,6 +32,57 @@ Dependencies: **T6.1 blocks everything else** and should be merged in the first 
 
 ---
 
+## T6.0 — Every work-package option, read from OpenProject
+
+**Epic:** fast-path | **Type:** bug | **Priority:** high
+**Owner:** `usama-codes` | **Effort:** Medium | **Branch:** feature/T6.0-option-catalogue
+**Added:** 2026-12-16, before the sprint starts.
+
+### Description
+
+"Filter the work packages to show only in progress packages" was answered with *The
+closest I can do is "Show only closed work packages"*, and adding "then show them as a
+Gantt chart" failed the schema gate. The diff schema listed 13 filter fields by hand
+and allowed the status filter only as open, closed or any, so no single status could
+be named. OpenProject's own query form lists 69 filters, 26 operators, 80 sorts and
+23 groupings on the dev instance; the hand-written list also used a grouping that
+does not exist (`version`, which is `targetVersions`).
+
+The goal: whatever the work-package table lets a user do by hand, they can ask for,
+and the assistant knows what "In progress", "bugs" or "Ayesha" means on this
+instance.
+
+### What was built
+
+- An option catalogue read at runtime from `POST /api/v3/queries/form` and the value
+  lists it links to, cached per project, started on `POST /session`; a committed
+  snapshot when OpenProject cannot be read.
+- An option gate before every stored change (`/intent`, `/diffs`): names become this
+  instance's ids, and anything the table lacks is refused with a reply that says what
+  exists. The schema now checks shape only.
+- The slow path sees every option (no person's name) and may adapt any query
+  capability with them.
+- 36 fast-path capabilities generated from the snapshot: one per status, type and
+  priority, and every grouping the manifest lacked.
+- `scripts/option_catalogue.py check|export` and the `option_catalogue_drift` log for
+  options added later; a coverage test that fails when the snapshot has something the
+  schema, widget, service or fast path cannot express.
+
+### Definition of Done
+
+- [x] The two requests above succeed end to end against the dev instance
+- [x] Fast-path benchmark unchanged; guardrails 47/47
+- [x] `CONTRACTS.md` and `docs/evaluation/README.md` updated
+
+### Acceptance Criteria
+
+- A status, type or priority added in OpenProject is usable without a code change
+  (slow path at once; fast path after `export` and regenerating)
+- A request naming a value the instance lacks says so instead of naming a different
+  change
+
+---
+
 ## T6.1 — Component spec v1
 
 **Epic:** slow-path | **Type:** feature | **Priority:** high
