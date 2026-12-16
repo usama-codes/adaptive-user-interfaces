@@ -123,6 +123,7 @@ function createWidget(
     search = "",
     headChildren = [],
     storage,
+    tabStorage,
     implicitSignals,
     dispatched,
     page = {},
@@ -176,6 +177,7 @@ function createWidget(
     Turbo: { visit: (url) => visits.push(url) },
     console: { error() {}, warn: (...args) => warnings.push(args) },
     localStorage: storage,
+    sessionStorage: tabStorage,
     CustomEvent: dispatched ? CustomEvent : undefined,
     MutationObserver: class {
       constructor(callback) {
@@ -2713,4 +2715,65 @@ test("the panel is dragged by its header but not by the header's buttons", async
 
   assert.deepEqual([widget.panel.style.left, widget.panel.style.top], ["100px", "100px"]);
   assert.deepEqual(JSON.parse(storage.getItem("aiw-position:panel")), { left: 100, top: 100 });
+});
+
+test("the conversation and the open panel survive a reload in the same tab", async () => {
+  const tabStorage = new FakeStorage();
+  const fetchMock = async (url) => {
+    if (url.endsWith("/session")) return sessionResponse();
+    return intentResponse("fallback", { message: "Please rephrase your request." });
+  };
+  const options = { projectId: "7", userAssertion: "5.123.sig", tabStorage };
+
+  const first = createWidget(fetchMock, options);
+  first.launcher.listeners.click();
+  await submit(first, "hide something");
+
+  const reloaded = createWidget(fetchMock, options);
+
+  assert.deepEqual(messageTexts(reloaded).slice(1), [
+    "hide something",
+    "Please rephrase your request.",
+  ]);
+  assert.equal(reloaded.panel.hidden, false);
+});
+
+test("the passing working note is not kept for the next page", async () => {
+  const tabStorage = new FakeStorage();
+  let releaseIntent;
+  const intentPending = new Promise((resolve) => {
+    releaseIntent = resolve;
+  });
+  const scheduled = [];
+  const fetchMock = async (url) => {
+    if (url.endsWith("/session")) return sessionResponse();
+    return intentPending;
+  };
+  const widget = createWidget(fetchMock, {
+    tabStorage,
+    timers: { setTimeout: (callback, delay) => scheduled.push({ callback, delay }) },
+  });
+
+  const submission = submit(widget, "focus mode");
+  await new Promise((resolve) => setImmediate(resolve));
+  scheduled.find((timer) => timer.delay === 1000).callback();
+  releaseIntent(intentResponse("fallback", { message: "Please rephrase your request." }));
+  await submission;
+
+  const reloaded = createWidget(fetchMock, { tabStorage });
+  assert.ok(!messageTexts(reloaded).includes("Working on it…"));
+  assert.ok(messageTexts(reloaded).includes("Please rephrase your request."));
+});
+
+test("a conversation in one project is not shown in another", async () => {
+  const tabStorage = new FakeStorage();
+  const fetchMock = async (url) => {
+    if (url.endsWith("/session")) return sessionResponse();
+    return intentResponse("fallback", { message: "Please rephrase your request." });
+  };
+
+  await submit(createWidget(fetchMock, { projectId: "7", tabStorage }), "hide something");
+  const other = createWidget(fetchMock, { projectId: "8", tabStorage });
+
+  assert.equal(messageTexts(other).length, 1);
 });

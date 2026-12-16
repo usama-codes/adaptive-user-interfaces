@@ -190,6 +190,9 @@
   const DRAG_THRESHOLD_PX = 4;
   const LAUNCHER_POSITION_KEY = "aiw-position:launcher";
   const PANEL_POSITION_KEY = "aiw-position:panel";
+  // The conversation and whether the panel is open are kept for the browser
+  // tab, so a change that reloads the page does not lose the reply.
+  const MAX_STORED_MESSAGES = 50;
 
   function isoDate(date) {
     return date.toISOString().slice(0, 10);
@@ -778,6 +781,28 @@
     // OpenProject's signature of the logged-in user's id; without it the
     // service cannot tell users apart.
     const userAssertion = root.dataset.userAssertion || "";
+    const conversationUser = /^\d+\./.test(userAssertion)
+      ? userAssertion.split(".")[0]
+      : "anonymous";
+    const conversationKey = `aiw-conversation:${conversationUser}:${hasProject ? projectId : "none"}`;
+    const panelOpenKey = `aiw-panel-open:${conversationUser}`;
+
+    function readTabState(key, fallback) {
+      try {
+        const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
+        return value ?? fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function writeTabState(key, value) {
+      try {
+        sessionStorage.setItem(key, JSON.stringify(value));
+      } catch {
+        // Without storage the conversation simply starts again on the next page.
+      }
+    }
 
     function postJson(path, body) {
       const options = {
@@ -938,15 +963,16 @@
     panel.append(header, messages, signalSettings, form);
     root.append(launcher, panel);
 
-    function setPanelOpen(isOpen) {
+    function setPanelOpen(isOpen, { focus = true } = {}) {
       panel.hidden = !isOpen;
       launcher.setAttribute("aria-expanded", String(isOpen));
+      writeTabState(panelOpenKey, isOpen);
 
       if (isOpen) {
         // A hidden panel has no size, so its saved place is checked on opening.
         restorePosition(panel, PANEL_POSITION_KEY);
-        input.focus();
-      } else {
+        if (focus) input.focus();
+      } else if (focus) {
         launcher.focus();
       }
     }
@@ -1088,7 +1114,9 @@
       }
     }
 
-    function appendMessage(text, sender) {
+    // `keep: false` is for passing notes such as "Working on it…" that are
+    // removed again and must not come back after a reload.
+    function appendMessage(text, sender, { keep = true } = {}) {
       const message = document.createElement("p");
       message.className =
         sender === "user"
@@ -1098,7 +1126,30 @@
       message.textContent = text;
       messages.appendChild(message);
       messages.scrollTop = messages.scrollHeight;
+
+      if (keep) {
+        const stored = readTabState(conversationKey, []);
+        const conversation = Array.isArray(stored) ? stored : [];
+        conversation.push({ text: String(text), sender: sender === "user" ? "user" : "assistant" });
+        writeTabState(conversationKey, conversation.slice(-MAX_STORED_MESSAGES));
+      }
       return message;
+    }
+
+    function restoreConversation() {
+      const stored = readTabState(conversationKey, []);
+      if (!Array.isArray(stored)) return;
+
+      for (const entry of stored) {
+        if (typeof entry?.text === "string") {
+          appendMessage(entry.text, entry.sender, { keep: false });
+        }
+      }
+    }
+
+    restoreConversation();
+    if (readTabState(panelOpenKey, false) === true) {
+      setPanelOpen(true, { focus: false });
     }
 
     // Sends a request with the current session. If the session expired, a new
@@ -2024,7 +2075,7 @@
       sendButton.textContent = "Sending…";
       let working = null;
       const workingTimer = setTimeout(function () {
-        working = appendMessage(WORKING_MESSAGE, "assistant");
+        working = appendMessage(WORKING_MESSAGE, "assistant", { keep: false });
         working.className += " aiw-working";
       }, WORKING_DELAY_MS);
 

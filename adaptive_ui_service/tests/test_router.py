@@ -111,7 +111,9 @@ def test_route_returns_rejected_on_permission_filtered(
 
     assert decision.status == "rejected"
     assert decision.capability is None
-    assert decision.message == PERMISSION_REJECTED_MESSAGE
+    assert decision.message == (
+        f'{PERMISSION_REJECTED_MESSAGE} It needs the "Manage dashboards" permission.'
+    )
 
 
 def test_route_short_circuits_normalization_fallback(
@@ -232,7 +234,9 @@ def test_route_rejects_agreed_match_without_permission(
 
     assert decision.status == "rejected"
     assert decision.capability is None
-    assert decision.message == PERMISSION_REJECTED_MESSAGE
+    assert decision.message == (
+        f'{PERMISSION_REJECTED_MESSAGE} It needs the "Manage dashboards" permission.'
+    )
 
 
 def test_intent_for_match_has_the_normalized_intent_shape(
@@ -316,7 +320,9 @@ def test_permissions_are_checked_before_saying_a_change_cannot_be_applied(
     decision = router.route(VALID_INTENT, _viewer(), fast_path, query_text="members")
 
     assert decision.status == "rejected"
-    assert decision.message == PERMISSION_REJECTED_MESSAGE
+    assert decision.message == (
+        f'{PERMISSION_REJECTED_MESSAGE} It needs the "Manage members" permission.'
+    )
 
 
 def test_a_slow_path_proposal_the_widget_cannot_apply_is_not_approved(

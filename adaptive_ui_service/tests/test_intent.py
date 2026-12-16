@@ -609,7 +609,10 @@ def test_intent_pipeline_returns_rejected_on_permission_filtered(
         "status": "rejected",
         "intent": normalized_intent,
         "capability": None,
-        "message": "You do not have permission to perform this action.",
+        "message": (
+            "You do not have permission to perform this action. "
+            'It needs the "Manage dashboards" permission.'
+        ),
         "version_id": None,
         "ui_change": None,
     }
@@ -1012,7 +1015,10 @@ def test_slow_path_proposal_cannot_bypass_permissions(
     body = response.json()
     assert body["status"] == "rejected"
     assert body["capability"] is None
-    assert body["message"] == "You do not have permission to perform this action."
+    assert body["message"] == (
+        "You do not have permission to perform this action. "
+        'It needs the "Manage dashboards" permission.'
+    )
     assert stored_diffs == []
 
 
@@ -1455,7 +1461,10 @@ def test_one_step_failing_a_gate_stores_nothing(
 
     body = response.json()
     assert body["status"] == "rejected"
-    assert body["message"] == "You do not have permission to perform this action."
+    assert body["message"] == (
+        "You do not have permission to perform this action. "
+        'It needs the "Manage dashboards" permission.'
+    )
     assert body["version_id"] is None
     assert stored_diffs == []
 

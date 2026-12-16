@@ -218,7 +218,8 @@ async def test_a_change_needs_the_permissions_the_chat_would_need(
 
     assert response.status_code == 422
     assert response.json()["error"]["message"] == (
-        "You do not have permission to perform this action."
+        "You do not have permission to perform this action. "
+        'It needs the "Manage dashboards" permission.'
     )
     assert await all_rows(db_engine, Version) == []
     assert await all_rows(db_engine, AuditLog) == []
