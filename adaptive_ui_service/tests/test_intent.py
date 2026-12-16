@@ -8,6 +8,7 @@ import json
 import time
 import uuid
 from io import StringIO
+from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
@@ -26,6 +27,7 @@ from adaptive_ui_service.app.models.retrieval import ScoredCapability
 from adaptive_ui_service.app.services import (
     diff_store_service,
     normalization_service,
+    option_catalogue,
     permissions_service,
 )
 from adaptive_ui_service.app.services import router as router_service
@@ -163,6 +165,12 @@ def pipeline_client(
         yield None
 
     app.dependency_overrides[dependencies.get_db_session] = no_database
+    catalogue_service = option_catalogue.CatalogueService(
+        option_catalogue.load_snapshot()
+    )
+    app.dependency_overrides[dependencies.get_option_catalogue] = (
+        lambda: catalogue_service
+    )
 
     try:
         with TestClient(app) as client:
@@ -1603,3 +1611,189 @@ def test_a_busy_slow_path_keeps_a_confident_single_change(
     assert body["message"] == normalization_service.BUSY_MESSAGE
     assert len(stored_diffs) == 1
     assert gemini.call_count >= calls
+
+
+QUERY_FORM = json.loads(
+    (Path(__file__).parent / "data" / "query_form.json").read_text(encoding="utf-8")
+)
+IN_PROGRESS = {"field": "status", "operator": "=", "values": ["In progress"]}
+
+
+def _mock_live_catalogue(statuses: dict[str, int]) -> None:
+    """OpenProject's query form, with this instance's statuses."""
+    respx.post(f"{OPENPROJECT_URL}/api/v3/queries/form").mock(
+        return_value=httpx.Response(200, json=QUERY_FORM)
+    )
+    respx.get(f"{OPENPROJECT_URL}/api/v3/statuses").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "_embedded": {
+                    "elements": [
+                        {"id": status_id, "name": name}
+                        for name, status_id in statuses.items()
+                    ]
+                }
+            },
+        )
+    )
+
+
+@respx.mock
+def test_only_in_progress_then_gantt_stores_this_instances_status_id(
+    pipeline_client,
+    monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
+) -> None:
+    """The request that used to fail the schema gate (2026-12-16)."""
+    client, store, retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    manifest = load_manifest()
+    app.dependency_overrides[dependencies.get_capabilities] = lambda: manifest
+    by_id = {capability.capability_id: capability for capability in manifest}
+    session = store.create_session(user_id=42, project_id=10)
+    retriever["results"] = [
+        ScoredCapability(capability=by_id["query_status_in_progress"], score=0.72),
+        ScoredCapability(capability=by_id["view_switch_to_gantt"], score=0.70),
+    ]
+    _mock_openproject_permissions(permissions=["view_work_packages"])
+    _mock_live_catalogue({"New": 1, "In progress": 3, "Closed": 12})
+    gemini = respx.post(GEMINI_URL).mock(
+        side_effect=[
+            _tool_calls_response(
+                ("get_manifest_entry", {"capability_id": "query_filter_open"})
+            ),
+            _tool_calls_response(
+                (
+                    "compose_view",
+                    {
+                        "name": "In-progress work on a Gantt chart",
+                        "steps": [
+                            {
+                                "capability_id": "query_filter_open",
+                                "value": {"filters": [IN_PROGRESS]},
+                            },
+                            {"capability_id": "view_switch_to_gantt"},
+                        ],
+                    },
+                )
+            ),
+        ]
+    )
+
+    body = client.post(
+        "/intent",
+        json={
+            "session_id": session.session_id,
+            "raw_text": (
+                "filter the work packages to show only in progress packages and "
+                "then represent them as a gantt chart"
+            ),
+        },
+    ).json()
+
+    assert body["status"] == "ok", body["message"]
+    assert body["ui_change"]["value"] == [
+        {
+            "action": "set_query",
+            "target": "work_packages",
+            "value": {
+                "filters": [{"field": "status", "operator": "=", "values": ["3"]}]
+            },
+        },
+        by_id["view_switch_to_gantt"].ui_change,
+    ]
+    assert [diff["payload"] for diff in stored_diffs] == [body["ui_change"]]
+    prompt = json.loads(
+        json.loads(gemini.calls[0].request.content)["messages"][1]["content"]
+    )
+    assert "In progress" in prompt["query_options"]["filters"]["status"]["values"]
+
+
+@respx.mock
+def test_a_generated_status_capability_is_applied_without_the_model(
+    pipeline_client,
+    stored_diffs: list[dict],
+) -> None:
+    client, store, _retriever = pipeline_client
+    manifest = load_manifest()
+    in_progress = next(
+        c for c in manifest if c.capability_id == "query_status_in_progress"
+    )
+    session = store.create_session(user_id=42, project_id=10)
+    _use_direct_matches([ScoredCapability(capability=in_progress, score=0.95)])
+    _mock_openproject_permissions(permissions=["view_work_packages"])
+    _mock_live_catalogue({"In progress": 7})
+    gemini = respx.post(GEMINI_URL).mock(
+        return_value=httpx.Response(429, json={"error": "rate limited"})
+    )
+
+    body = client.post(
+        "/intent",
+        json={
+            "session_id": session.session_id,
+            "raw_text": "filter the work packages to show only in progress packages",
+        },
+    ).json()
+
+    assert body["status"] == "ok"
+    assert body["ui_change"]["value"]["filters"] == [
+        {"field": "status", "operator": "=", "values": ["7"]}
+    ]
+    assert not gemini.called
+    assert stored_diffs[0]["payload"] == body["ui_change"]
+
+
+@respx.mock
+def test_a_status_the_instance_lacks_is_named_instead_of_the_closest_change(
+    pipeline_client,
+    monkeypatch: pytest.MonkeyPatch,
+    stored_diffs: list[dict],
+) -> None:
+    client, store, retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    manifest = load_manifest()
+    app.dependency_overrides[dependencies.get_capabilities] = lambda: manifest
+    closed = next(c for c in manifest if c.capability_id == "query_filter_closed")
+    session = store.create_session(user_id=42, project_id=10)
+    retriever["results"] = [ScoredCapability(capability=closed, score=0.75)]
+    _mock_live_catalogue({"New": 1, "In progress": 7, "Closed": 12})
+    respx.post(GEMINI_URL).mock(
+        side_effect=_slow_path_turns(
+            _tool_calls_response(
+                ("get_manifest_entry", {"capability_id": "query_filter_closed"})
+            ),
+            _tool_calls_response(
+                (
+                    "synthesize_component",
+                    {
+                        "base_capability_id": "query_filter_closed",
+                        "name": "Only work packages being reviewed",
+                        "description": "Filter to the In review status.",
+                        "target": "work_packages",
+                        "value": {
+                            "filters": [
+                                {
+                                    "field": "status",
+                                    "operator": "=",
+                                    "values": ["In review"],
+                                }
+                            ]
+                        },
+                    },
+                )
+            ),
+        )
+    )
+
+    body = client.post(
+        "/intent",
+        json={"session_id": session.session_id, "raw_text": "only the in review ones"},
+    ).json()
+
+    assert body["status"] == "fallback"
+    assert body["message"] == (
+        'There is no status called "In review" here. Pick one of: New, '
+        "In progress, Closed."
+    )
+    assert stored_diffs == []

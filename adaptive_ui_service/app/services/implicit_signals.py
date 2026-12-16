@@ -20,17 +20,18 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from adaptive_ui_service.app.models.capability import Capability
+from adaptive_ui_service.app.services.option_catalogue import (
+    QUERY_OPERATORS,
+    QUERY_VALUE_PATTERN,
+)
 from adaptive_ui_service.app.services.router import intent_for_capability
 
 # OpenProject column ids whose manifest target differs (COLUMN_IDS in the widget).
 _MANIFEST_COLUMNS = {"assignee": "assignedTo"}
 
 FieldName = Annotated[str, Field(pattern=r"^[A-Za-z][\w-]*$", max_length=64)]
-# QUERY_OPERATORS and QUERY_VALUE in the widget.
-FilterOperator = Literal[
-    "o", "c", "*", "!*", "=", "!", "<t-", ">t-", "<t+", ">t+", "t", "w"
-]
-FilterValue = Annotated[str, Field(pattern=r"^[\w-]{1,20}$")]
+FilterOperator = Literal[QUERY_OPERATORS]  # type: ignore[valid-type]
+FilterValue = Annotated[str, Field(pattern=QUERY_VALUE_PATTERN)]
 
 
 class _Signal(BaseModel):

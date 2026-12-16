@@ -23,6 +23,7 @@ from adaptive_ui_service.app.models.capability import load_manifest
 from adaptive_ui_service.app.services import (
     diff_store_service,
     implicit_signals,
+    option_catalogue,
     suggestion_metrics,
 )
 
@@ -445,7 +446,11 @@ def _widget_query_signals() -> list[dict]:
 
 
 def _signal_expressible(capability) -> bool:
-    if capability.ui_change.get("action") != "set_query":
+    # Generated capabilities name values ("In progress"), while the widget
+    # records the ids it sees, so they are not suggested from signals yet.
+    if capability.ui_change.get("action") != "set_query" or (
+        capability.capability_id.startswith(option_catalogue.GENERATED_PREFIXES)
+    ):
         return False
     value = capability.ui_change["value"]
     return (set(value) == {"filters"} and len(value["filters"]) == 1) or set(value) in (

@@ -1,0 +1,1314 @@
+{
+  "version": 1,
+  "filters": {
+    "ancestor": {
+      "name": "Descendants of",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]WorkPackage",
+        "!": "[]WorkPackage"
+      }
+    },
+    "assignedToRole": {
+      "name": "Assignee's role",
+      "operators": [
+        "=",
+        "!",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "=": "[]Role",
+        "!": "[]Role"
+      },
+      "values": [
+        {
+          "id": "8",
+          "name": "Work package commenter"
+        },
+        {
+          "id": "7",
+          "name": "Work package editor"
+        },
+        {
+          "id": "6",
+          "name": "Project admin"
+        },
+        {
+          "id": "4",
+          "name": "Member"
+        }
+      ]
+    },
+    "assignee": {
+      "name": "Assignee",
+      "operators": [
+        "=",
+        "!",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "=": "[]User",
+        "!": "[]User"
+      }
+    },
+    "assigneeOrGroup": {
+      "name": "Assignee or belonging group",
+      "operators": [
+        "=",
+        "!",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "=": "[]User",
+        "!": "[]User"
+      }
+    },
+    "attachmentContent": {
+      "name": "Attachment content",
+      "operators": [
+        "~",
+        "!~"
+      ],
+      "value_types": {
+        "~": "[1]String",
+        "!~": "[1]String"
+      }
+    },
+    "attachmentFileName": {
+      "name": "Attachment file name",
+      "operators": [
+        "~",
+        "!~"
+      ],
+      "value_types": {
+        "~": "[1]String",
+        "!~": "[1]String"
+      }
+    },
+    "author": {
+      "name": "Author",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]User",
+        "!": "[]User"
+      }
+    },
+    "backlogBucket": {
+      "name": "Backlog bucket",
+      "operators": [
+        "=",
+        "!",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "=": "[]BacklogBucket",
+        "!": "[]BacklogBucket"
+      }
+    },
+    "backlogInbox": {
+      "name": "Backlog inbox",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[1]Boolean",
+        "!": "[1]Boolean"
+      }
+    },
+    "blocked": {
+      "name": "blocked by",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]WorkPackage",
+        "!": "[]WorkPackage"
+      }
+    },
+    "blocks": {
+      "name": "blocks",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]WorkPackage",
+        "!": "[]WorkPackage"
+      }
+    },
+    "budget": {
+      "name": "Budget",
+      "operators": [
+        "=",
+        "!",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "=": "[]Budget",
+        "!": "[]Budget"
+      }
+    },
+    "category": {
+      "name": "Category",
+      "operators": [
+        "=",
+        "!",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "=": "[]Category",
+        "!": "[]Category"
+      }
+    },
+    "comment": {
+      "name": "Comment",
+      "operators": [
+        "~",
+        "!~"
+      ],
+      "value_types": {
+        "~": "[1]String",
+        "!~": "[1]String"
+      }
+    },
+    "createdAt": {
+      "name": "Created on",
+      "operators": [
+        ">t-",
+        "<t-",
+        "t-",
+        "t",
+        "w",
+        "=d",
+        "<>d",
+        ">d",
+        "<d"
+      ],
+      "value_types": {
+        ">t-": "[1]Integer",
+        "<t-": "[1]Integer",
+        "t-": "[1]Integer",
+        "=d": "[1]DateTime",
+        "<>d": "[2]DateTime",
+        ">d": "[1]DateTime",
+        "<d": "[1]DateTime"
+      }
+    },
+    "customField10": {
+      "name": "CF DEV float",
+      "operators": [
+        "=",
+        "!",
+        ">=",
+        "<=",
+        "!*",
+        "*"
+      ],
+      "value_types": {
+        "=": "[1]Float",
+        "!": "[1]Float",
+        ">=": "[1]Float",
+        "<=": "[1]Float"
+      }
+    },
+    "customField11": {
+      "name": "CF DEV bool",
+      "operators": [
+        "=",
+        "!",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "=": "[1]Boolean",
+        "!": "[1]Boolean"
+      }
+    },
+    "customField12": {
+      "name": "CF DEV user",
+      "operators": [
+        "=",
+        "&=",
+        "!",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "=": "[]User",
+        "&=": "[]User",
+        "!": "[]User"
+      }
+    },
+    "customField13": {
+      "name": "CF DEV version",
+      "operators": [
+        "=",
+        "&=",
+        "!",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "=": "[]Version",
+        "&=": "[]Version",
+        "!": "[]Version"
+      }
+    },
+    "customField14": {
+      "name": "CF DEV list",
+      "operators": [
+        "=",
+        "&=",
+        "!",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "=": "[]CustomOption",
+        "&=": "[]CustomOption",
+        "!": "[]CustomOption"
+      },
+      "values": [
+        {
+          "id": "30",
+          "name": "A"
+        },
+        {
+          "id": "31",
+          "name": "B"
+        },
+        {
+          "id": "32",
+          "name": "C"
+        }
+      ]
+    },
+    "customField15": {
+      "name": "CF DEV multilist",
+      "operators": [
+        "=",
+        "&=",
+        "!",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "=": "[]CustomOption",
+        "&=": "[]CustomOption",
+        "!": "[]CustomOption"
+      },
+      "values": [
+        {
+          "id": "33",
+          "name": "Foo"
+        },
+        {
+          "id": "34",
+          "name": "Bar"
+        },
+        {
+          "id": "35",
+          "name": "Bla"
+        }
+      ]
+    },
+    "customField16": {
+      "name": "CF DEV required text",
+      "operators": [
+        "~",
+        "!~",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "~": "[1]String",
+        "!~": "[1]String"
+      }
+    },
+    "customField17": {
+      "name": "CF DEV intrange",
+      "operators": [
+        "=",
+        "!",
+        ">=",
+        "<=",
+        "!*",
+        "*"
+      ],
+      "value_types": {
+        "=": "[1]Integer",
+        "!": "[1]Integer",
+        ">=": "[1]Integer",
+        "<=": "[1]Integer"
+      }
+    },
+    "customField18": {
+      "name": "CF DEV floatrange",
+      "operators": [
+        "=",
+        "!",
+        ">=",
+        "<=",
+        "!*",
+        "*"
+      ],
+      "value_types": {
+        "=": "[1]Float",
+        "!": "[1]Float",
+        ">=": "[1]Float",
+        "<=": "[1]Float"
+      }
+    },
+    "customField5": {
+      "name": "CF DEV string",
+      "operators": [
+        "=",
+        "~",
+        "!",
+        "!~",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "=": "[1]String",
+        "~": "[1]String",
+        "!": "[1]String",
+        "!~": "[1]String"
+      }
+    },
+    "customField6": {
+      "name": "CF DEV text",
+      "operators": [
+        "~",
+        "!~",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "~": "[1]String",
+        "!~": "[1]String"
+      }
+    },
+    "customField7": {
+      "name": "CF DEV date",
+      "operators": [
+        "<t+",
+        ">t+",
+        "t+",
+        "t",
+        "w",
+        ">t-",
+        "<t-",
+        "t-",
+        "=d",
+        "<>d",
+        ">d",
+        "<d",
+        "!*",
+        "*"
+      ],
+      "value_types": {
+        "<t+": "[1]Integer",
+        ">t+": "[1]Integer",
+        "t+": "[1]Integer",
+        ">t-": "[1]Integer",
+        "<t-": "[1]Integer",
+        "t-": "[1]Integer",
+        "=d": "[1]Date",
+        "<>d": "[2]Date",
+        ">d": "[1]Date",
+        "<d": "[1]Date"
+      }
+    },
+    "customField8": {
+      "name": "CF DEV datetime",
+      "operators": [
+        "<t+",
+        ">t+",
+        "t+",
+        "t",
+        "w",
+        ">t-",
+        "<t-",
+        "t-",
+        "=d",
+        "<>d",
+        ">d",
+        "<d",
+        "!*",
+        "*"
+      ],
+      "value_types": {
+        "<t+": "[1]Integer",
+        ">t+": "[1]Integer",
+        "t+": "[1]Integer",
+        ">t-": "[1]Integer",
+        "<t-": "[1]Integer",
+        "t-": "[1]Integer",
+        "=d": "[1]DateTime",
+        "<>d": "[2]DateTime",
+        ">d": "[1]DateTime",
+        "<d": "[1]DateTime"
+      }
+    },
+    "customField9": {
+      "name": "CF DEV int",
+      "operators": [
+        "=",
+        "!",
+        ">=",
+        "<=",
+        "!*",
+        "*"
+      ],
+      "value_types": {
+        "=": "[1]Integer",
+        "!": "[1]Integer",
+        ">=": "[1]Integer",
+        "<=": "[1]Integer"
+      }
+    },
+    "datesInterval": {
+      "name": "Date range",
+      "operators": [
+        "<>d"
+      ],
+      "value_types": {
+        "<>d": "[2]Date"
+      }
+    },
+    "description": {
+      "name": "Description",
+      "operators": [
+        "~",
+        "!~"
+      ],
+      "value_types": {
+        "~": "[1]String",
+        "!~": "[1]String"
+      }
+    },
+    "dueDate": {
+      "name": "Finish date",
+      "operators": [
+        "<t+",
+        ">t+",
+        "t+",
+        "t",
+        "w",
+        ">t-",
+        "<t-",
+        "t-",
+        "=d",
+        "<>d",
+        ">d",
+        "<d",
+        "!*"
+      ],
+      "value_types": {
+        "<t+": "[1]Integer",
+        ">t+": "[1]Integer",
+        "t+": "[1]Integer",
+        ">t-": "[1]Integer",
+        "<t-": "[1]Integer",
+        "t-": "[1]Integer",
+        "=d": "[1]Date",
+        "<>d": "[2]Date",
+        ">d": "[1]Date",
+        "<d": "[1]Date"
+      }
+    },
+    "duplicated": {
+      "name": "duplicated by",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]WorkPackage",
+        "!": "[]WorkPackage"
+      }
+    },
+    "duplicates": {
+      "name": "duplicates",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]WorkPackage",
+        "!": "[]WorkPackage"
+      }
+    },
+    "duration": {
+      "name": "Duration",
+      "operators": [
+        "=",
+        "!",
+        ">=",
+        "<=",
+        "!*",
+        "*"
+      ],
+      "value_types": {
+        "=": "[1]Integer",
+        "!": "[1]Integer",
+        ">=": "[1]Integer",
+        "<=": "[1]Integer"
+      }
+    },
+    "estimatedTime": {
+      "name": "Work",
+      "operators": [
+        "=",
+        "!",
+        ">=",
+        "<=",
+        "!*",
+        "*"
+      ],
+      "value_types": {
+        "=": "[1]Integer",
+        "!": "[1]Integer",
+        ">=": "[1]Integer",
+        "<=": "[1]Integer"
+      }
+    },
+    "follows": {
+      "name": "follows",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]WorkPackage",
+        "!": "[]WorkPackage"
+      }
+    },
+    "id": {
+      "name": "ID",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]WorkPackage",
+        "!": "[]WorkPackage"
+      }
+    },
+    "includes": {
+      "name": "includes",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]WorkPackage",
+        "!": "[]WorkPackage"
+      }
+    },
+    "isMilestone": {
+      "name": "Is milestone",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[1]Boolean",
+        "!": "[1]Boolean"
+      }
+    },
+    "label": {
+      "name": "Labels",
+      "operators": [
+        "=",
+        "!",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "=": "[]Label",
+        "!": "[]Label"
+      }
+    },
+    "manualSort": {
+      "name": "Manual sort order",
+      "operators": [
+        "ow"
+      ],
+      "value_types": {}
+    },
+    "memberOfGroup": {
+      "name": "Assignee's group",
+      "operators": [
+        "=",
+        "!",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "=": "[]User",
+        "!": "[]User"
+      }
+    },
+    "observedInVersion": {
+      "name": "Observed in versions",
+      "operators": [
+        "=",
+        "!",
+        "*",
+        "!*",
+        "o",
+        "l",
+        "c"
+      ],
+      "value_types": {
+        "=": "[]Version",
+        "!": "[]Version"
+      }
+    },
+    "onlySubproject": {
+      "name": "Only subproject",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]Project",
+        "!": "[]Project"
+      }
+    },
+    "parent": {
+      "name": "Parent",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]WorkPackage",
+        "!": "[]WorkPackage"
+      }
+    },
+    "partof": {
+      "name": "part of",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]WorkPackage",
+        "!": "[]WorkPackage"
+      }
+    },
+    "percentageDone": {
+      "name": "% Complete",
+      "operators": [
+        "=",
+        "!",
+        ">=",
+        "<=",
+        "!*",
+        "*"
+      ],
+      "value_types": {
+        "=": "[1]Integer",
+        "!": "[1]Integer",
+        ">=": "[1]Integer",
+        "<=": "[1]Integer"
+      }
+    },
+    "precedes": {
+      "name": "precedes",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]WorkPackage",
+        "!": "[]WorkPackage"
+      }
+    },
+    "priority": {
+      "name": "Priority",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]Priority",
+        "!": "[]Priority"
+      },
+      "values": [
+        {
+          "id": "7",
+          "name": "Low"
+        },
+        {
+          "id": "8",
+          "name": "Normal"
+        },
+        {
+          "id": "9",
+          "name": "High"
+        },
+        {
+          "id": "10",
+          "name": "Immediate"
+        }
+      ]
+    },
+    "project": {
+      "name": "Project",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]Project",
+        "!": "[]Project"
+      }
+    },
+    "projectPhaseDefinition": {
+      "name": "Project phase",
+      "operators": [
+        "=",
+        "!",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "=": "[]ProjectPhaseDefinition",
+        "!": "[]ProjectPhaseDefinition"
+      },
+      "values": [
+        {
+          "id": "1",
+          "name": "Initiating"
+        },
+        {
+          "id": "2",
+          "name": "Planning"
+        },
+        {
+          "id": "3",
+          "name": "Executing"
+        },
+        {
+          "id": "4",
+          "name": "Closing"
+        }
+      ]
+    },
+    "relates": {
+      "name": "related to",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]WorkPackage",
+        "!": "[]WorkPackage"
+      }
+    },
+    "required": {
+      "name": "Required",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]WorkPackage",
+        "!": "[]WorkPackage"
+      }
+    },
+    "requires": {
+      "name": "requires",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]WorkPackage",
+        "!": "[]WorkPackage"
+      }
+    },
+    "responsible": {
+      "name": "Accountable",
+      "operators": [
+        "=",
+        "!",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "=": "[]User",
+        "!": "[]User"
+      }
+    },
+    "search": {
+      "name": "Search",
+      "operators": [
+        "**"
+      ],
+      "value_types": {
+        "**": "[1]String"
+      }
+    },
+    "sharedWithUser": {
+      "name": "Shared with users",
+      "operators": [
+        "=",
+        "&=",
+        "*"
+      ],
+      "value_types": {
+        "=": "[]User",
+        "&=": "[]User"
+      }
+    },
+    "sprint": {
+      "name": "Sprint",
+      "operators": [
+        "=",
+        "!",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "=": "[]Sprint",
+        "!": "[]Sprint"
+      }
+    },
+    "startDate": {
+      "name": "Start date",
+      "operators": [
+        "<t+",
+        ">t+",
+        "t+",
+        "t",
+        "w",
+        ">t-",
+        "<t-",
+        "t-",
+        "=d",
+        "<>d",
+        ">d",
+        "<d",
+        "!*"
+      ],
+      "value_types": {
+        "<t+": "[1]Integer",
+        ">t+": "[1]Integer",
+        "t+": "[1]Integer",
+        ">t-": "[1]Integer",
+        "<t-": "[1]Integer",
+        "t-": "[1]Integer",
+        "=d": "[1]Date",
+        "<>d": "[2]Date",
+        ">d": "[1]Date",
+        "<d": "[1]Date"
+      }
+    },
+    "status": {
+      "name": "Status",
+      "operators": [
+        "o",
+        "=",
+        "c",
+        "!",
+        "*"
+      ],
+      "value_types": {
+        "=": "[]Status",
+        "!": "[]Status"
+      },
+      "values": [
+        {
+          "id": "1",
+          "name": "New"
+        },
+        {
+          "id": "2",
+          "name": "In specification"
+        },
+        {
+          "id": "3",
+          "name": "Specified"
+        },
+        {
+          "id": "4",
+          "name": "Confirmed"
+        },
+        {
+          "id": "5",
+          "name": "To be scheduled"
+        },
+        {
+          "id": "6",
+          "name": "Scheduled"
+        },
+        {
+          "id": "7",
+          "name": "In progress"
+        },
+        {
+          "id": "8",
+          "name": "Developed"
+        },
+        {
+          "id": "9",
+          "name": "In testing"
+        },
+        {
+          "id": "10",
+          "name": "Tested"
+        },
+        {
+          "id": "11",
+          "name": "Test failed"
+        },
+        {
+          "id": "12",
+          "name": "Closed"
+        },
+        {
+          "id": "13",
+          "name": "On hold"
+        },
+        {
+          "id": "14",
+          "name": "Rejected"
+        }
+      ]
+    },
+    "subject": {
+      "name": "Subject",
+      "operators": [
+        "~",
+        "!~"
+      ],
+      "value_types": {
+        "~": "[1]String",
+        "!~": "[1]String"
+      }
+    },
+    "subjectOr": {
+      "name": "Subject or ID",
+      "operators": [
+        "**"
+      ],
+      "value_types": {
+        "**": "[1]String"
+      }
+    },
+    "subprojectId": {
+      "name": "Including subproject",
+      "operators": [
+        "=",
+        "!",
+        "*",
+        "!*"
+      ],
+      "value_types": {
+        "=": "[]Project",
+        "!": "[]Project"
+      }
+    },
+    "targetVersion": {
+      "name": "Target versions",
+      "operators": [
+        "=",
+        "!",
+        "*",
+        "!*",
+        "o",
+        "l",
+        "c"
+      ],
+      "value_types": {
+        "=": "[]Version",
+        "!": "[]Version"
+      }
+    },
+    "type": {
+      "name": "Type",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]Type",
+        "!": "[]Type"
+      },
+      "values": [
+        {
+          "id": "1",
+          "name": "Task"
+        },
+        {
+          "id": "2",
+          "name": "Milestone"
+        },
+        {
+          "id": "3",
+          "name": "Summary task"
+        },
+        {
+          "id": "4",
+          "name": "Feature"
+        },
+        {
+          "id": "5",
+          "name": "Epic"
+        },
+        {
+          "id": "6",
+          "name": "User story"
+        },
+        {
+          "id": "7",
+          "name": "Bug"
+        },
+        {
+          "id": "8",
+          "name": "All CFS"
+        },
+        {
+          "id": "9",
+          "name": "Required CF"
+        }
+      ]
+    },
+    "typeahead": {
+      "name": "Autocomplete",
+      "operators": [
+        "**"
+      ],
+      "value_types": {
+        "**": "[1]String"
+      }
+    },
+    "updatedAt": {
+      "name": "Updated on",
+      "operators": [
+        ">t-",
+        "<t-",
+        "t-",
+        "t",
+        "w",
+        "=d",
+        "<>d",
+        ">d",
+        "<d"
+      ],
+      "value_types": {
+        ">t-": "[1]Integer",
+        "<t-": "[1]Integer",
+        "t-": "[1]Integer",
+        "=d": "[1]DateTime",
+        "<>d": "[2]DateTime",
+        ">d": "[1]DateTime",
+        "<d": "[1]DateTime"
+      }
+    },
+    "watcher": {
+      "name": "Watcher",
+      "operators": [
+        "=",
+        "!"
+      ],
+      "value_types": {
+        "=": "[]User",
+        "!": "[]User"
+      }
+    }
+  },
+  "columns": {
+    "assignee": "Assignee",
+    "author": "Author",
+    "backlogBucket": "Backlog bucket",
+    "budget": "Budget",
+    "category": "Category",
+    "createdAt": "Created on",
+    "customField10": "CF DEV float",
+    "customField11": "CF DEV bool",
+    "customField12": "CF DEV user",
+    "customField13": "CF DEV version",
+    "customField14": "CF DEV list",
+    "customField15": "CF DEV multilist",
+    "customField17": "CF DEV intrange",
+    "customField18": "CF DEV floatrange",
+    "customField5": "CF DEV string",
+    "customField7": "CF DEV date",
+    "customField8": "CF DEV datetime",
+    "customField9": "CF DEV int",
+    "dueDate": "Finish date",
+    "duration": "Duration",
+    "estimatedTime": "Work",
+    "id": "ID",
+    "laborCosts": "Labor costs",
+    "materialCosts": "Unit costs",
+    "observedInVersions": "Observed in versions",
+    "overallCosts": "Overall costs",
+    "parent": "Parent",
+    "percentageDone": "% Complete",
+    "position": "Position",
+    "priority": "Priority",
+    "project": "Project",
+    "projectPhase": "Project phase",
+    "relationChild": "Children",
+    "relationsOfTypeBlocked": "Blocked by relations",
+    "relationsOfTypeBlocks": "Blocks relations",
+    "relationsOfTypeDuplicated": "Duplicated by relations",
+    "relationsOfTypeDuplicates": "Duplicates relations",
+    "relationsOfTypeFollows": "Follows relations",
+    "relationsOfTypeIncludes": "Includes relations",
+    "relationsOfTypePartof": "Part of relations",
+    "relationsOfTypePrecedes": "Precedes relations",
+    "relationsOfTypeRelates": "Related to relations",
+    "relationsOfTypeRequired": "Required relations",
+    "relationsOfTypeRequires": "Requires relations",
+    "relationsToType1": "Relations to Task",
+    "relationsToType2": "Relations to Milestone",
+    "relationsToType3": "Relations to Summary task",
+    "relationsToType4": "Relations to Feature",
+    "relationsToType5": "Relations to Epic",
+    "relationsToType6": "Relations to User story",
+    "relationsToType7": "Relations to Bug",
+    "relationsToType8": "Relations to All CFS",
+    "relationsToType9": "Relations to Required CF",
+    "remainingTime": "Remaining work",
+    "responsible": "Accountable",
+    "sharedWithUsers": "Shared with",
+    "spentTime": "Spent time",
+    "sprint": "Sprint",
+    "startDate": "Start date",
+    "status": "Status",
+    "storyPoints": "Story Points",
+    "subject": "Subject",
+    "targetVersions": "Target versions",
+    "type": "Type",
+    "updatedAt": "Updated on"
+  },
+  "sorts": {
+    "assignee-asc": "Assignee (Ascending)",
+    "assignee-desc": "Assignee (Descending)",
+    "author-asc": "Author (Ascending)",
+    "author-desc": "Author (Descending)",
+    "backlogBucket-asc": "Backlog bucket (Ascending)",
+    "backlogBucket-desc": "Backlog bucket (Descending)",
+    "category-asc": "Category (Ascending)",
+    "category-desc": "Category (Descending)",
+    "createdAt-asc": "Created on (Ascending)",
+    "createdAt-desc": "Created on (Descending)",
+    "customField10-asc": "CF DEV float (Ascending)",
+    "customField10-desc": "CF DEV float (Descending)",
+    "customField11-asc": "CF DEV bool (Ascending)",
+    "customField11-desc": "CF DEV bool (Descending)",
+    "customField12-asc": "CF DEV user (Ascending)",
+    "customField12-desc": "CF DEV user (Descending)",
+    "customField13-asc": "CF DEV version (Ascending)",
+    "customField13-desc": "CF DEV version (Descending)",
+    "customField14-asc": "CF DEV list (Ascending)",
+    "customField14-desc": "CF DEV list (Descending)",
+    "customField15-asc": "CF DEV multilist (Ascending)",
+    "customField15-desc": "CF DEV multilist (Descending)",
+    "customField17-asc": "CF DEV intrange (Ascending)",
+    "customField17-desc": "CF DEV intrange (Descending)",
+    "customField18-asc": "CF DEV floatrange (Ascending)",
+    "customField18-desc": "CF DEV floatrange (Descending)",
+    "customField5-asc": "CF DEV string (Ascending)",
+    "customField5-desc": "CF DEV string (Descending)",
+    "customField7-asc": "CF DEV date (Ascending)",
+    "customField7-desc": "CF DEV date (Descending)",
+    "customField8-asc": "CF DEV datetime (Ascending)",
+    "customField8-desc": "CF DEV datetime (Descending)",
+    "customField9-asc": "CF DEV int (Ascending)",
+    "customField9-desc": "CF DEV int (Descending)",
+    "dueDate-asc": "Finish date (Ascending)",
+    "dueDate-desc": "Finish date (Descending)",
+    "duration-asc": "Duration (Ascending)",
+    "duration-desc": "Duration (Descending)",
+    "estimatedTime-asc": "Work (Ascending)",
+    "estimatedTime-desc": "Work (Descending)",
+    "exactMatch-asc": "Exact match (Ascending)",
+    "exactMatch-desc": "Exact match (Descending)",
+    "id-asc": "ID (Ascending)",
+    "id-desc": "ID (Descending)",
+    "manualSorting-asc": "Manual sort order (Ascending)",
+    "manualSorting-desc": "Manual sort order (Descending)",
+    "observedInVersions-asc": "Observed in versions (Ascending)",
+    "observedInVersions-desc": "Observed in versions (Descending)",
+    "percentageDone-asc": "% Complete (Ascending)",
+    "percentageDone-desc": "% Complete (Descending)",
+    "position-asc": "Position (Ascending)",
+    "position-desc": "Position (Descending)",
+    "priority-asc": "Priority (Ascending)",
+    "priority-desc": "Priority (Descending)",
+    "project-asc": "Project (Ascending)",
+    "project-desc": "Project (Descending)",
+    "projectPhase-asc": "Project phase (Ascending)",
+    "projectPhase-desc": "Project phase (Descending)",
+    "remainingTime-asc": "Remaining work (Ascending)",
+    "remainingTime-desc": "Remaining work (Descending)",
+    "responsible-asc": "Accountable (Ascending)",
+    "responsible-desc": "Accountable (Descending)",
+    "sprint-asc": "Sprint (Ascending)",
+    "sprint-desc": "Sprint (Descending)",
+    "startDate-asc": "Start date (Ascending)",
+    "startDate-desc": "Start date (Descending)",
+    "status-asc": "Status (Ascending)",
+    "status-desc": "Status (Descending)",
+    "storyPoints-asc": "Story Points (Ascending)",
+    "storyPoints-desc": "Story Points (Descending)",
+    "subject-asc": "Subject (Ascending)",
+    "subject-desc": "Subject (Descending)",
+    "targetVersions-asc": "Target versions (Ascending)",
+    "targetVersions-desc": "Target versions (Descending)",
+    "type-asc": "Type (Ascending)",
+    "type-desc": "Type (Descending)",
+    "typeahead-asc": "Autocomplete (Ascending)",
+    "typeahead-desc": "Autocomplete (Descending)",
+    "updatedAt-asc": "Updated on (Ascending)",
+    "updatedAt-desc": "Updated on (Descending)"
+  },
+  "groups": {
+    "assignee": "Assignee",
+    "author": "Author",
+    "backlogBucket": "Backlog bucket",
+    "category": "Category",
+    "customField10": "CF DEV float",
+    "customField11": "CF DEV bool",
+    "customField14": "CF DEV list",
+    "customField15": "CF DEV multilist",
+    "customField17": "CF DEV intrange",
+    "customField18": "CF DEV floatrange",
+    "customField5": "CF DEV string",
+    "customField7": "CF DEV date",
+    "customField9": "CF DEV int",
+    "observedInVersions": "Observed in versions",
+    "percentageDone": "% Complete",
+    "priority": "Priority",
+    "project": "Project",
+    "projectPhase": "Project phase",
+    "responsible": "Accountable",
+    "sprint": "Sprint",
+    "status": "Status",
+    "targetVersions": "Target versions",
+    "type": "Type"
+  }
+}

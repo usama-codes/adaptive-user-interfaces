@@ -70,6 +70,7 @@ GATES = (
     "session",
     "normalization",
     "slow_path_checks",
+    "options",
     "schema",
     "safety",
     "manifest",
@@ -222,6 +223,8 @@ def gate_for(status_code: int, body: Any, events: list[str]) -> str:
         return "rbac"
     if message.startswith("I recognized"):
         return "widget_support"
+    if "option_rejected" in events:
+        return "options"
     if "slow_path_tool_failed" in events:
         return "slow_path_checks"
     if isinstance(body, dict) and body.get("status") == "fallback":

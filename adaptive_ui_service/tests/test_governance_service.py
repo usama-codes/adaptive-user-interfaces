@@ -226,14 +226,11 @@ def test_valid_query_changes_pass_both_gates(value: dict) -> None:
 @pytest.mark.parametrize(
     "diff",
     [
-        _query({"filters": [{"field": "subject", "operator": "~", "values": ["x"]}]}),
-        _query({"filters": [{"field": "status", "operator": "=", "values": ["1"]}]}),
-        _query(
-            {"filters": [{"field": "assignee", "operator": "=", "values": ["1; drop"]}]}
-        ),
-        _query({"filters": [{"field": "dueDate", "operator": "o", "values": []}]}),
-        _query({"sort_by": {"field": "password", "direction": "asc"}}),
-        _query({"group_by": "everything"}),
+        _query({"filters": [{"field": "status", "operator": "between", "values": []}]}),
+        _query({"filters": [{"field": "1status", "operator": "=", "values": []}]}),
+        _query({"filters": [{"field": "subject", "operator": "~", "values": ["<b>"]}]}),
+        _query({"sort_by": {"field": "a b", "direction": "asc"}}),
+        _query({"group_by": "x;y"}),
         _query({}),
         _query("status=open"),
         {"action": "set_query", "target": "boards", "value": {"group_by": "status"}},
@@ -246,6 +243,8 @@ def test_valid_query_changes_pass_both_gates(value: dict) -> None:
     ],
 )
 def test_invalid_query_and_position_values_fail_the_schema_gate(diff: dict) -> None:
+    # Whether a field, operator or value exists is the option catalogue's
+    # check (test_option_catalogue.py); the schema checks their shape.
     schema_result, _safety_result = run_governance_gates(diff)
 
     assert not schema_result.passed

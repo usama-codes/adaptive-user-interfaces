@@ -2689,5 +2689,1026 @@
       "stop grouping the list",
       "no groups"
     ]
+  },
+  {
+    "capability_id": "query_status_new",
+    "name": "Show only work packages with status New",
+    "description": "Filter the work-package list to work packages whose status is New.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "status",
+            "operator": "=",
+            "values": [
+              "New"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only new work packages",
+      "show work packages that are new",
+      "filter by status new",
+      "status is new",
+      "just the new ones"
+    ]
+  },
+  {
+    "capability_id": "query_status_in_specification",
+    "name": "Show only work packages with status In specification",
+    "description": "Filter the work-package list to work packages whose status is In specification.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "status",
+            "operator": "=",
+            "values": [
+              "In specification"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only in specification work packages",
+      "show work packages that are in specification",
+      "filter by status in specification",
+      "status is in specification",
+      "just the in specification ones"
+    ]
+  },
+  {
+    "capability_id": "query_status_specified",
+    "name": "Show only work packages with status Specified",
+    "description": "Filter the work-package list to work packages whose status is Specified.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "status",
+            "operator": "=",
+            "values": [
+              "Specified"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only specified work packages",
+      "show work packages that are specified",
+      "filter by status specified",
+      "status is specified",
+      "just the specified ones"
+    ]
+  },
+  {
+    "capability_id": "query_status_confirmed",
+    "name": "Show only work packages with status Confirmed",
+    "description": "Filter the work-package list to work packages whose status is Confirmed.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "status",
+            "operator": "=",
+            "values": [
+              "Confirmed"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only confirmed work packages",
+      "show work packages that are confirmed",
+      "filter by status confirmed",
+      "status is confirmed",
+      "just the confirmed ones"
+    ]
+  },
+  {
+    "capability_id": "query_status_to_be_scheduled",
+    "name": "Show only work packages with status To be scheduled",
+    "description": "Filter the work-package list to work packages whose status is To be scheduled.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "status",
+            "operator": "=",
+            "values": [
+              "To be scheduled"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only to be scheduled work packages",
+      "show work packages that are to be scheduled",
+      "filter by status to be scheduled",
+      "status is to be scheduled",
+      "just the to be scheduled ones"
+    ]
+  },
+  {
+    "capability_id": "query_status_scheduled",
+    "name": "Show only work packages with status Scheduled",
+    "description": "Filter the work-package list to work packages whose status is Scheduled.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "status",
+            "operator": "=",
+            "values": [
+              "Scheduled"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only scheduled work packages",
+      "show work packages that are scheduled",
+      "filter by status scheduled",
+      "status is scheduled",
+      "just the scheduled ones"
+    ]
+  },
+  {
+    "capability_id": "query_status_in_progress",
+    "name": "Show only work packages with status In progress",
+    "description": "Filter the work-package list to work packages whose status is In progress.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "status",
+            "operator": "=",
+            "values": [
+              "In progress"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only in progress work packages",
+      "show work packages that are in progress",
+      "filter by status in progress",
+      "status is in progress",
+      "just the in progress ones"
+    ]
+  },
+  {
+    "capability_id": "query_status_developed",
+    "name": "Show only work packages with status Developed",
+    "description": "Filter the work-package list to work packages whose status is Developed.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "status",
+            "operator": "=",
+            "values": [
+              "Developed"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only developed work packages",
+      "show work packages that are developed",
+      "filter by status developed",
+      "status is developed",
+      "just the developed ones"
+    ]
+  },
+  {
+    "capability_id": "query_status_in_testing",
+    "name": "Show only work packages with status In testing",
+    "description": "Filter the work-package list to work packages whose status is In testing.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "status",
+            "operator": "=",
+            "values": [
+              "In testing"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only in testing work packages",
+      "show work packages that are in testing",
+      "filter by status in testing",
+      "status is in testing",
+      "just the in testing ones"
+    ]
+  },
+  {
+    "capability_id": "query_status_tested",
+    "name": "Show only work packages with status Tested",
+    "description": "Filter the work-package list to work packages whose status is Tested.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "status",
+            "operator": "=",
+            "values": [
+              "Tested"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only tested work packages",
+      "show work packages that are tested",
+      "filter by status tested",
+      "status is tested",
+      "just the tested ones"
+    ]
+  },
+  {
+    "capability_id": "query_status_test_failed",
+    "name": "Show only work packages with status Test failed",
+    "description": "Filter the work-package list to work packages whose status is Test failed.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "status",
+            "operator": "=",
+            "values": [
+              "Test failed"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only test failed work packages",
+      "show work packages that are test failed",
+      "filter by status test failed",
+      "status is test failed",
+      "just the test failed ones"
+    ]
+  },
+  {
+    "capability_id": "query_status_closed",
+    "name": "Show only work packages with status Closed",
+    "description": "Filter the work-package list to work packages whose status is Closed.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "status",
+            "operator": "=",
+            "values": [
+              "Closed"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "show work packages that are closed",
+      "filter by status closed",
+      "status is closed",
+      "just the closed ones"
+    ]
+  },
+  {
+    "capability_id": "query_status_on_hold",
+    "name": "Show only work packages with status On hold",
+    "description": "Filter the work-package list to work packages whose status is On hold.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "status",
+            "operator": "=",
+            "values": [
+              "On hold"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only on hold work packages",
+      "show work packages that are on hold",
+      "filter by status on hold",
+      "status is on hold",
+      "just the on hold ones"
+    ]
+  },
+  {
+    "capability_id": "query_status_rejected",
+    "name": "Show only work packages with status Rejected",
+    "description": "Filter the work-package list to work packages whose status is Rejected.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "status",
+            "operator": "=",
+            "values": [
+              "Rejected"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only rejected work packages",
+      "show work packages that are rejected",
+      "filter by status rejected",
+      "status is rejected",
+      "just the rejected ones"
+    ]
+  },
+  {
+    "capability_id": "query_type_task",
+    "name": "Show only Tasks",
+    "description": "Filter the work-package list to work packages of type Task.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Task"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only tasks",
+      "show only task work packages",
+      "filter by type task",
+      "type is task",
+      "just the tasks"
+    ]
+  },
+  {
+    "capability_id": "query_type_milestone",
+    "name": "Show only Milestones",
+    "description": "Filter the work-package list to work packages of type Milestone.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Milestone"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only milestones",
+      "show only milestone work packages",
+      "filter by type milestone",
+      "type is milestone",
+      "just the milestones"
+    ]
+  },
+  {
+    "capability_id": "query_type_summary_task",
+    "name": "Show only Summary tasks",
+    "description": "Filter the work-package list to work packages of type Summary task.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Summary task"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only summary tasks",
+      "show only summary task work packages",
+      "filter by type summary task",
+      "type is summary task",
+      "just the summary tasks"
+    ]
+  },
+  {
+    "capability_id": "query_type_feature",
+    "name": "Show only Features",
+    "description": "Filter the work-package list to work packages of type Feature.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Feature"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only features",
+      "show only feature work packages",
+      "filter by type feature",
+      "type is feature",
+      "just the features"
+    ]
+  },
+  {
+    "capability_id": "query_type_epic",
+    "name": "Show only Epics",
+    "description": "Filter the work-package list to work packages of type Epic.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Epic"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only epics",
+      "show only epic work packages",
+      "filter by type epic",
+      "type is epic",
+      "just the epics"
+    ]
+  },
+  {
+    "capability_id": "query_type_user_story",
+    "name": "Show only User stories",
+    "description": "Filter the work-package list to work packages of type User story.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "User story"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only user stories",
+      "show only user story work packages",
+      "filter by type user story",
+      "type is user story",
+      "just the user stories"
+    ]
+  },
+  {
+    "capability_id": "query_type_bug",
+    "name": "Show only Bugs",
+    "description": "Filter the work-package list to work packages of type Bug.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Bug"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only bugs",
+      "show only bug work packages",
+      "filter by type bug",
+      "type is bug",
+      "just the bugs"
+    ]
+  },
+  {
+    "capability_id": "query_type_all_cfs",
+    "name": "Show only All CFSs",
+    "description": "Filter the work-package list to work packages of type All CFS.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "All CFS"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only all cfses",
+      "show only all cfs work packages",
+      "filter by type all cfs",
+      "type is all cfs",
+      "just the all cfses"
+    ]
+  },
+  {
+    "capability_id": "query_type_required_cf",
+    "name": "Show only Required CFs",
+    "description": "Filter the work-package list to work packages of type Required CF.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Required CF"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only required cfs",
+      "show only required cf work packages",
+      "filter by type required cf",
+      "type is required cf",
+      "just the required cfs"
+    ]
+  },
+  {
+    "capability_id": "query_priority_low",
+    "name": "Show only Low priority work packages",
+    "description": "Filter the work-package list to work packages with priority Low.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "priority",
+            "operator": "=",
+            "values": [
+              "Low"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only low priority work packages",
+      "show low priority tasks",
+      "filter by priority low",
+      "priority is low"
+    ]
+  },
+  {
+    "capability_id": "query_priority_normal",
+    "name": "Show only Normal priority work packages",
+    "description": "Filter the work-package list to work packages with priority Normal.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "priority",
+            "operator": "=",
+            "values": [
+              "Normal"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only normal priority work packages",
+      "show normal priority tasks",
+      "filter by priority normal",
+      "priority is normal"
+    ]
+  },
+  {
+    "capability_id": "query_priority_high",
+    "name": "Show only High priority work packages",
+    "description": "Filter the work-package list to work packages with priority High.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "priority",
+            "operator": "=",
+            "values": [
+              "High"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only high priority work packages",
+      "show high priority tasks",
+      "filter by priority high",
+      "priority is high"
+    ]
+  },
+  {
+    "capability_id": "query_priority_immediate",
+    "name": "Show only Immediate priority work packages",
+    "description": "Filter the work-package list to work packages with priority Immediate.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "filters": [
+          {
+            "field": "priority",
+            "operator": "=",
+            "values": [
+              "Immediate"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only immediate priority work packages",
+      "show immediate priority tasks",
+      "filter by priority immediate",
+      "priority is immediate"
+    ]
+  },
+  {
+    "capability_id": "query_group_by_author",
+    "name": "Group work packages by Author",
+    "description": "Group the rows of the work-package list by Author.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "group_by": "author"
+      }
+    },
+    "examples": [
+      "group work packages by author",
+      "group by author",
+      "organize the list by author"
+    ]
+  },
+  {
+    "capability_id": "query_group_by_backlogbucket",
+    "name": "Group work packages by Backlog bucket",
+    "description": "Group the rows of the work-package list by Backlog bucket.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "group_by": "backlogBucket"
+      }
+    },
+    "examples": [
+      "group work packages by backlog bucket",
+      "group by backlog bucket",
+      "organize the list by backlog bucket"
+    ]
+  },
+  {
+    "capability_id": "query_group_by_category",
+    "name": "Group work packages by Category",
+    "description": "Group the rows of the work-package list by Category.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "group_by": "category"
+      }
+    },
+    "examples": [
+      "group work packages by category",
+      "group by category",
+      "organize the list by category"
+    ]
+  },
+  {
+    "capability_id": "query_group_by_observedinversions",
+    "name": "Group work packages by Observed in versions",
+    "description": "Group the rows of the work-package list by Observed in versions.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "group_by": "observedInVersions"
+      }
+    },
+    "examples": [
+      "group work packages by observed in versions",
+      "group by observed in versions",
+      "organize the list by observed in versions"
+    ]
+  },
+  {
+    "capability_id": "query_group_by_percentagedone",
+    "name": "Group work packages by % Complete",
+    "description": "Group the rows of the work-package list by % Complete.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "group_by": "percentageDone"
+      }
+    },
+    "examples": [
+      "group work packages by % complete",
+      "group by % complete",
+      "organize the list by % complete"
+    ]
+  },
+  {
+    "capability_id": "query_group_by_project",
+    "name": "Group work packages by Project",
+    "description": "Group the rows of the work-package list by Project.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "group_by": "project"
+      }
+    },
+    "examples": [
+      "group work packages by project",
+      "group by project",
+      "organize the list by project"
+    ]
+  },
+  {
+    "capability_id": "query_group_by_projectphase",
+    "name": "Group work packages by Project phase",
+    "description": "Group the rows of the work-package list by Project phase.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "group_by": "projectPhase"
+      }
+    },
+    "examples": [
+      "group work packages by project phase",
+      "group by project phase",
+      "organize the list by project phase"
+    ]
+  },
+  {
+    "capability_id": "query_group_by_responsible",
+    "name": "Group work packages by Accountable",
+    "description": "Group the rows of the work-package list by Accountable.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "group_by": "responsible"
+      }
+    },
+    "examples": [
+      "group work packages by accountable",
+      "group by accountable",
+      "organize the list by accountable"
+    ]
+  },
+  {
+    "capability_id": "query_group_by_sprint",
+    "name": "Group work packages by Sprint",
+    "description": "Group the rows of the work-package list by Sprint.",
+    "category": "work_package_query",
+    "required_permissions": [
+      "view_work_packages"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "work_packages",
+      "value": {
+        "group_by": "sprint"
+      }
+    },
+    "examples": [
+      "group work packages by sprint",
+      "group by sprint",
+      "organize the list by sprint"
+    ]
   }
 ]
