@@ -56,6 +56,10 @@ from adaptive_ui_service.app.services.chart_values import (
     GROUPINGS,
 )
 from adaptive_ui_service.app.services.governance_service import COMPOSITE_ACTION
+from adaptive_ui_service.app.services.option_catalogue import (
+    OptionCatalogue,
+    OptionError,
+)
 from adaptive_ui_service.app.services.widget_placement import POSITION_PATTERN
 from adaptive_ui_service.app.services.widget_support import WIDGET_VIEWS, applies
 
@@ -110,10 +114,28 @@ def _synthesized_id(base: Capability, target: str) -> str:
     return f"synthesized_{base.capability_id}_{_slug(target)}"
 
 
+def _resolve_options(
+    ui_change: dict[str, Any], catalogue: OptionCatalogue | None
+) -> dict[str, Any]:
+    if catalogue is None:
+        return ui_change
+    try:
+        return catalogue.resolve_change(ui_change)
+    except OptionError as error:
+        logger.bind(reason=str(error)).warning("option_rejected")
+        raise OptionProposalError(str(error)) from error
+
+
+class OptionProposalError(ProposalError):
+    """The change names a filter, value, sort, grouping or column the table
+    does not have. Its message is written for the user."""
+
+
 def build_proposal(
     arguments: dict[str, Any],
     manifest: dict[str, Capability],
     fetched: set[str],
+    catalogue: OptionCatalogue | None = None,
 ) -> Capability:
     """Turn synthesize_component arguments into a capability, or raise
     ProposalError with a reason the model can act on."""
@@ -179,7 +201,8 @@ def build_proposal(
     elif arguments.get("value") is not None:
         raise ProposalError("The base capability takes no value; leave it out.")
 
-    if ui_change == base.ui_change:
+    ui_change = _resolve_options(ui_change, catalogue)
+    if ui_change == _resolve_options(base.ui_change, catalogue):
         return base
 
     return Capability(
@@ -199,6 +222,7 @@ def build_composite(
     arguments: dict[str, Any],
     manifest: dict[str, Capability],
     fetched: set[str],
+    catalogue: OptionCatalogue | None = None,
 ) -> Capability:
     """Turn compose_view arguments into one capability whose change is the list
     of steps, or raise ProposalError. It needs every permission a step needs."""
@@ -236,7 +260,10 @@ def build_composite(
                     },
                     manifest,
                     fetched,
+                    catalogue,
                 )
+            except OptionProposalError:
+                raise
             except ProposalError as error:
                 raise ProposalError(f"Step {index}: {error}") from error
         elif not applies(base):
@@ -302,6 +329,7 @@ def _user_message(
     capabilities: Sequence[Capability],
     candidates: Sequence[ScoredCapability],
     several_changes: bool = False,
+    catalogue: OptionCatalogue | None = None,
 ) -> str:
     hint = (
         {
@@ -333,6 +361,11 @@ def _user_message(
                 }
                 for candidate in candidates[:CLOSEST_MATCHES]
             ],
+            **(
+                {"query_options": catalogue.prompt_summary()}
+                if catalogue is not None
+                else {}
+            ),
         },
         ensure_ascii=False,
     )
@@ -345,6 +378,9 @@ class SlowPathOutcome:
 
     proposal: Capability | None
     refused: bool = False
+    # Why the last proposal was refused, when it named an option the table
+    # lacks: a better reply than the closest capability.
+    option_error: str | None = None
 
 
 async def synthesize(
@@ -353,8 +389,11 @@ async def synthesize(
     candidates: Sequence[ScoredCapability],
     settings: Settings,
     several_changes: bool = False,
+    catalogue: OptionCatalogue | None = None,
 ) -> Capability | None:
-    outcome = await run(raw_text, capabilities, candidates, settings, several_changes)
+    outcome = await run(
+        raw_text, capabilities, candidates, settings, several_changes, catalogue
+    )
     return outcome.proposal
 
 
@@ -364,6 +403,7 @@ async def run(
     candidates: Sequence[ScoredCapability],
     settings: Settings,
     several_changes: bool = False,
+    catalogue: OptionCatalogue | None = None,
 ) -> SlowPathOutcome:
     """Run the agent loop.
 
@@ -384,16 +424,21 @@ async def run(
         {
             "role": "user",
             "content": _user_message(
-                raw_text, capabilities, candidates, several_changes
+                raw_text, capabilities, candidates, several_changes, catalogue
             ),
         },
     ]
     failures = 0
     held: Capability | None = None
     refused = False
+    option_error: str | None = None
 
     def outcome(proposal: Capability | None) -> SlowPathOutcome:
-        return SlowPathOutcome(proposal=proposal, refused=refused)
+        return SlowPathOutcome(
+            proposal=proposal,
+            refused=refused,
+            option_error=None if proposal is not None else option_error,
+        )
 
     for turn in range(1, settings.slow_path_max_turns + 1):
         try:
@@ -449,7 +494,7 @@ async def run(
                     fetched.add(capability_id)
                     result: dict[str, Any] = _manifest_entry(manifest[capability_id])
                 elif name == SYNTHESIZE_COMPONENT_TOOL:
-                    single = build_proposal(arguments, manifest, fetched)
+                    single = build_proposal(arguments, manifest, fetched, catalogue)
                     if several_changes and held is None:
                         held = single
                         result = {"status": "held", "note": SEVERAL_CHANGES_CHECK}
@@ -457,7 +502,7 @@ async def run(
                         proposal = single
                         result = {"status": "proposed"}
                 elif name == COMPOSE_VIEW_TOOL:
-                    proposal = build_composite(arguments, manifest, fetched)
+                    proposal = build_composite(arguments, manifest, fetched, catalogue)
                     result = {"status": "proposed"}
                 else:
                     raise ProposalError(f"Unknown tool {name!r}.")
@@ -465,6 +510,9 @@ async def run(
                 failed = True
                 if name in (SYNTHESIZE_COMPONENT_TOOL, COMPOSE_VIEW_TOOL):
                     refused = True
+                    option_error = (
+                        str(error) if isinstance(error, OptionProposalError) else None
+                    )
                 result = {"error": str(error)}
                 logger.bind(turn=turn, tool=name, error=str(error)).warning(
                     "slow_path_tool_failed"

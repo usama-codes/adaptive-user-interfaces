@@ -23,7 +23,7 @@ from adaptive_ui_service.app.routes.health import router as health_router
 from adaptive_ui_service.app.routes.intent import router as intent_router
 from adaptive_ui_service.app.routes.session import router as session_router
 from adaptive_ui_service.app.routes.suggestions import router as suggestions_router
-from adaptive_ui_service.app.services import fast_path_service
+from adaptive_ui_service.app.services import fast_path_service, option_catalogue
 
 __all__ = ["app", "create_app"]
 
@@ -67,6 +67,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings,
     )
     app.state.openproject_client = openproject_client
+    app.state.option_catalogue = option_catalogue.CatalogueService(
+        option_catalogue.load_snapshot()
+    )
     app.state.db_sessionmaker = create_sessionmaker(db_engine)
     try:
         yield

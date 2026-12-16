@@ -10,6 +10,7 @@ import re
 from collections.abc import Sequence
 from typing import Literal
 
+from loguru import logger
 from pydantic import BaseModel, ConfigDict
 
 from adaptive_ui_service.app.models.capability import Capability
@@ -17,6 +18,12 @@ from adaptive_ui_service.app.models.retrieval import FastPathStatus, ScoredCapab
 from adaptive_ui_service.app.services.fast_path_service import FastPathService
 from adaptive_ui_service.app.services.governance_service import govern
 from adaptive_ui_service.app.services.normalization_service import FALLBACK_MESSAGE
+from adaptive_ui_service.app.services.option_catalogue import (
+    COLUMN_ACTION,
+    QUERY_ACTION,
+    OptionCatalogue,
+    OptionError,
+)
 from adaptive_ui_service.app.services.permissions_service import PermissionSet
 from adaptive_ui_service.app.services.widget_support import (
     applies,
@@ -177,6 +184,47 @@ def closest_suggestion(
         intent=intent,
         capability=None,
         message=CLOSEST_SUGGESTION.format(name=closest.name),
+        slow_path_allowed=False,
+    )
+
+
+def needs_options(change: dict) -> bool:
+    """Whether the change names filters, sorts, groupings or columns, which
+    the option catalogue resolves."""
+    if change.get("action") == "composite" and isinstance(change.get("value"), list):
+        return any(
+            isinstance(step, dict) and needs_options(step) for step in change["value"]
+        )
+    return change.get("action") in (QUERY_ACTION, COLUMN_ACTION)
+
+
+def resolve_options(
+    decision: RouteDecision, catalogue: OptionCatalogue
+) -> RouteDecision:
+    """An approved change with names turned into this instance's ids, or a
+    fallback naming what the table does not have."""
+    if decision.status != "ok" or decision.capability is None:
+        return decision
+    try:
+        change = catalogue.resolve_change(decision.capability.ui_change)
+    except OptionError as error:
+        logger.bind(reason=str(error)).warning("option_rejected")
+        return option_fallback(decision.intent, str(error))
+    if change == decision.capability.ui_change:
+        return decision
+    return decision.model_copy(
+        update={
+            "capability": decision.capability.model_copy(update={"ui_change": change})
+        }
+    )
+
+
+def option_fallback(intent: dict, message: str) -> RouteDecision:
+    return RouteDecision(
+        status="fallback",
+        intent=intent,
+        capability=None,
+        message=message,
         slow_path_allowed=False,
     )
 

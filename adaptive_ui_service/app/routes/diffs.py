@@ -18,6 +18,7 @@ from adaptive_ui_service.app.core.dependencies import (
     get_capabilities,
     get_db_session,
     get_openproject_client,
+    get_option_catalogue,
 )
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.core.session import (
@@ -31,8 +32,10 @@ from adaptive_ui_service.app.services import (
     change_scope,
     diff_store_service,
     governance_service,
+    option_catalogue,
     permissions_service,
 )
+from adaptive_ui_service.app.services.router import needs_options
 
 router = APIRouter(prefix="/diffs", tags=["diffs"])
 
@@ -108,10 +111,14 @@ async def write_diff(
     session_store: SessionStore = Depends(get_session_store),
     openproject_client: OpenProjectClient = Depends(get_openproject_client),
     capabilities: list[Capability] = Depends(get_capabilities),
+    catalogue_service: option_catalogue.CatalogueService = Depends(
+        get_option_catalogue
+    ),
     db: AsyncSession = Depends(get_db_session),
 ) -> DiffWriteResponse:
     """Store a change written directly, after the same gates as a chat request:
-    schema, safety, a change the assistant offers, permissions."""
+    schema, safety, a change the assistant offers, permissions, and options
+    the table has (names become this instance's ids)."""
     session = require_session(session_store, body.session_id)
     request.state.session_id = body.session_id
     project_id = _resolve_project_id(session, body.project_id)
@@ -136,8 +143,19 @@ async def write_diff(
     if not verdict.approved:
         raise exceptions.DiffRejectedError(verdict.message)
 
+    payload = body.diff
+    if needs_options(payload):
+        catalogue = await catalogue_service.get(openproject_client, project_id)
+        try:
+            payload = catalogue.resolve_change(payload)
+        except option_catalogue.OptionError as error:
+            logger.bind(reason=str(error)).warning("option_rejected")
+            raise exceptions.DiffRejectedError(
+                f"Proposed action rejected: {error}"
+            ) from error
+
     version = await diff_store_service.write_diff(
-        db, user_id=session.user_id, project_id=project_id, payload=body.diff
+        db, user_id=session.user_id, project_id=project_id, payload=payload
     )
     logger.bind(
         session_id=body.session_id,

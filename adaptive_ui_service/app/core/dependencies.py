@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.models.capability import Capability
-from adaptive_ui_service.app.services import fast_path_service
+from adaptive_ui_service.app.services import fast_path_service, option_catalogue
 
 
 def get_retrieval_service(request: Request) -> fast_path_service.Retriever:
@@ -24,6 +24,14 @@ def get_fast_path_service(request: Request) -> fast_path_service.FastPathService
 
 def get_capabilities(request: Request) -> list[Capability]:
     return request.app.state.capabilities
+
+
+def get_option_catalogue(request: Request) -> option_catalogue.CatalogueService:
+    service = getattr(request.app.state, "option_catalogue", None)
+    if service is None:
+        service = option_catalogue.CatalogueService(option_catalogue.load_snapshot())
+        request.app.state.option_catalogue = service
+    return service
 
 
 def get_openproject_client(request: Request) -> OpenProjectClient:

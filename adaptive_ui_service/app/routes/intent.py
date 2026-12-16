@@ -34,6 +34,10 @@ from adaptive_ui_service.app.services import (
 )
 from adaptive_ui_service.app.services import router as router_service
 from adaptive_ui_service.app.services.fast_path_service import FastPathService
+from adaptive_ui_service.app.services.option_catalogue import (
+    CatalogueService,
+    OptionCatalogue,
+)
 from adaptive_ui_service.app.services.permissions_service import PermissionSet
 from adaptive_ui_service.app.services.slow_path_service import SlowPathOutcome
 from adaptive_ui_service.app.services.slow_path_service import run as run_slow_path
@@ -126,6 +130,7 @@ async def receive_intent(
     ),
     fast_path_service: FastPathService = Depends(dependencies.get_fast_path_service),
     capabilities: list[Capability] = Depends(dependencies.get_capabilities),
+    catalogue_service: CatalogueService = Depends(dependencies.get_option_catalogue),
     db: AsyncSession = Depends(dependencies.get_db_session),
 ) -> IntentResponse:
     pipeline_start = time.perf_counter()
@@ -140,6 +145,16 @@ async def receive_intent(
     resolved_project_id = (
         body.project_id if body.project_id is not None else session.project_id
     )
+    # Read meanwhile, so a request that needs it seldom waits for it.
+    catalogue_service.warm(openproject_client, resolved_project_id)
+    catalogue_ms = 0.0
+
+    async def load_catalogue() -> OptionCatalogue:
+        nonlocal catalogue_ms
+        catalogue_start = time.perf_counter()
+        catalogue = await catalogue_service.get(openproject_client, resolved_project_id)
+        catalogue_ms += _elapsed_ms(catalogue_start)
+        return catalogue
 
     # Retrieval runs first: a confident match needs no language-model call.
     governance_start = time.perf_counter()
@@ -198,7 +213,12 @@ async def receive_intent(
         permissions_task = asyncio.create_task(resolve_permission_set())
         try:
             slow_path_outcome = await run_slow_path(
-                body.raw_text, capabilities, candidates, settings, several_changes=True
+                body.raw_text,
+                capabilities,
+                candidates,
+                settings,
+                several_changes=True,
+                catalogue=await load_catalogue(),
             )
         except llm_providers.LlmUnavailableError:
             # No model answers: a confident retrieval match is still one of
@@ -281,7 +301,12 @@ async def receive_intent(
         slow_path_start = time.perf_counter()
         try:
             proposal = await synthesize_slow_path(
-                body.raw_text, capabilities, candidates, settings, several_changes=True
+                body.raw_text,
+                capabilities,
+                candidates,
+                settings,
+                several_changes=True,
+                catalogue=await load_catalogue(),
             )
         except llm_providers.LlmUnavailableError:
             # The single change the fast path found still stands.
@@ -297,12 +322,21 @@ async def receive_intent(
         if slow_path_outcome is None:
             try:
                 slow_path_outcome = await run_slow_path(
-                    body.raw_text, capabilities, candidates, settings, several_changes
+                    body.raw_text,
+                    capabilities,
+                    candidates,
+                    settings,
+                    several_changes,
+                    catalogue=await load_catalogue(),
                 )
             except llm_providers.LlmUnavailableError:
                 return _assistant_busy(body, session.user_id, llm_usage, "slow_path")
         proposal = slow_path_outcome.proposal
-        if proposal is None:
+        if proposal is None and slow_path_outcome.option_error is not None:
+            decision = router_service.option_fallback(
+                intent, slow_path_outcome.option_error
+            )
+        elif proposal is None:
             suggestion = (
                 router_service.closest_suggestion(intent, safe_candidates)
                 if slow_path_outcome.refused
@@ -326,6 +360,12 @@ async def receive_intent(
         slow_path_ms += _elapsed_ms(slow_path_start)
     decision = place_widget(decision, body.raw_text, capabilities)
     decision = chart_values.fill(decision, body.raw_text)
+    if (
+        decision.status == "ok"
+        and decision.capability is not None
+        and router_service.needs_options(decision.capability.ui_change)
+    ):
+        decision = router_service.resolve_options(decision, await load_catalogue())
 
     # Only an approved change is stored; fallback and rejected stay side-effect free.
     store_ms = 0.0
@@ -358,6 +398,7 @@ async def receive_intent(
         permissions_ms=permissions_ms,
         route_ms=route_ms,
         slow_path_ms=slow_path_ms,
+        catalogue_ms=catalogue_ms,
         store_ms=store_ms,
         version_id=str(version_id) if version_id is not None else None,
         total_ms=_elapsed_ms(pipeline_start),

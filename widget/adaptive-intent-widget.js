@@ -164,10 +164,15 @@
   ];
   // The diff schema checks query changes in full; this only keeps values that
   // are safe to put in the URL.
+  // Every operator OpenProject's work-package filters use (QUERY_OPERATORS in
+  // the service's option catalogue).
   const QUERY_OPERATORS = new Set([
-    "o", "c", "*", "!*", "=", "!", "<t-", ">t-", "<t+", ">t+", "t", "w",
+    "o", "c", "*", "!*", "=", "!", "&=", "~", "!~", "**", "ow", "l",
+    "<t-", ">t-", "t-", "<t+", ">t+", "t+", "t", "w",
+    "=d", "<>d", ">d", "<d", ">=d", ">=", "<=", "<", ">",
   ]);
-  const QUERY_VALUE = /^[\w-]{1,20}$/;
+  // Plain text without markup characters, e.g. a status id, a date or a word.
+  const QUERY_VALUE = /^[^\u0000-\u001f<>"`\\]{0,100}$/;
   const WIDGET_POSITION = /^(top|bottom|(before|after):([a-z][a-z_]*))$/;
 
   // The project timeline reads these attributes (project-timeline-graph.component.ts);

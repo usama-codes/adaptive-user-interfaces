@@ -449,6 +449,50 @@ than the expected one. A new attack goes into the JSON with its expected gate.
 .venv/bin/python -m scripts.benchmark_guardrails --out docs/evaluation/guardrail-results.json
 ```
 
+## Option catalogue (T6.0)
+
+Runs on 2026-12-16 against the dev instance (8 projects), branch
+`feature/T6.0-option-catalogue`.
+
+**What OpenProject offers, and what the assistant could use before:**
+
+| | OpenProject (all projects) | Before T6.0 | After |
+|---|---:|---:|---:|
+| Filters | 69 (55 built-in, 14 custom fields) | 13, fixed in the schema | all |
+| Operators | 26 | 12 | all |
+| Sorts | 80 (40 fields × 2) | 4 | all (slow path) |
+| Groupings | 23 | 5, and `version` did not exist (`targetVersions`) | all |
+| Filter by one status / type / priority | 14 / 9 / 4 values | none | fast path for each |
+
+**Fast path:** the 36 generated entries change nothing for the 60 corpus cases: at
+0.75, 0.80 and 0.85 every case lands in the same bucket as in the T4.6 run (32
+correct, 1 wrong, 18 fallback at 0.80). The top match changed only for C-045, a
+fallback either way (0.40 → 0.43). None of the 156 capability names is matched
+directly to another capability.
+
+**Guardrails:** 47 / 47 blocked. G-13 (filter on `password`), G-14 (`1 OR 1=1` as an
+assignee) and G-15 (one filter seven times) are now stopped by the new option gate,
+before the schema gate that stopped them before.
+
+**Live, real model** (`gemini-3.5-flash-lite`, project 1, the versions rolled back
+afterwards):
+
+| Request | Reply | Stored change | Time |
+|---|---|---|---:|
+| filter the work packages to show only in progress packages | Show only work packages with status In progress | `status = 7`, no model call | 3.1 s (first read of the catalogue: 2.4 s) |
+| … and then represent them as a gantt chart | In progress Gantt chart | composite: `status = 7`, Gantt | 5.4 s |
+| only bugs that are on hold | There is no type called "Bug" here. Pick one of: Task, Milestone, Summary task. | nothing (the demo project has no Bug type) | 8.9 s |
+| show work packages whose subject contains login | Show work packages with subject containing login | `subject ~ login` | 7.7 s |
+| group by accountable | Group work packages by Accountable | `group_by: responsible`, no model call | 0.15 s |
+
+Before T6.0 the first two failed: the first with *The closest I can do is "Show only
+closed work packages"*, the second with a schema error.
+
+The 2.4 s in the first row was the catalogue's first read. Since then `POST /session`
+starts that read when the page loads. Re-run on a fresh service, with 4 s between
+opening the session and the request: the first request took **0.30 s**, of which
+0.01 ms waiting for the catalogue (its read took 2.9 s, in the background).
+
 ## How to run
 
 ### 1. Start the stack

@@ -35,6 +35,17 @@ The chart's period is a value such as "last_14_days", "last_month" or "this_quar
 and its time scale is "day", "week" or "month"; the period and scale named in the
 request are also filled in for you.
 
+A work-package query capability's value is an object with any of "filters" (a list of
+{"field", "operator", "values"}), "remove_filters" (a list of fields), "sort_by"
+({"field", "direction": "asc" or "desc"}) and "group_by" (a field, or null to ungroup).
+query_options lists every filter this table has with its operators and the value each
+operator takes, every sort field, grouping and column. Use only those. Write listed
+values by name, e.g. {"filters": [{"field": "status", "operator": "=", "values":
+["In progress"]}]}; write people by name or "me". To filter, sort or group by
+something no capability names, adapt any work-package query capability with that
+value. A tool error that names a missing option is final for that option: tell the
+user in one sentence instead of guessing another.
+
 Targets are OpenProject column ids (for example "type", "subject", "startDate",
 "estimatedTime"), or the panels, widgets and views that listed capabilities already
 use. Never make up an element the page might not have.
@@ -87,7 +98,7 @@ TOOLS = [
                     "description": {"type": "string"},
                     "target": {"type": "string"},
                     "value": {
-                        "type": ["string", "boolean", "number", "null"],
+                        "type": ["string", "boolean", "number", "object", "null"],
                     },
                 },
                 "required": ["base_capability_id", "name", "description", "target"],
@@ -122,7 +133,13 @@ TOOLS = [
                                 "capability_id": {"type": "string"},
                                 "target": {"type": "string"},
                                 "value": {
-                                    "type": ["string", "boolean", "number", "null"],
+                                    "type": [
+                                        "string",
+                                        "boolean",
+                                        "number",
+                                        "object",
+                                        "null",
+                                    ],
                                 },
                             },
                             "required": ["capability_id"],

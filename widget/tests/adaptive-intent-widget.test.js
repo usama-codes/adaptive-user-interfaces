@@ -1457,6 +1457,34 @@ test("a query change with unsafe values is not applied", async () => {
   assert.equal(widget.warnings.length, 1);
 });
 
+test("a status id, text with spaces and a date range are applied as OpenProject filters", async () => {
+  const change = {
+    action: "set_query",
+    target: "work_packages",
+    value: {
+      filters: [
+        { field: "status", operator: "=", values: ["7"] },
+        { field: "subject", operator: "~", values: ["login page"] },
+        { field: "dueDate", operator: "<>d", values: ["2027-01-01", ""] },
+      ],
+    },
+  };
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(change, "Show only In progress work"), api: QUERY_API }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  await submit(widget, "only in progress work about the login page");
+
+  const filters = visitedProps(widget).f;
+  assert.deepEqual(filters.slice(-3), [
+    { n: "status", o: "=", v: ["7"] },
+    { n: "subject", o: "~", v: ["login page"] },
+    { n: "dueDate", o: "<>d", v: ["2027-01-01", ""] },
+  ]);
+});
+
 test("undoing a filter rebuilds the query without it", async () => {
   const calls = [];
   const rolledBack = () => calls.some((call) => call.url.endsWith("/rollback"));

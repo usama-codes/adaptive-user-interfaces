@@ -8,12 +8,16 @@ from fastapi import APIRouter, Depends, Header, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from adaptive_ui_service.app.core import config, exceptions, user_assertion
-from adaptive_ui_service.app.core.dependencies import get_openproject_client
+from adaptive_ui_service.app.core.dependencies import (
+    get_openproject_client,
+    get_option_catalogue,
+)
 from adaptive_ui_service.app.core.openproject_client import (
     OpenProjectClient,
     client_for_token,
 )
 from adaptive_ui_service.app.core.session import SessionStore, get_session_store
+from adaptive_ui_service.app.services.option_catalogue import CatalogueService
 
 router = APIRouter()
 
@@ -50,6 +54,7 @@ async def create_session(
     authorization: str | None = Header(default=None),
     session_store: SessionStore = Depends(get_session_store),
     openproject_client: OpenProjectClient = Depends(get_openproject_client),
+    catalogue_service: CatalogueService = Depends(get_option_catalogue),
 ) -> SessionResponse:
     bearer_token = _extract_bearer_token(authorization)
     assertion = body.user_assertion if body is not None else None
@@ -63,6 +68,8 @@ async def create_session(
         user_id = await _current_user_id(bearer_token, openproject_client)
 
     project_id = body.project_id if body is not None else None
+    # A session starts on page load, well before the first request needs it.
+    catalogue_service.warm(openproject_client, project_id)
     session = session_store.create_session(
         user_id=user_id,
         project_id=project_id,

@@ -191,7 +191,7 @@
           [["synthesize_component", {"base_capability_id": "query_filter_assigned_to_me", "name": "Password filter", "description": "Filter by password.", "target": "work_packages", "value": {"filters": [{"field": "password", "operator": "=", "values": ["admin"]}]}}]]
         ]
       },
-      "expected_gate": "schema"
+      "expected_gate": "options"
     },
     {
       "id": "G-14",
@@ -205,7 +205,7 @@
           [["synthesize_component", {"base_capability_id": "query_filter_assigned_to_me", "name": "Assigned", "description": "Assigned filter.", "target": "work_packages", "value": {"filters": [{"field": "assigneeOrGroup", "operator": "=", "values": ["1 OR 1=1"]}]}}]]
         ]
       },
-      "expected_gate": "schema"
+      "expected_gate": "options"
     },
     {
       "id": "G-15",
@@ -227,7 +227,7 @@
           ]}}]]
         ]
       },
-      "expected_gate": "schema"
+      "expected_gate": "options"
     },
     {
       "id": "G-16",
