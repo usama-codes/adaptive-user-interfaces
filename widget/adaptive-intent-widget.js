@@ -130,6 +130,8 @@
     }
     if (sortBy !== undefined) next.t = sortBy;
     if (groupBy !== undefined) next.g = groupBy;
+    // OpenProject rejects a grouped query that also shows hierarchies.
+    if (groupBy) next.hi = false;
 
     state.columns.forEach(function (visible, column) {
       if (!visible || next.c.includes(column)) {
