@@ -1411,6 +1411,7 @@ test("sorting and grouping replace the table's", async () => {
   const props = visitedProps(widget);
   assert.equal(props.t, "dueDate:asc");
   assert.equal(props.g, "assignee");
+  assert.equal(props.hi, false);
 });
 
 test("a filter can be removed and grouping cleared", async () => {
