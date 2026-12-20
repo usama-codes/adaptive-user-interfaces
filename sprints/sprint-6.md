@@ -340,7 +340,7 @@ Generated components are new UI the user hasn't seen, so they should preview it 
 
 ---
 
-## Sprint 7 outline (to be written up at Sprint 6 review)
+## Sprint 7 outline (written up in [sprint-7.md](sprint-7.md), #118–#126)
 
 - **Editing:** the spec's `actions` (change status, assignee, dates, progress; log time; add a comment), each mapped to its OpenProject permission. Every edit is sent through `/api/v3` with the work package's `lockVersion`, asks for confirmation, and records the old value in the audit trail so it can be reversed. Editable table cells, board drag-and-drop and simple forms in the renderer.
 - **Suggested components:** implicit signals over several visits (e.g. "filters to overdue items every morning") lead the LLM to propose a whole component. The user sees it as a preview, using the same accept, Not now and Stop suggestions flow and the same metrics as T5.5.
