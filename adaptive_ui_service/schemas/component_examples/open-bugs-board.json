@@ -1,0 +1,48 @@
+{
+  "spec_version": 1,
+  "id": "open-bugs-board",
+  "page": "boards",
+  "slot": "page_top",
+  "title": "Open bugs by status",
+  "block": "board",
+  "board": {
+    "column_field": "status"
+  },
+  "source": {
+    "name": "work_packages",
+    "scope": "current_project",
+    "filters": [
+      {
+        "field": "type",
+        "operator": "=",
+        "values": [
+          "Bug"
+        ]
+      },
+      {
+        "field": "status",
+        "operator": "o",
+        "values": []
+      }
+    ],
+    "sort": [
+      {
+        "field": "priority",
+        "direction": "desc"
+      }
+    ],
+    "limit": 50
+  },
+  "fields": [
+    {
+      "field": "subject"
+    },
+    {
+      "field": "assignee"
+    },
+    {
+      "field": "priority"
+    }
+  ],
+  "actions": []
+}

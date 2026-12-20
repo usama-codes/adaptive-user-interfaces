@@ -1,0 +1,45 @@
+{
+  "spec_version": 1,
+  "id": "open-versions",
+  "page": "project_overview",
+  "slot": "page_bottom",
+  "title": "Open versions",
+  "block": "table",
+  "source": {
+    "name": "versions",
+    "scope": "current_project",
+    "filters": [
+      {
+        "field": "status",
+        "operator": "=",
+        "values": [
+          "open"
+        ]
+      }
+    ],
+    "sort": [
+      {
+        "field": "name",
+        "direction": "asc"
+      }
+    ],
+    "limit": 20
+  },
+  "fields": [
+    {
+      "field": "name"
+    },
+    {
+      "field": "startDate",
+      "label": "Start"
+    },
+    {
+      "field": "endDate",
+      "label": "Finish"
+    },
+    {
+      "field": "status"
+    }
+  ],
+  "actions": []
+}

@@ -1,0 +1,41 @@
+{
+  "spec_version": 1,
+  "id": "upcoming-meetings",
+  "page": "meetings",
+  "slot": "page_top",
+  "title": "Next meetings",
+  "block": "list",
+  "source": {
+    "name": "meetings",
+    "scope": "current_project",
+    "filters": [
+      {
+        "field": "time",
+        "operator": "=",
+        "values": [
+          "future"
+        ]
+      }
+    ],
+    "sort": [
+      {
+        "field": "startTime",
+        "direction": "asc"
+      }
+    ],
+    "limit": 5
+  },
+  "fields": [
+    {
+      "field": "title"
+    },
+    {
+      "field": "startTime",
+      "label": "Starts"
+    },
+    {
+      "field": "location"
+    }
+  ],
+  "actions": []
+}

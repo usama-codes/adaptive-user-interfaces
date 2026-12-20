@@ -108,6 +108,14 @@ are never sent to permission checking or routing.
 See [`adaptive_ui_service/CONTRACTS.md`](adaptive_ui_service/CONTRACTS.md)
 for the complete schema, gate behavior, and response contract.
 
+## Component spec (T6.1)
+
+Generated components are described by a declarative spec, validated against
+[`adaptive_ui_service/schemas/component_spec.json`](adaptive_ui_service/schemas/component_spec.json)
+and carried through the diff pipeline as `add_component` / `remove_component`.
+See [`adaptive_ui_service/CONTRACTS.md`](adaptive_ui_service/CONTRACTS.md#component-spec-t61)
+for the fields, sources, limits and examples.
+
 ## Governance decision (T3.2)
 
 `govern(proposal, permission_set) -> GovernanceDecision` runs the schema, safety

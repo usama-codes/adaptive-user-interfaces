@@ -1,0 +1,29 @@
+{
+  "spec_version": 1,
+  "id": "project-team",
+  "page": "work_package",
+  "slot": "details_panel",
+  "title": "Project team",
+  "block": "list",
+  "source": {
+    "name": "project_members",
+    "scope": "current_project",
+    "sort": [
+      {
+        "field": "name",
+        "direction": "asc"
+      }
+    ],
+    "limit": 10
+  },
+  "fields": [
+    {
+      "field": "principal",
+      "label": "Member"
+    },
+    {
+      "field": "roles"
+    }
+  ],
+  "actions": []
+}

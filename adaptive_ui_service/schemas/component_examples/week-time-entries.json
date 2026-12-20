@@ -1,0 +1,53 @@
+{
+  "spec_version": 1,
+  "id": "week-time-entries",
+  "page": "time_tracking",
+  "slot": "page_top",
+  "title": "My time this week",
+  "block": "table",
+  "source": {
+    "name": "time_entries",
+    "scope": "all_projects",
+    "filters": [
+      {
+        "field": "user",
+        "operator": "=",
+        "values": [
+          "me"
+        ]
+      },
+      {
+        "field": "spentOn",
+        "operator": "w",
+        "values": []
+      }
+    ],
+    "sort": [
+      {
+        "field": "spentOn",
+        "direction": "desc"
+      }
+    ],
+    "limit": 50
+  },
+  "fields": [
+    {
+      "field": "spentOn",
+      "label": "Date"
+    },
+    {
+      "field": "hours"
+    },
+    {
+      "field": "workPackage",
+      "label": "Work package"
+    },
+    {
+      "field": "activity"
+    },
+    {
+      "field": "project"
+    }
+  ],
+  "actions": []
+}

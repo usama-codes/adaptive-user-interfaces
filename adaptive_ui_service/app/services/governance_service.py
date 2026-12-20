@@ -15,7 +15,9 @@ from typing import Any, Literal
 
 from jsonschema import Draft202012Validator
 from loguru import logger
+from referencing import Registry, Resource
 
+from adaptive_ui_service.app.models import component_spec
 from adaptive_ui_service.app.models.capability import Capability
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
 from adaptive_ui_service.app.services.permissions_service import PermissionSet
@@ -42,6 +44,9 @@ SUPPORTED_ACTIONS = frozenset(
         "hide_inactive_modules",
         "manage_widget",
         "toggle_module_visibility",
+        # Generated components (T6.1); the widget renders them from T6.7 on.
+        "add_component",
+        "remove_component",
         # Recognized so the safety gate can apply its project-scope rule.
         "bulk_update",
     }
@@ -68,8 +73,37 @@ class GateResult:
 
 
 @lru_cache(maxsize=1)
+def _spec_schema() -> dict[str, Any]:
+    return json.loads(component_spec.SCHEMA_PATH.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
 def _diff_validator() -> Draft202012Validator:
-    return Draft202012Validator(json.loads(SCHEMA_PATH.read_text(encoding="utf-8")))
+    registry = Registry().with_resource(
+        component_spec.SCHEMA_ID, Resource.from_contents(_spec_schema())
+    )
+    return Draft202012Validator(
+        json.loads(SCHEMA_PATH.read_text(encoding="utf-8")), registry=registry
+    )
+
+
+@lru_cache(maxsize=1)
+def _spec_validator() -> Draft202012Validator:
+    return Draft202012Validator(_spec_schema())
+
+
+def _first_error(
+    validator: Draft202012Validator, instance: Any, root: str
+) -> str | None:
+    errors = sorted(
+        validator.iter_errors(instance),
+        key=lambda error: list(error.absolute_path),
+    )
+    if not errors:
+        return None
+    error = errors[0]
+    location = ".".join(str(part) for part in error.absolute_path) or root
+    return f"Schema validation failed at {location}: {error.message}"
 
 
 @dataclass(frozen=True)
@@ -85,20 +119,37 @@ class GovernanceDecision:
 
 def validate_diff(diff: Any) -> GateResult:
     """Gate 1: validate the proposed diff's structure."""
-    errors = sorted(
-        _diff_validator().iter_errors(diff),
-        key=lambda error: list(error.absolute_path),
-    )
+    reason = _first_error(_diff_validator(), diff, "diff")
+    if reason:
+        return GateResult(passed=False, reason=reason)
 
-    if errors:
-        error = errors[0]
-        location = ".".join(str(part) for part in error.absolute_path) or "diff"
-        return GateResult(
-            passed=False,
-            reason=f"Schema validation failed at {location}: {error.message}",
-        )
+    mismatch = _component_id_mismatch(diff)
+    if mismatch:
+        return GateResult(passed=False, reason=mismatch)
 
     return GateResult(passed=True, reason="Diff matches the capability schema.")
+
+
+def validate_component_spec(spec: Any) -> GateResult:
+    """Validate a component spec on its own, e.g. before it is wrapped in a diff."""
+    reason = _first_error(_spec_validator(), spec, "spec")
+    if reason:
+        return GateResult(passed=False, reason=reason)
+    return GateResult(passed=True, reason="Spec matches the component schema.")
+
+
+def _component_id_mismatch(diff: dict) -> str | None:
+    steps = diff["value"] if diff.get("action") == COMPOSITE_ACTION else [diff]
+    for step in steps:
+        if (
+            step.get("action") == "add_component"
+            and step["target"] != step["value"]["id"]
+        ):
+            return (
+                "Schema validation failed at target: an added component's target "
+                f"must be its spec id {step['value']['id']!r}."
+            )
+    return None
 
 
 def classify_safety(
