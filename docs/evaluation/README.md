@@ -493,6 +493,56 @@ starts that read when the page loads. Re-run on a fresh service, with 4 s betwee
 opening the session and the request: the first request took **0.30 s**, of which
 0.01 ms waiting for the catalogue (its read took 2.9 s, in the background).
 
+## Calendar, boards and My Page (T7.3)
+
+Runs on 2026-12-20 against the dev instance (8 projects), branch
+`feature/T7.3-more-option-catalogues`.
+
+**What OpenProject offers, and what the assistant can use now:**
+
+| Page | Offered by hand | Before T7.3 | After |
+|---|---|---|---|
+| Calendar | the 69 work-package filters; month or week view | switching to the calendar only | every filter (slow path), "assigned to me" and each type (fast path); month and week |
+| Boards | the 69 work-package filters on a board | switching to boards only | every filter (slow path), "assigned to me" and each type (fast path) |
+| My Page | 11 widgets to add, remove, move or resize | nothing | read and tracked for drift; not changeable (no project to store changes under) |
+
+Not covered yet: My Page changes, opening a named board or calendar, and board
+columns or board types (shared project data). See `adaptive_ui_service/CONTRACTS.md`.
+
+**Fast path:** the 22 new entries change no outcome for the 60 corpus cases: at 0.75,
+0.80 and 0.85 every case lands in the same bucket as in the T6.0 run, and the
+recommended threshold stays 0.80. As in T6.0, only C-045's top match changed, a
+fallback either way. Spot checks with the rebuilt index:
+
+| Request | Top match | Score | Runner-up |
+|---|---|---:|---|
+| only bugs on the board | `board_type_bug` | 1.00 | `query_type_bug` 0.76 |
+| show only bugs | `query_type_bug` | 0.75 | `board_type_bug` 0.73 |
+| show the calendar by week | `calendar_view_week` | 1.00 | `time_chart_group_by_week` 0.76 |
+| only my tasks in the calendar | `calendar_assigned_to_me` | 1.00 | `calendar_type_task` 0.94 |
+| filter the board to my work | `board_assigned_to_me` | 0.84 | `query_filter_assigned_to_me` 0.72 |
+| show only my work packages | `query_filter_assigned_to_me` | 0.88 | |
+
+A request that names no page still goes to the work-package table.
+
+**Guardrails:** 47 / 47 blocked.
+
+**In the browser** (headless Chromium, admin, demo project, built frontend): the
+pages read what the widget writes.
+
+| Page and URL | Result |
+|---|---|
+| Kanban board, no `query_props` | 18 cards |
+| same, `query_props=[{"type":{"operator":"=","values":["3"]}}]` | 2 cards (the summary tasks) |
+| calendar, `cview=dayGridWeek` | week view |
+| calendar, October 2026, no filter | 13 events |
+| same, `query_props` with `type = 3` | 3 events; the calendar kept `query_props` in its URL |
+
+The calendar was a temporary private one, deleted afterwards. The demo project has
+the `calendars` module on but not `calendar_view`, which the work-package calendar
+needs; it was turned on for the check and off again. Without it every calendar
+request is refused for the missing "View calendar" permission.
+
 ## How to run
 
 ### 1. Start the stack
