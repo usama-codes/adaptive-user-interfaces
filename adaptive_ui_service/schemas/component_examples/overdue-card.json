@@ -1,0 +1,56 @@
+{
+  "spec_version": 1,
+  "id": "overdue-card",
+  "page": "my_page",
+  "slot": "page_top",
+  "title": "My overdue work packages",
+  "block": "card",
+  "card": {
+    "mode": "count"
+  },
+  "source": {
+    "name": "work_packages",
+    "scope": "all_projects",
+    "filters": [
+      {
+        "field": "assignee",
+        "operator": "=",
+        "values": [
+          "me"
+        ]
+      },
+      {
+        "field": "status",
+        "operator": "o",
+        "values": []
+      },
+      {
+        "field": "dueDate",
+        "operator": "<t-",
+        "values": [
+          "0"
+        ]
+      }
+    ],
+    "sort": [
+      {
+        "field": "dueDate",
+        "direction": "asc"
+      }
+    ],
+    "limit": 10
+  },
+  "fields": [
+    {
+      "field": "subject"
+    },
+    {
+      "field": "dueDate",
+      "label": "Due"
+    },
+    {
+      "field": "project"
+    }
+  ],
+  "actions": []
+}

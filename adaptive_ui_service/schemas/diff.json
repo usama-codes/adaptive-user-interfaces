@@ -162,7 +162,8 @@
                 "not": {
                   "enum": [
                     "set_query",
-                    "set_date_range"
+                    "set_date_range",
+                    "add_component"
                   ]
                 }
               }
@@ -273,6 +274,55 @@
             "properties": {
               "target": {
                 "const": "work_packages"
+              }
+            },
+            "not": {
+              "required": [
+                "value"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "add_component"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "target": {
+                "$ref": "#/$defs/component_id"
+              },
+              "value": {
+                "$ref": "component_spec.json"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "remove_component"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "$ref": "#/$defs/component_id"
               }
             },
             "not": {
@@ -468,6 +518,11 @@
           }
         }
       ]
+    },
+    "component_id": {
+      "description": "A component spec's id (T6.1).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,47}$"
     }
   }
 }

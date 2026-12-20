@@ -448,6 +448,83 @@ Per-stage latencies (`session_ms`, `normalize_ms`, `governance_ms`,
 the retries they took (`llm_retries`) are logged via `loguru` in
 `intent_pipeline_completed`, or in `intent_assistant_busy` when no provider answered.
 
+## Component spec (T6.1)
+
+A generated component is described by a **component spec**: JSON that says where the
+component goes, what it reads from OpenProject and which building block lays it out.
+The LLM writes specs (T6.2); the widget's renderer draws them from fixed blocks
+(T6.7). A spec never carries HTML, code or a URL.
+
+- Source of truth: `app/models/component_spec.py`. It generates
+  [`schemas/component_spec.json`](schemas/component_spec.json); after a change run
+  `.venv/bin/python -m adaptive_ui_service.app.models.component_spec` (a test fails
+  when the committed file is out of date).
+- Examples: 10 specs in [`schemas/component_examples/`](schemas/component_examples/),
+  covering every block and seven pages. T6.2, T6.4 and T6.7 use them as fixtures.
+- Validation: `validate_component_spec(spec)` in `governance_service.py` checks a spec
+  on its own; inside a diff it is checked by the schema gate.
+
+### Fields (v1)
+
+| Field | Required | Value |
+|---|---|---|
+| `spec_version` | yes | `1` |
+| `id` | yes | `^[a-z][a-z0-9_-]{0,47}$`, unique per user and page; the diff's `target` |
+| `page` | yes | `work_packages`, `work_package`, `boards`, `gantt`, `calendar`, `project_overview`, `my_page`, `time_tracking`, `meetings` |
+| `slot` | yes | `page_top` or `page_bottom` on every page; `details_panel` on `work_package` only |
+| `title` | yes | plain text, 1–80 characters |
+| `block` | yes | `table`, `list`, `card`, `chart`, `board` |
+| `source` | yes | `{name, scope?, filters?, sort?, limit?}`, below |
+| `fields` | yes | 1–8 `{field, label?}` (a `list` shows at most 4); labels are plain text, 1–40 characters |
+| `chart` | `chart` only | `{type: bar\|line\|pie, group_by, measure: count\|sum, measure_field?}`; `measure_field` is required for `sum` and not allowed for `count` |
+| `card` | `card` only | `{mode: count\|sum\|list, field?}`; `field` is required for `sum`; a `list` card shows at most 10 rows |
+| `board` | `board` only | `{column_field}` (read-only columns in v1) |
+| `actions` | yes | must be `[]` in v1; Sprint 7 (T7.1) fills it |
+
+Plain text means no control characters and none of `<`, `>`, `"`, `` ` `` or `\`.
+No other property is allowed anywhere in the spec. The slots are provisional: T6.8
+surveys the pages and may replace the list.
+
+### Sources
+
+`source.name` is one of the sources below; `scope` is `current_project` (default) or
+`all_projects` (every project the user can see; OpenProject applies its own
+visibility). `filters` (at most 5) use the same `{field, operator, values}` shape and
+operators as work-package query filters; `sort` (at most 3) is `{field, direction:
+asc|desc}`; `limit` is 1–50 rows. Field, filter and sort names are `/api/v3` names, and
+each must belong to the source:
+
+| Source | Fields | Filters | Sort |
+|---|---|---|---|
+| `work_packages` | id, subject, type, status, priority, assignee, responsible, author, project, version, category, startDate, dueDate, percentageDone, estimatedTime, remainingTime, spentTime, createdAt, updatedAt, `customFieldN` | the standard query-form filters (assignee, status, type, dueDate, …), `customFieldN` | the standard query-form sorts, `customFieldN` |
+| `time_entries` | id, spentOn, hours, user, workPackage, activity, project, comment, createdAt, updatedAt | activity, createdAt, ongoing, project, spentOn, updatedAt, user | id, hours, spentOn, createdAt, updatedAt |
+| `meetings` | id, title, location, startTime, endTime, duration, state, author, project, createdAt, updatedAt | attendedUser, author, datesInterval, invitedUser, project, recurring, state, time, title | id, startTime |
+| `versions` | id, name, description, startDate, endDate, status, sharing, definingProject, createdAt, updatedAt | name, sharing, status | id, name |
+| `project_members` | id, principal, roles, project, createdAt, updatedAt | createdAt, group, name, principal, project, role, status, updatedAt | id, name, status, createdAt, updatedAt |
+| `news` | id, title, summary, author, project, createdAt, updatedAt | project | id, createdAt, updatedAt |
+| `current_user` | id, name, login, firstName, lastName | none | none; only `card` and `list` blocks |
+
+A chart's `group_by` and a board's `column_field` must be a reference, enum or date
+field of the source; a summed field (`measure_field`, `card.field`) must be a number
+or duration. The exact list per source is in `SOURCES` in `component_spec.py`.
+Permissions per source and field are T6.4's job; values in work-package filters
+(status names, "Bug", "me") are resolved by the option gate as for `set_query` once
+T6.2 sends specs through it.
+
+### Change kinds
+
+A spec reaches the diff pipeline as one of two new actions in `schemas/diff.json`:
+
+```json
+{"action": "add_component", "target": "my-open-tasks", "value": { …spec… }}
+{"action": "remove_component", "target": "my-open-tasks"}
+```
+
+`add_component` must carry a valid spec as `value`, and `target` must equal the spec's
+`id`. `remove_component` takes the id only. Both pass the safety gate and may be steps
+of a composite. Neither is in `WIDGET_ACTIONS` yet, so neither path stores one until
+the renderer (T6.7) and the diff-store support (T6.5) are merged.
+
 ## Diff store (T3.4)
 
 Persists approved diffs as versions and exposes the history. Every endpoint
