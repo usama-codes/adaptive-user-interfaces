@@ -5,7 +5,8 @@
 # the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
 
 """Add a fast-path capability for each status, type and priority in the option
-catalogue snapshot, and for each grouping the manifest does not have yet.
+catalogue snapshot, and for each grouping the manifest does not have yet; for
+the calendar and boards, one per type, "assigned to me", and each calendar view.
 
 The generated entries name values, not ids ("In progress", not 7): the
 service turns names into this instance's ids when it applies them. Entries
@@ -23,6 +24,22 @@ from pathlib import Path
 
 PERMISSIONS = ["view_work_packages"]
 CATEGORY = "work_package_query"
+# The calendar and boards (T7.3): filters only, and each needs its module's
+# view permission as well.
+PAGES = {
+    "calendar": {
+        "name": "calendar",
+        "on": "in the calendar",
+        "permissions": ["view_work_packages", "view_calendar"],
+        "category": "calendar_query",
+    },
+    "board": {
+        "name": "board",
+        "on": "on the board",
+        "permissions": ["view_work_packages", "show_board_views"],
+        "category": "board_query",
+    },
+}
 
 
 def slug(text: str) -> str:
@@ -50,6 +67,86 @@ def entry(capability_id, name, description, value, examples, taken):
         "ui_change": {"action": "set_query", "target": "work_packages", "value": value},
         "examples": [e for e in dict.fromkeys(examples) if e.lower() not in taken],
     }
+
+
+def page_entry(target, capability_id, name, description, change, examples, taken):
+    page = PAGES[target]
+    return {
+        "capability_id": capability_id,
+        "name": name,
+        "description": description,
+        "category": page["category"],
+        "required_permissions": page["permissions"],
+        "ui_change": change,
+        "examples": [e for e in dict.fromkeys(examples) if e.lower() not in taken],
+    }
+
+
+def page_capabilities(catalogue, taken) -> list[dict]:
+    from adaptive_ui_service.app.services.option_catalogue import CALENDAR_VIEWS
+
+    generated = []
+    for target, page in PAGES.items():
+        word, on = page["name"], page["on"]
+        generated.append(
+            page_entry(
+                target,
+                f"{target}_assigned_to_me",
+                f"Show only my work packages {on}",
+                f"Filter the {word} to work packages assigned to me.",
+                {
+                    "action": "set_query",
+                    "target": target,
+                    "value": only("assignee", "me"),
+                },
+                [
+                    f"only my tasks {on}",
+                    f"show only work assigned to me {on}",
+                    f"filter the {word} to my work packages",
+                    f"just mine {on}",
+                ],
+                taken,
+            )
+        )
+        for value in catalogue.filters["type"].values or ():
+            low, many = value.name.lower(), plural(value.name.lower())
+            generated.append(
+                page_entry(
+                    target,
+                    f"{target}_type_{slug(value.name)}",
+                    f"Show only {plural(value.name)} {on}",
+                    f"Filter the {word} to work packages of type {value.name}.",
+                    {
+                        "action": "set_query",
+                        "target": target,
+                        "value": only("type", value.name),
+                    },
+                    [
+                        f"only {many} {on}",
+                        f"show only {low} work packages {on}",
+                        f"filter the {word} by type {low}",
+                    ],
+                    taken,
+                )
+            )
+    for view in CALENDAR_VIEWS:
+        generated.append(
+            page_entry(
+                "calendar",
+                f"calendar_view_{view}",
+                f"Show the calendar by {view}",
+                f"Switch the calendar to its {view} view.",
+                {"action": "set_calendar_view", "target": "calendar", "value": view},
+                [
+                    f"show the calendar by {view}",
+                    f"{view} view in the calendar",
+                    f"switch the calendar to {view}",
+                    f"{view}ly calendar",
+                ],
+                taken,
+            )
+        )
+    return generated
 
 
 def only(field, value_name):
@@ -153,7 +250,7 @@ def generate(catalogue, manifest) -> list[dict]:
                 taken,
             )
         )
-    return generated
+    return generated + page_capabilities(catalogue, taken)
 
 
 def main(argv: list[str] | None = None) -> int:
