@@ -1,0 +1,46 @@
+{
+  "spec_version": 1,
+  "id": "my-open-tasks",
+  "page": "my_page",
+  "slot": "page_bottom",
+  "title": "Open and assigned to me",
+  "block": "list",
+  "source": {
+    "name": "work_packages",
+    "scope": "all_projects",
+    "filters": [
+      {
+        "field": "assignee",
+        "operator": "=",
+        "values": [
+          "me"
+        ]
+      },
+      {
+        "field": "status",
+        "operator": "o",
+        "values": []
+      }
+    ],
+    "sort": [
+      {
+        "field": "dueDate",
+        "direction": "asc"
+      }
+    ],
+    "limit": 10
+  },
+  "fields": [
+    {
+      "field": "subject"
+    },
+    {
+      "field": "status"
+    },
+    {
+      "field": "dueDate",
+      "label": "Due"
+    }
+  ],
+  "actions": []
+}

@@ -1,0 +1,31 @@
+{
+  "spec_version": 1,
+  "id": "status-pie",
+  "page": "project_overview",
+  "slot": "page_top",
+  "title": "Work packages by status",
+  "block": "chart",
+  "chart": {
+    "type": "pie",
+    "group_by": "status",
+    "measure": "count"
+  },
+  "source": {
+    "name": "work_packages",
+    "scope": "current_project",
+    "filters": [
+      {
+        "field": "status",
+        "operator": "*",
+        "values": []
+      }
+    ],
+    "limit": 50
+  },
+  "fields": [
+    {
+      "field": "status"
+    }
+  ],
+  "actions": []
+}

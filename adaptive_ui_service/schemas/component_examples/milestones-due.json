@@ -1,0 +1,53 @@
+{
+  "spec_version": 1,
+  "id": "milestones-due",
+  "page": "gantt",
+  "slot": "page_top",
+  "title": "Milestones due in 30 days",
+  "block": "card",
+  "card": {
+    "mode": "list"
+  },
+  "source": {
+    "name": "work_packages",
+    "scope": "current_project",
+    "filters": [
+      {
+        "field": "isMilestone",
+        "operator": "=",
+        "values": [
+          "t"
+        ]
+      },
+      {
+        "field": "dueDate",
+        "operator": "<t+",
+        "values": [
+          "30"
+        ]
+      },
+      {
+        "field": "status",
+        "operator": "o",
+        "values": []
+      }
+    ],
+    "sort": [
+      {
+        "field": "dueDate",
+        "direction": "asc"
+      }
+    ],
+    "limit": 10
+  },
+  "fields": [
+    {
+      "field": "subject"
+    },
+    {
+      "field": "dueDate",
+      "label": "Due"
+    }
+  ],
+  "actions": []
+}

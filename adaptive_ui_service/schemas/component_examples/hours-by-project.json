@@ -1,0 +1,42 @@
+{
+  "spec_version": 1,
+  "id": "hours-by-project",
+  "page": "time_tracking",
+  "slot": "page_bottom",
+  "title": "Hours this week by project",
+  "block": "chart",
+  "chart": {
+    "type": "bar",
+    "group_by": "project",
+    "measure": "sum",
+    "measure_field": "hours"
+  },
+  "source": {
+    "name": "time_entries",
+    "scope": "all_projects",
+    "filters": [
+      {
+        "field": "user",
+        "operator": "=",
+        "values": [
+          "me"
+        ]
+      },
+      {
+        "field": "spentOn",
+        "operator": "w",
+        "values": []
+      }
+    ],
+    "limit": 50
+  },
+  "fields": [
+    {
+      "field": "project"
+    },
+    {
+      "field": "hours"
+    }
+  ],
+  "actions": []
+}
