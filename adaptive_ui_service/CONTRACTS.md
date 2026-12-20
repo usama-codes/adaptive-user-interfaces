@@ -837,10 +837,64 @@ catalogue has and the snapshot lacks. To take them in:
 .venv/bin/python scripts/build_index.py
 ```
 
-`tests/test_option_catalogue.py` fails when the snapshot has an operator the schema,
+`tests/test_option_catalogue.py` (and `tests/test_page_options.py` for the calendar,
+boards and My Page) fails when the snapshot has an operator the schema,
 the widget or the service does not accept, a field the schema cannot name, a manifest
 query or column change the catalogue refuses, or a status, type, priority or grouping
 without a fast-path entry.
+
+### Calendar, boards and My Page (T7.3)
+
+The calendar and boards read the same work-package filters as the table, so they use
+the same catalogue and option gate. My Page is described by its own grid form.
+
+| Page | Read from OpenProject | What the assistant can change | Applied by the widget through |
+|---|---|---|---|
+| Calendar | the query form (filters), as for the table | filters; month or week view | `query_props` (same format as the list) and `cview` in the calendar's URL |
+| Boards | the query form (filters), as for the table | filters | `query_props` as API v3 filters, `[{"type": {"operator": "=", "values": ["1"]}}]` |
+| My Page | `POST /api/v3/grids/form` with scope `/my/page`: the widgets the user may add | nothing yet | not applied |
+
+Change kinds:
+
+```json
+{"action": "set_query", "target": "calendar", "value": {"filters": [...], "remove_filters": [...]}}
+{"action": "set_query", "target": "board", "value": {"filters": [...]}}
+{"action": "set_calendar_view", "target": "calendar", "value": "month" | "week"}
+```
+
+- `set_query` with target `calendar` or `board` takes `filters` and `remove_filters`
+  only. The schema refuses `sort_by` and `group_by`, and the option gate says why:
+  *The calendar can only be filtered; sorting, grouping and columns are set on the
+  work-package table.*
+- Like the table's, the changes are stored per project, so a calendar filter applies to
+  every saved calendar of the project and a board filter to every board. They are
+  personal: the widget writes them to the URL and never saves the calendar or board.
+- The widget keeps the dates the calendar adds to `query_props` (`datesInterval`,
+  `cdate`), so a filter never moves the calendar to another month. A board's filters
+  start from the URL, else from the board's own filters (`GET /api/v3/grids/{id}`).
+  Undo rebuilds both from the saved calendar or board.
+- `CALENDAR_VIEWS` (`month` → `dayGridMonth`, `week` → `dayGridWeek`) is not in the
+  API; a test compares it with the calendar's toolbar in
+  `wp-calendar.component.ts`, the widget and the schema.
+
+Fast path: `scripts/generate_query_capabilities.py` adds, for the calendar and for
+boards, "assigned to me" and one entry per type, plus both calendar views (22
+entries; ids start with `calendar_` or `board_`). They need `view_calendar` or
+`show_board_views` as well as `view_work_packages`. Every example names its page
+("only bugs on the board"), so a request that names no page still goes to the table.
+
+**Not covered yet:**
+
+- **My Page.** Its widgets are read and kept in the snapshot (`my_page_widgets`), and
+  a new widget is reported as drift, but the assistant cannot add, remove or move one:
+  changes are stored per project and My Page has no project. It needs diffs keyed by
+  page (T6.5) first. A test fails once a My Page action exists, as a reminder to
+  cover every widget in the snapshot.
+- **Opening a named board or calendar** ("open the Kanban board"). Board and calendar
+  names are per project; a static fast-path entry would open the wrong one, so this
+  needs its own slow-path step.
+- **Board columns and board types.** Adding a column or creating a board changes the
+  project's shared board (`manage_board_views`), which is outside "personal only".
 
 ### Project timeline and grouped tables (T5.1)
 

@@ -28,6 +28,8 @@ WIDGET_ACTIONS = frozenset(
         "set_date_range",
         "expand_all",
         "collapse_all",
+        # Month or week in the calendar (T7.3).
+        "set_calendar_view",
         # Several of the above, applied and undone together (T4.4).
         "composite",
     }
@@ -38,8 +40,9 @@ WIDGET_VIEWS = frozenset({"list", "gantt", "board", "calendar"})
 
 CAN_DO = (
     "I can show or hide columns and overview widgets, move overview widgets, "
-    "filter, sort or group the work packages, expand or collapse their groups, "
-    "switch views, and group the project timeline or set its date range."
+    "filter, sort or group the work packages, filter the calendar and boards, "
+    "show the calendar by month or week, expand or collapse groups, switch "
+    "views, and group the project timeline or set its date range."
 )
 
 

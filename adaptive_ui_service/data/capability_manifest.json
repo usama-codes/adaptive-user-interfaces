@@ -3710,5 +3710,649 @@
       "group by sprint",
       "organize the list by sprint"
     ]
+  },
+  {
+    "capability_id": "calendar_assigned_to_me",
+    "name": "Show only my work packages in the calendar",
+    "description": "Filter the calendar to work packages assigned to me.",
+    "category": "calendar_query",
+    "required_permissions": [
+      "view_work_packages",
+      "view_calendar"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "calendar",
+      "value": {
+        "filters": [
+          {
+            "field": "assignee",
+            "operator": "=",
+            "values": [
+              "me"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only my tasks in the calendar",
+      "show only work assigned to me in the calendar",
+      "filter the calendar to my work packages",
+      "just mine in the calendar"
+    ]
+  },
+  {
+    "capability_id": "calendar_type_task",
+    "name": "Show only Tasks in the calendar",
+    "description": "Filter the calendar to work packages of type Task.",
+    "category": "calendar_query",
+    "required_permissions": [
+      "view_work_packages",
+      "view_calendar"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "calendar",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Task"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only tasks in the calendar",
+      "show only task work packages in the calendar",
+      "filter the calendar by type task"
+    ]
+  },
+  {
+    "capability_id": "calendar_type_milestone",
+    "name": "Show only Milestones in the calendar",
+    "description": "Filter the calendar to work packages of type Milestone.",
+    "category": "calendar_query",
+    "required_permissions": [
+      "view_work_packages",
+      "view_calendar"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "calendar",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Milestone"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only milestones in the calendar",
+      "show only milestone work packages in the calendar",
+      "filter the calendar by type milestone"
+    ]
+  },
+  {
+    "capability_id": "calendar_type_summary_task",
+    "name": "Show only Summary tasks in the calendar",
+    "description": "Filter the calendar to work packages of type Summary task.",
+    "category": "calendar_query",
+    "required_permissions": [
+      "view_work_packages",
+      "view_calendar"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "calendar",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Summary task"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only summary tasks in the calendar",
+      "show only summary task work packages in the calendar",
+      "filter the calendar by type summary task"
+    ]
+  },
+  {
+    "capability_id": "calendar_type_feature",
+    "name": "Show only Features in the calendar",
+    "description": "Filter the calendar to work packages of type Feature.",
+    "category": "calendar_query",
+    "required_permissions": [
+      "view_work_packages",
+      "view_calendar"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "calendar",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Feature"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only features in the calendar",
+      "show only feature work packages in the calendar",
+      "filter the calendar by type feature"
+    ]
+  },
+  {
+    "capability_id": "calendar_type_epic",
+    "name": "Show only Epics in the calendar",
+    "description": "Filter the calendar to work packages of type Epic.",
+    "category": "calendar_query",
+    "required_permissions": [
+      "view_work_packages",
+      "view_calendar"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "calendar",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Epic"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only epics in the calendar",
+      "show only epic work packages in the calendar",
+      "filter the calendar by type epic"
+    ]
+  },
+  {
+    "capability_id": "calendar_type_user_story",
+    "name": "Show only User stories in the calendar",
+    "description": "Filter the calendar to work packages of type User story.",
+    "category": "calendar_query",
+    "required_permissions": [
+      "view_work_packages",
+      "view_calendar"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "calendar",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "User story"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only user stories in the calendar",
+      "show only user story work packages in the calendar",
+      "filter the calendar by type user story"
+    ]
+  },
+  {
+    "capability_id": "calendar_type_bug",
+    "name": "Show only Bugs in the calendar",
+    "description": "Filter the calendar to work packages of type Bug.",
+    "category": "calendar_query",
+    "required_permissions": [
+      "view_work_packages",
+      "view_calendar"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "calendar",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Bug"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only bugs in the calendar",
+      "show only bug work packages in the calendar",
+      "filter the calendar by type bug"
+    ]
+  },
+  {
+    "capability_id": "calendar_type_all_cfs",
+    "name": "Show only All CFSs in the calendar",
+    "description": "Filter the calendar to work packages of type All CFS.",
+    "category": "calendar_query",
+    "required_permissions": [
+      "view_work_packages",
+      "view_calendar"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "calendar",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "All CFS"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only all cfses in the calendar",
+      "show only all cfs work packages in the calendar",
+      "filter the calendar by type all cfs"
+    ]
+  },
+  {
+    "capability_id": "calendar_type_required_cf",
+    "name": "Show only Required CFs in the calendar",
+    "description": "Filter the calendar to work packages of type Required CF.",
+    "category": "calendar_query",
+    "required_permissions": [
+      "view_work_packages",
+      "view_calendar"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "calendar",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Required CF"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only required cfs in the calendar",
+      "show only required cf work packages in the calendar",
+      "filter the calendar by type required cf"
+    ]
+  },
+  {
+    "capability_id": "board_assigned_to_me",
+    "name": "Show only my work packages on the board",
+    "description": "Filter the board to work packages assigned to me.",
+    "category": "board_query",
+    "required_permissions": [
+      "view_work_packages",
+      "show_board_views"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "board",
+      "value": {
+        "filters": [
+          {
+            "field": "assignee",
+            "operator": "=",
+            "values": [
+              "me"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only my tasks on the board",
+      "show only work assigned to me on the board",
+      "filter the board to my work packages",
+      "just mine on the board"
+    ]
+  },
+  {
+    "capability_id": "board_type_task",
+    "name": "Show only Tasks on the board",
+    "description": "Filter the board to work packages of type Task.",
+    "category": "board_query",
+    "required_permissions": [
+      "view_work_packages",
+      "show_board_views"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "board",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Task"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only tasks on the board",
+      "show only task work packages on the board",
+      "filter the board by type task"
+    ]
+  },
+  {
+    "capability_id": "board_type_milestone",
+    "name": "Show only Milestones on the board",
+    "description": "Filter the board to work packages of type Milestone.",
+    "category": "board_query",
+    "required_permissions": [
+      "view_work_packages",
+      "show_board_views"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "board",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Milestone"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only milestones on the board",
+      "show only milestone work packages on the board",
+      "filter the board by type milestone"
+    ]
+  },
+  {
+    "capability_id": "board_type_summary_task",
+    "name": "Show only Summary tasks on the board",
+    "description": "Filter the board to work packages of type Summary task.",
+    "category": "board_query",
+    "required_permissions": [
+      "view_work_packages",
+      "show_board_views"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "board",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Summary task"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only summary tasks on the board",
+      "show only summary task work packages on the board",
+      "filter the board by type summary task"
+    ]
+  },
+  {
+    "capability_id": "board_type_feature",
+    "name": "Show only Features on the board",
+    "description": "Filter the board to work packages of type Feature.",
+    "category": "board_query",
+    "required_permissions": [
+      "view_work_packages",
+      "show_board_views"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "board",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Feature"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only features on the board",
+      "show only feature work packages on the board",
+      "filter the board by type feature"
+    ]
+  },
+  {
+    "capability_id": "board_type_epic",
+    "name": "Show only Epics on the board",
+    "description": "Filter the board to work packages of type Epic.",
+    "category": "board_query",
+    "required_permissions": [
+      "view_work_packages",
+      "show_board_views"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "board",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Epic"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only epics on the board",
+      "show only epic work packages on the board",
+      "filter the board by type epic"
+    ]
+  },
+  {
+    "capability_id": "board_type_user_story",
+    "name": "Show only User stories on the board",
+    "description": "Filter the board to work packages of type User story.",
+    "category": "board_query",
+    "required_permissions": [
+      "view_work_packages",
+      "show_board_views"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "board",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "User story"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only user stories on the board",
+      "show only user story work packages on the board",
+      "filter the board by type user story"
+    ]
+  },
+  {
+    "capability_id": "board_type_bug",
+    "name": "Show only Bugs on the board",
+    "description": "Filter the board to work packages of type Bug.",
+    "category": "board_query",
+    "required_permissions": [
+      "view_work_packages",
+      "show_board_views"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "board",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Bug"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only bugs on the board",
+      "show only bug work packages on the board",
+      "filter the board by type bug"
+    ]
+  },
+  {
+    "capability_id": "board_type_all_cfs",
+    "name": "Show only All CFSs on the board",
+    "description": "Filter the board to work packages of type All CFS.",
+    "category": "board_query",
+    "required_permissions": [
+      "view_work_packages",
+      "show_board_views"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "board",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "All CFS"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only all cfses on the board",
+      "show only all cfs work packages on the board",
+      "filter the board by type all cfs"
+    ]
+  },
+  {
+    "capability_id": "board_type_required_cf",
+    "name": "Show only Required CFs on the board",
+    "description": "Filter the board to work packages of type Required CF.",
+    "category": "board_query",
+    "required_permissions": [
+      "view_work_packages",
+      "show_board_views"
+    ],
+    "ui_change": {
+      "action": "set_query",
+      "target": "board",
+      "value": {
+        "filters": [
+          {
+            "field": "type",
+            "operator": "=",
+            "values": [
+              "Required CF"
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      "only required cfs on the board",
+      "show only required cf work packages on the board",
+      "filter the board by type required cf"
+    ]
+  },
+  {
+    "capability_id": "calendar_view_month",
+    "name": "Show the calendar by month",
+    "description": "Switch the calendar to its month view.",
+    "category": "calendar_query",
+    "required_permissions": [
+      "view_work_packages",
+      "view_calendar"
+    ],
+    "ui_change": {
+      "action": "set_calendar_view",
+      "target": "calendar",
+      "value": "month"
+    },
+    "examples": [
+      "show the calendar by month",
+      "month view in the calendar",
+      "switch the calendar to month",
+      "monthly calendar"
+    ]
+  },
+  {
+    "capability_id": "calendar_view_week",
+    "name": "Show the calendar by week",
+    "description": "Switch the calendar to its week view.",
+    "category": "calendar_query",
+    "required_permissions": [
+      "view_work_packages",
+      "view_calendar"
+    ],
+    "ui_change": {
+      "action": "set_calendar_view",
+      "target": "calendar",
+      "value": "week"
+    },
+    "examples": [
+      "show the calendar by week",
+      "week view in the calendar",
+      "switch the calendar to week",
+      "weekly calendar"
+    ]
   }
 ]

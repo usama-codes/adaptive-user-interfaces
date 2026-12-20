@@ -2778,3 +2778,208 @@ test("a conversation in one project is not shown in another", async () => {
 
   assert.equal(messageTexts(other).length, 1);
 });
+
+// The calendar and boards (T7.3): filters of their own, and the calendar's view.
+
+const CALENDAR_PAGE = "/projects/demo/calendars/9";
+const BOARD_PAGE = "/projects/demo/boards/3";
+const CALENDAR_BUGS = {
+  action: "set_query",
+  target: "calendar",
+  value: { filters: [{ field: "type", operator: "=", values: ["7"] }] },
+};
+const BOARD_MINE = {
+  action: "set_query",
+  target: "board",
+  value: { filters: [{ field: "assignee", operator: "=", values: ["me"] }] },
+};
+const CALENDAR_WEEK = { action: "set_calendar_view", target: "calendar", value: "week" };
+const CALENDAR_QUERY = {
+  ...DEFAULT_QUERY,
+  filters: [
+    {
+      _links: {
+        filter: { href: "/api/v3/queries/filters/status" },
+        operator: { href: "/api/v3/queries/operators/o" },
+      },
+      values: [],
+    },
+  ],
+};
+const BOARD_GRID = {
+  id: 3,
+  options: {
+    type: "action",
+    attribute: "status",
+    filters: [{ type: { operator: "=", values: ["1"] } }, { assignee: { operator: "!*", values: [] } }],
+  },
+};
+
+function visitedUrl(widget, pathname) {
+  assert.equal(widget.visits.length, 1);
+  const url = new URL(widget.visits[0], "http://openproject.local");
+  assert.equal(url.pathname, pathname);
+  return url;
+}
+
+test("a calendar filter is added to the calendar's query and keeps its dates", async () => {
+  const urlProps = {
+    c: [],
+    f: [
+      { n: "status", o: "o", v: [] },
+      { n: "datesInterval", o: "<>d", v: ["2027-01-01", "2027-01-31"] },
+    ],
+    pp: 100,
+  };
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(CALENDAR_BUGS, "Show only Bugs in the calendar") }),
+    {
+      projectId: "1",
+      pathname: CALENDAR_PAGE,
+      search: `?query_props=${encodeURIComponent(JSON.stringify(urlProps))}&cdate=2027-01-15`,
+    }
+  );
+  await settle();
+
+  await submit(widget, "only bugs in the calendar");
+
+  const url = visitedUrl(widget, CALENDAR_PAGE);
+  assert.equal(url.searchParams.get("cdate"), "2027-01-15");
+  assert.deepEqual(JSON.parse(url.searchParams.get("query_props")).f, [
+    ...urlProps.f,
+    { n: "type", o: "=", v: ["7"] },
+  ]);
+  assert.ok(messageTexts(widget).includes("Done: Show only Bugs in the calendar (version 0d3c7a2e)."));
+});
+
+test("a calendar filter is replayed from the saved calendar when the URL has none", async () => {
+  const widget = createWidget(
+    pageFetch({ active: chain(CALENDAR_BUGS), api: { "/api/v3/queries/9": CALENDAR_QUERY } }),
+    { projectId: "1", pathname: CALENDAR_PAGE }
+  );
+  await settle();
+
+  const props = JSON.parse(visitedUrl(widget, CALENDAR_PAGE).searchParams.get("query_props"));
+  assert.deepEqual(props.f, [
+    { n: "status", o: "o", v: [] },
+    { n: "type", o: "=", v: ["7"] },
+  ]);
+});
+
+test("the calendar's week view is set through its URL on load, keeping its date", async () => {
+  const widget = createWidget(
+    pageFetch({ active: chain(CALENDAR_WEEK) }),
+    { projectId: "1", pathname: CALENDAR_PAGE, search: "?cdate=2027-01-15" }
+  );
+  await settle();
+
+  const url = visitedUrl(widget, CALENDAR_PAGE);
+  assert.equal(url.searchParams.get("cview"), "dayGridWeek");
+  assert.equal(url.searchParams.get("cdate"), "2027-01-15");
+  assert.equal(url.searchParams.get("query_props"), null);
+});
+
+test("undoing the calendar view removes it from the URL", async () => {
+  const calls = [];
+  const rolledBack = () => calls.some((call) => call.url.endsWith("/rollback"));
+  const widget = createWidget(
+    pageFetch({ active: () => (rolledBack() ? chain() : chain(CALENDAR_WEEK)), calls }),
+    { projectId: "1", pathname: CALENDAR_PAGE, search: "?cdate=2027-01-15&cview=dayGridWeek" }
+  );
+  await settle();
+  assert.deepEqual(widget.visits, []);
+
+  await clickUndo(widget);
+
+  const url = visitedUrl(widget, CALENDAR_PAGE);
+  assert.equal(url.searchParams.get("cview"), null);
+  assert.equal(url.searchParams.get("cdate"), "2027-01-15");
+});
+
+test("a board filter replaces the board's filter on the same field", async () => {
+  const widget = createWidget(
+    pageFetch({ active: chain(BOARD_MINE), api: { "/api/v3/grids/3": BOARD_GRID } }),
+    { projectId: "1", pathname: BOARD_PAGE }
+  );
+  await settle();
+
+  const filters = JSON.parse(visitedUrl(widget, BOARD_PAGE).searchParams.get("query_props"));
+  assert.deepEqual(filters, [
+    { type: { operator: "=", values: ["1"] } },
+    { assignee: { operator: "=", values: ["me"] } },
+  ]);
+});
+
+test("a board filter is added to the filters already in the URL", async () => {
+  const urlFilters = [{ priority: { operator: "=", values: ["8"] } }];
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(BOARD_MINE, "Show only my work packages on the board") }),
+    {
+      projectId: "1",
+      pathname: BOARD_PAGE,
+      search: `?query_props=${encodeURIComponent(JSON.stringify(urlFilters))}`,
+    }
+  );
+  await settle();
+
+  await submit(widget, "only my tasks on the board");
+
+  const filters = JSON.parse(visitedUrl(widget, BOARD_PAGE).searchParams.get("query_props"));
+  assert.deepEqual(filters, [...urlFilters, { assignee: { operator: "=", values: ["me"] } }]);
+});
+
+test("a calendar or board change made on the list says where it will show", async () => {
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(BOARD_MINE, "Show only my work packages on the board") }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  await submit(widget, "only my tasks on the board");
+
+  assert.deepEqual(widget.visits, []);
+  assert.ok(
+    messageTexts(widget).includes(
+      "Done: Show only my work packages on the board (version 0d3c7a2e). You'll see it on the boards."
+    )
+  );
+});
+
+test("a list filter does not change the calendar, and a calendar filter does not change the list", async () => {
+  const listFilter = { ...CALENDAR_BUGS, target: "work_packages" };
+  const onCalendar = createWidget(
+    pageFetch({ active: chain(listFilter) }),
+    { projectId: "1", pathname: CALENDAR_PAGE }
+  );
+  const onList = createWidget(
+    pageFetch({ active: chain(CALENDAR_BUGS) }),
+    { projectId: "1", pathname: LIST_PAGE }
+  );
+  await settle();
+
+  assert.deepEqual(onCalendar.visits, []);
+  assert.deepEqual(onList.visits, []);
+});
+
+test("the calendar and boards take filters only", async () => {
+  for (const change of [
+    { action: "set_query", target: "calendar", value: { sort_by: { field: "id", direction: "asc" } } },
+    { action: "set_query", target: "board", value: { group_by: "status" } },
+    { action: "set_calendar_view", target: "calendar", value: "year" },
+    { action: "set_calendar_view", target: "work_packages", value: "week" },
+  ]) {
+    const widget = createWidget(
+      pageFetch({ intent: approvedIntent(change, "Something") }),
+      { projectId: "1", pathname: CALENDAR_PAGE }
+    );
+    await settle();
+
+    await submit(widget, "something");
+
+    assert.deepEqual(widget.visits, []);
+    assert.ok(
+      messageTexts(widget).some((text) => text.includes("I can't apply that kind of change yet")),
+      JSON.stringify(change)
+    );
+  }
+});
