@@ -35,6 +35,17 @@
     calendar: "calendars",
   };
   const WORK_PACKAGE_LIST_PATH = /^\/projects\/[^/]+\/work_packages\/?$/;
+  // A saved calendar or board; the id is the calendar's query or the board's grid.
+  const CALENDAR_PATH = /^\/projects\/[^/]+\/calendars\/(\d+)\/?$/;
+  const BOARD_PATH = /^\/projects\/[^/]+\/boards\/(\d+)\/?$/;
+  // The calendar and boards take filters only (T7.3).
+  const QUERY_PAGES = {
+    work_packages: { key: "query", page: "work packages table", selector: ".work-packages-split-view" },
+    calendar: { key: "calendarQuery", page: "calendar", selector: ".op-wp-calendar" },
+    board: { key: "boardQuery", page: "boards", selector: ".board--container" },
+  };
+  // The cview the calendar reads from its URL (op-work-packages-calendar.service.ts).
+  const CALENDAR_VIEWS = { month: "dayGridMonth", week: "dayGridWeek" };
   const API_HEADERS = {
     Accept: "application/hal+json",
     "X-Requested-With": "XMLHttpRequest",
@@ -113,8 +124,33 @@
     return steps(change).some(
       (step) =>
         step?.action === "set_query" ||
+        step?.action === "set_calendar_view" ||
         (step?.action === "set_column_visibility" && step.value === true)
     );
+  }
+
+  // Filters replace any filter on the same field; a null filter removes it.
+  function withFilters(props, filters) {
+    const next = { ...props, f: (props.f ?? []).filter((filter) => !filters.has(filter.n)) };
+
+    filters.forEach(function (filter, field) {
+      if (filter) next.f.push({ n: field, o: filter.operator, v: filter.values });
+    });
+
+    return next;
+  }
+
+  // The same for a board's API v3 filters, [{ status: { operator, values } }].
+  function withBoardFilters(filters, changes) {
+    const next = filters.filter(
+      (entry) => !Object.keys(entry ?? {}).some((name) => changes.has(name))
+    );
+
+    changes.forEach(function (filter, field) {
+      if (filter) next.push({ [field]: { operator: filter.operator, values: filter.values } });
+    });
+
+    return next;
   }
 
   function withQueryChanges(props, state, allowedColumns) {
@@ -122,12 +158,7 @@
     const unavailable = [];
     const { filters, sortBy, groupBy } = state.query;
 
-    if (filters.size > 0) {
-      next.f = (props.f ?? []).filter((filter) => !filters.has(filter.n));
-      filters.forEach(function (filter, field) {
-        if (filter) next.f.push({ n: field, o: filter.operator, v: filter.values });
-      });
-    }
+    if (filters.size > 0) next.f = withFilters(props, filters).f;
     if (sortBy !== undefined) next.t = sortBy;
     if (groupBy !== undefined) next.g = groupBy;
     // OpenProject rejects a grouped query that also shows hierarchies.
@@ -327,11 +358,20 @@
     },
 
     // Filters replace any filter on the same field; sort and grouping replace
-    // the table's. `group_by: null` removes the grouping.
+    // the table's. `group_by: null` removes the grouping. The calendar and
+    // boards keep filters of their own and take nothing else.
     set_query(state, change) {
       const query = change.value;
+      const target = Object.hasOwn(QUERY_PAGES, change.target) ? QUERY_PAGES[change.target] : null;
 
-      if (change.target !== "work_packages" || !query || typeof query !== "object") {
+      if (!target || !query || typeof query !== "object") {
+        return null;
+      }
+
+      if (
+        change.target !== "work_packages" &&
+        Object.keys(query).some((key) => key !== "filters" && key !== "remove_filters")
+      ) {
         return null;
       }
 
@@ -357,18 +397,28 @@
         return null;
       }
 
-      removed.forEach((field) => state.query.filters.set(field, null));
+      const bucket = state[target.key];
+      removed.forEach((field) => bucket.filters.set(field, null));
       filters.forEach(function (filter) {
-        state.query.filters.delete(filter.field);
-        state.query.filters.set(filter.field, {
+        bucket.filters.delete(filter.field);
+        bucket.filters.set(filter.field, {
           operator: filter.operator,
           values: filter.values,
         });
       });
-      if (sort) state.query.sortBy = `${sort.field}:${sort.direction}`;
-      if (query.group_by !== undefined) state.query.groupBy = query.group_by ?? "";
+      if (sort) bucket.sortBy = `${sort.field}:${sort.direction}`;
+      if (query.group_by !== undefined) bucket.groupBy = query.group_by ?? "";
 
-      return { selector: ".work-packages-split-view", page: "work packages table", query: true };
+      return { selector: target.selector, page: target.page, query: true };
+    },
+
+    set_calendar_view(state, change) {
+      if (change.target !== "calendar" || !Object.hasOwn(CALENDAR_VIEWS, change.value)) {
+        return null;
+      }
+
+      state.calendarView = change.value;
+      return { selector: QUERY_PAGES.calendar.selector, page: "calendar", query: true };
     },
 
     // Switching view is a navigation, so it happens once and is not replayed.
@@ -440,6 +490,9 @@
       panels: new Map(),
       widgetMoves: [],
       query: { filters: new Map(), sortBy: undefined, groupBy: undefined },
+      calendarQuery: { filters: new Map() },
+      boardQuery: { filters: new Map() },
+      calendarView: undefined,
       chart: { grouping: undefined, range: undefined },
       groupsCollapsed: undefined,
     };
@@ -1476,6 +1529,111 @@
       return { status: "applied", unavailable: unavailable };
     }
 
+    function visitIfChanged(pathname, params, mode) {
+      const search = params.toString();
+
+      if (search === new URLSearchParams(location.search ?? "").toString()) {
+        return { status: "unchanged", unavailable: [] };
+      }
+
+      const url = search ? `${pathname}?${search}` : pathname;
+
+      if (mode === "load" && recentlyVisited(url)) {
+        return { status: "unchanged", unavailable: [] };
+      }
+
+      visitReplacing(url);
+      return { status: "applied", unavailable: [] };
+    }
+
+    // The calendar reads the same query_props as the work-package list, plus
+    // its month or week view from cview. The dates it adds to query_props are
+    // kept, so a change never moves the calendar to another month.
+    async function syncCalendarQuery(mode, pathname, calendarId) {
+      const { state } = buildUiState(appliedChanges);
+      const filters = state.calendarQuery.filters;
+      const view = state.calendarView ? CALENDAR_VIEWS[state.calendarView] : null;
+      const fromUrl = urlQueryProps();
+
+      if (
+        mode === "load" &&
+        (fromUrl || filters.size === 0) &&
+        (!view || urlParam("cview") === view)
+      ) {
+        return { status: "unchanged", unavailable: [] };
+      }
+
+      const params = new URLSearchParams(location.search ?? "");
+
+      if (filters.size > 0 && !(mode === "load" && fromUrl)) {
+        const base =
+          mode === "change" && fromUrl
+            ? fromUrl
+            : queryProps(await fetchApi(`/api/v3/queries/${calendarId}`));
+        params.set("query_props", JSON.stringify(withFilters(base, filters)));
+      } else if (filters.size === 0 && mode === "undo") {
+        params.delete("query_props");
+      }
+
+      if (view) {
+        params.set("cview", view);
+      } else if (mode === "undo") {
+        params.delete("cview");
+      }
+
+      return visitIfChanged(pathname, params, mode);
+    }
+
+    // A board reads its filters from query_props as API v3 filters, and from
+    // the board itself when the URL has none.
+    async function syncBoardQuery(mode, pathname, boardId) {
+      const { state } = buildUiState(appliedChanges);
+      const filters = state.boardQuery.filters;
+      const fromUrl = urlQueryProps();
+
+      if (mode === "load" && (fromUrl || filters.size === 0)) {
+        return { status: "unchanged", unavailable: [] };
+      }
+
+      const params = new URLSearchParams(location.search ?? "");
+
+      if (filters.size > 0) {
+        const base =
+          mode === "change" && Array.isArray(fromUrl)
+            ? fromUrl
+            : (await fetchApi(`/api/v3/grids/${boardId}`))?.options?.filters ?? [];
+        params.set("query_props", JSON.stringify(withBoardFilters(base, filters)));
+      } else if (mode === "undo") {
+        params.delete("query_props");
+      } else {
+        return { status: "unchanged", unavailable: [] };
+      }
+
+      return visitIfChanged(pathname, params, mode);
+    }
+
+    // Brings the page the user is on in line with the stored query changes.
+    // `page` is where the latest change shows; when that is another page the
+    // result says so.
+    async function syncPageQuery(mode, page) {
+      const pathname = typeof location !== "undefined" ? location.pathname ?? "" : "";
+      const calendar = hasProject && CALENDAR_PATH.exec(pathname);
+      const board = hasProject && BOARD_PATH.exec(pathname);
+      const current = calendar
+        ? QUERY_PAGES.calendar.page
+        : board
+          ? QUERY_PAGES.board.page
+          : QUERY_PAGES.work_packages.page;
+
+      if (page && !page.split(" and ").includes(current)) {
+        return { status: "elsewhere", unavailable: [] };
+      }
+
+      if (calendar) return syncCalendarQuery(mode, pathname, calendar[1]);
+      if (board) return syncBoardQuery(mode, pathname, board[1]);
+      return syncWorkPackageQuery(mode);
+    }
+
     async function restoreActiveChanges(mode = "load") {
       const response = await sendWithSession(function (sessionId) {
         return getJson(
@@ -1493,8 +1651,8 @@
         ? active.diffs.map((diff) => diff.payload)
         : [];
       renderUiState(appliedChanges);
-      await syncWorkPackageQuery(mode).catch(function (error) {
-        console.warn("Adaptive assistant could not update the work packages table", error);
+      await syncPageQuery(mode).catch(function (error) {
+        console.warn("Adaptive assistant could not update the page's query", error);
       });
     }
 
@@ -1569,9 +1727,9 @@
         let result;
 
         try {
-          result = await syncWorkPackageQuery("change");
+          result = await syncPageQuery("change", latest.page);
         } catch {
-          return `Saved "${description}"${version}, but I couldn't update the work packages table. Reload the page to see it.`;
+          return `Saved "${description}"${version}, but I couldn't update the ${latest.page}. Reload the page to see it.`;
         }
 
         if (latest.column && result.unavailable.includes(latest.column)) {
