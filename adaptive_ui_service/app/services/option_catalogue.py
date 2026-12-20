@@ -17,6 +17,11 @@ description, caches it per project, and uses it to
 - turn names into ids, so "In progress" becomes status 7 on this instance,
 - tell the slow-path model what it can ask for.
 
+The calendar and boards read the same work-package filters, so they share the
+catalogue (T7.3). My Page is described by its grid form, which lists the
+widgets a user may add; those are kept here too, although the assistant cannot
+change My Page yet (changes are stored per project, and My Page has none).
+
 When OpenProject cannot be reached, the snapshot committed in
 `data/option_catalogue.json` is used instead. `scripts/option_catalogue.py`
 writes that snapshot and reports what a live instance has that it does not.
@@ -40,6 +45,33 @@ SNAPSHOT_PATH = Path(__file__).parents[2] / "data" / "option_catalogue.json"
 SNAPSHOT_VERSION = 1
 
 QUERY_ACTION = "set_query"
+QUERY_TARGETS = ("work_packages", "calendar", "board")
+# Pages that take filters only: no sort, grouping or columns.
+FILTER_ONLY_TARGETS = frozenset({"calendar", "board"})
+PAGE_NAMES = {
+    "work_packages": "work-package table",
+    "calendar": "calendar",
+    "board": "board",
+}
+CALENDAR_VIEW_ACTION = "set_calendar_view"
+# The views the calendar's toolbar offers (headerToolbar in wp-calendar.component.ts)
+# and the cview URL value of each; OpenProject does not list them in its API.
+CALENDAR_VIEWS = {"month": "dayGridMonth", "week": "dayGridWeek"}
+MY_PAGE_SCOPE = "/my/page"
+# Titles of My Page widgets (js.grid.widgets.*.title); others get their id.
+MY_PAGE_WIDGET_NAMES = {
+    "custom_text": "Custom text",
+    "documents": "Documents",
+    "news": "News",
+    "project_favorites": "Favorite projects",
+    "time_entries_current_user": "My spent time",
+    "work_packages_accountable": "Work packages I am accountable for",
+    "work_packages_assigned": "Work packages assigned to me",
+    "work_packages_calendar": "Calendar",
+    "work_packages_created": "Work packages created by me",
+    "work_packages_table": "Work packages table",
+    "work_packages_watched": "Work packages watched by me",
+}
 # Every operator OpenProject's work-package filters use. Mirrored in
 # schemas/diff.json and in QUERY_OPERATORS in the widget.
 QUERY_OPERATORS = (
@@ -85,6 +117,8 @@ GENERATED_PREFIXES = (
     "query_type_",
     "query_priority_",
     "query_group_by_",
+    "calendar_",
+    "board_",
 )
 # Filters the table uses internally; nobody asks for them by name.
 INTERNAL_FILTERS = frozenset({"manualSort", "typeahead"})
@@ -165,6 +199,8 @@ class OptionCatalogue:
     columns: Mapping[str, str]
     sorts: Mapping[str, str]
     groups: Mapping[str, str]
+    # Widget id -> title, from My Page's grid form; empty when unknown.
+    my_page_widgets: Mapping[str, str] = field(default_factory=dict)
     source: Literal["live", "snapshot"] = "snapshot"
     fetched_at: float = field(default=0.0, compare=False)
 
@@ -194,6 +230,7 @@ class OptionCatalogue:
             "columns": dict(sorted(self.columns.items())),
             "sorts": dict(sorted(self.sorts.items())),
             "groups": dict(sorted(self.groups.items())),
+            "my_page_widgets": dict(sorted(self.my_page_widgets.items())),
         }
 
     @classmethod
@@ -222,6 +259,7 @@ class OptionCatalogue:
             columns=dict(raw["columns"]),
             sorts=dict(raw["sorts"]),
             groups=dict(raw["groups"]),
+            my_page_widgets=dict(raw.get("my_page_widgets", {})),
             source=source,
         )
 
@@ -317,7 +355,20 @@ class OptionCatalogue:
                 "value": [self.resolve_change(step) for step in change["value"]],
             }
         if action == QUERY_ACTION and isinstance(change.get("value"), Mapping):
+            target = change.get("target")
+            if target in FILTER_ONLY_TARGETS:
+                extra = set(change["value"]) - {"filters", "remove_filters"}
+                if extra:
+                    raise OptionError(
+                        f"The {PAGE_NAMES[target]} can only be filtered; sorting, "
+                        "grouping and columns are set on the work-package table."
+                    )
             return {**change, "value": self.resolve_query(change["value"])}
+        if action == CALENDAR_VIEW_ACTION and change.get("value") not in CALENDAR_VIEWS:
+            raise OptionError(
+                f"The calendar shows {' or '.join(CALENDAR_VIEWS)}, "
+                f"not {change.get('value')!r}."
+            )
         if action == COLUMN_ACTION and isinstance(change.get("target"), str):
             target = change["target"]
             column = self.column(target)
@@ -357,6 +408,12 @@ class OptionCatalogue:
             },
             "group_by": dict(self.groups),
             "columns": dict(self.columns),
+            "query_targets": {
+                "work_packages": "filters, sort, grouping and columns",
+                "calendar": "filters only",
+                "board": "filters only",
+            },
+            "calendar_views": list(CALENDAR_VIEWS),
         }
 
 
@@ -666,6 +723,7 @@ async def fetch_catalogue(client: ApiClient, project_id: int | None) -> OptionCa
     unknown; the form itself must load."""
     form = await client.post("/api/v3/queries/form", form_body(project_id))
     catalogue, value_hrefs = parse_query_form(form)
+    catalogue = replace(catalogue, my_page_widgets=await fetch_my_page_widgets(client))
 
     hrefs = sorted(
         {href for href in value_hrefs.values() if href.startswith("/api/v3/")}
@@ -693,6 +751,32 @@ async def fetch_catalogue(client: ApiClient, project_id: int | None) -> OptionCa
     return replace(catalogue, filters=filters, fetched_at=time.time())
 
 
+async def fetch_my_page_widgets(client: ApiClient) -> dict[str, str]:
+    """The widgets My Page's grid form lets this user add; empty when the form
+    cannot be read (the query form is what must load)."""
+    try:
+        form = await client.post(
+            "/api/v3/grids/form", {"_links": {"scope": {"href": MY_PAGE_SCOPE}}}
+        )
+    except Exception as error:  # noqa: BLE001 - an optional part of the catalogue
+        logger.bind(error=str(error)).warning("my_page_widgets_unavailable")
+        return {}
+    return parse_my_page_widgets(form)
+
+
+def parse_my_page_widgets(form: Mapping[str, Any]) -> dict[str, str]:
+    schema = form.get("_embedded", {}).get("schema", {}).get("widgets", {})
+    allowed = schema.get("_embedded", {}).get("allowedValues", [])
+    return {
+        str(item["identifier"]): MY_PAGE_WIDGET_NAMES.get(
+            str(item["identifier"]),
+            str(item["identifier"]).replace("_", " ").capitalize(),
+        )
+        for item in allowed
+        if isinstance(item, Mapping) and item.get("identifier")
+    }
+
+
 # -- snapshot and drift ----------------------------------------------------
 
 
@@ -708,6 +792,7 @@ def merge(catalogues: Iterable[OptionCatalogue]) -> OptionCatalogue:
     columns: dict[str, str] = {}
     sorts: dict[str, str] = {}
     groups: dict[str, str] = {}
+    widgets: dict[str, str] = {}
     for catalogue in catalogues:
         for filter_id, option in catalogue.filters.items():
             known = filters.get(filter_id)
@@ -723,7 +808,14 @@ def merge(catalogues: Iterable[OptionCatalogue]) -> OptionCatalogue:
         columns.update(catalogue.columns)
         sorts.update(catalogue.sorts)
         groups.update(catalogue.groups)
-    return OptionCatalogue(filters=filters, columns=columns, sorts=sorts, groups=groups)
+        widgets.update(catalogue.my_page_widgets)
+    return OptionCatalogue(
+        filters=filters,
+        columns=columns,
+        sorts=sorts,
+        groups=groups,
+        my_page_widgets=widgets,
+    )
 
 
 # Value lists a committed snapshot may hold: the same for every project and
@@ -798,6 +890,7 @@ def drift(known: OptionCatalogue, live: OptionCatalogue) -> list[str]:
         ("column", known.columns, live.columns),
         ("sort", known.sorts, live.sorts),
         ("grouping", known.groups, live.groups),
+        ("My Page widget", known.my_page_widgets, live.my_page_widgets),
     ):
         found.extend(
             f"{label} {key} ({name})"

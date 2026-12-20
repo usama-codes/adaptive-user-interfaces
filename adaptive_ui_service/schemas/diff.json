@@ -117,10 +117,40 @@
             ],
             "properties": {
               "target": {
-                "const": "work_packages"
+                "enum": [
+                  "work_packages",
+                  "calendar",
+                  "board"
+                ]
               },
               "value": {
                 "$ref": "#/$defs/query_change"
+              }
+            },
+            "if": {
+              "properties": {
+                "target": {
+                  "enum": [
+                    "calendar",
+                    "board"
+                  ]
+                }
+              },
+              "required": [
+                "target"
+              ]
+            },
+            "then": {
+              "description": "The calendar and boards take filters only (T7.3).",
+              "properties": {
+                "value": {
+                  "propertyNames": {
+                    "enum": [
+                      "filters",
+                      "remove_filters"
+                    ]
+                  }
+                }
               }
             }
           }
@@ -249,6 +279,34 @@
               "required": [
                 "value"
               ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "set_calendar_view"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "target": {
+                "const": "calendar"
+              },
+              "value": {
+                "enum": [
+                  "month",
+                  "week"
+                ]
+              }
             }
           }
         }

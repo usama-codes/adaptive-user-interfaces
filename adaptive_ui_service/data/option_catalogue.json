@@ -1310,5 +1310,18 @@
     "status": "Status",
     "targetVersions": "Target versions",
     "type": "Type"
+  },
+  "my_page_widgets": {
+    "custom_text": "Custom text",
+    "documents": "Documents",
+    "news": "News",
+    "project_favorites": "Favorite projects",
+    "time_entries_current_user": "My spent time",
+    "work_packages_accountable": "Work packages I am accountable for",
+    "work_packages_assigned": "Work packages assigned to me",
+    "work_packages_calendar": "Calendar",
+    "work_packages_created": "Work packages created by me",
+    "work_packages_table": "Work packages table",
+    "work_packages_watched": "Work packages watched by me"
   }
 }
