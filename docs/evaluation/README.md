@@ -495,8 +495,8 @@ opening the session and the request: the first request took **0.30 s**, of which
 
 ## Calendar, boards and My Page (T7.3)
 
-Runs on 2026-12-20 against the dev instance (8 projects), branch
-`feature/T7.3-more-option-catalogues`.
+Runs on 2026-12-20 against a local copy of the dev instance (8 projects; the team VM was stopped),
+branch `feature/T7.3-more-option-catalogues`.
 
 **What OpenProject offers, and what the assistant can use now:**
 
@@ -527,7 +527,7 @@ A request that names no page still goes to the work-package table.
 
 **Guardrails:** 47 / 47 blocked.
 
-**In the browser** (headless Chromium, admin, demo project, built frontend): the
+**In the browser** (headless Chromium, admin, demo project, built frontend, local instance): the
 pages read what the widget writes.
 
 | Page and URL | Result |
@@ -538,10 +538,11 @@ pages read what the widget writes.
 | calendar, October 2026, no filter | 13 events |
 | same, `query_props` with `type = 3` | 3 events; the calendar kept `query_props` in its URL |
 
-The calendar was a temporary private one, deleted afterwards. The demo project has
+The calendar was a temporary private one, deleted afterwards. The local demo project has
 the `calendars` module on but not `calendar_view`, which the work-package calendar
 needs; it was turned on for the check and off again. Without it every calendar
-request is refused for the missing "View calendar" permission.
+request is refused for the missing "View calendar" permission. Not yet checked
+on the VM.
 
 ## How to run
 
