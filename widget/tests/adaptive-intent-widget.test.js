@@ -967,7 +967,7 @@ test("unknown change types are reported, not applied", async () => {
 
   assert.ok(
     messageTexts(widget).includes(
-      'Saved "Teleport everything" (version 0d3c7a2e), but I can\'t apply that kind of change yet.'
+      'I can\'t apply "Teleport everything" yet, so I didn\'t save it.'
     )
   );
 });
@@ -1625,8 +1625,9 @@ test("a composite with one step the widget cannot apply changes nothing", async 
     target: "view",
     value: [HIDE_ASSIGNEE, { action: "toggle_visibility", target: "body { color: red }", value: false }],
   };
+  const calls = [];
   const widget = createWidget(
-    pageFetch({ intent: compositeIntent(broken, "Tidy up", "Hide the Assignee column; Hide it") }),
+    pageFetch({ intent: compositeIntent(broken, "Tidy up", "Hide the Assignee column; Hide it"), calls }),
     { projectId: "1" }
   );
   await settle();
@@ -1634,9 +1635,52 @@ test("a composite with one step the widget cannot apply changes nothing", async 
   await submit(widget, "tidy up");
 
   assert.equal(widget.appliedCss(), "");
-  assert.ok(
-    messageTexts(widget).some((text) => text.includes("but I can't apply that kind of change yet"))
+  assert.ok(messageTexts(widget).some((text) => text.endsWith("yet, so I didn't save it.")));
+  const rollbacks = calls.filter((call) => call.url.endsWith("/rollback"));
+  assert.equal(rollbacks.length, 1);
+  assert.ok(rollbacks[0].url.endsWith(`/diffs/${VERSION_2}/rollback`));
+});
+
+test("a stored change the widget cannot apply is rolled back", async () => {
+  const calls = [];
+  const widget = createWidget(
+    pageFetch({
+      intent: approvedIntent({ action: "set_calendar_view", target: "calendar", value: "year" }, "Year view"),
+      calls,
+    }),
+    { projectId: "1", pathname: "/projects/demo/calendars/9" }
   );
+  await settle();
+
+  await submit(widget, "show the year");
+
+  const [rollback] = calls.filter((call) => call.url.endsWith("/rollback"));
+  assert.ok(rollback.url.endsWith(`/diffs/${VERSION_2}/rollback`));
+  assert.ok(JSON.parse(rollback.body).session_id);
+  assert.ok(messageTexts(widget).some((text) => text.endsWith("yet, so I didn't save it.")));
+  // Nothing is stored any more, so there is nothing to undo.
+  assert.equal(widget.undoButton.disabled, true);
+});
+
+test("when the rollback fails the user is told to undo it", async () => {
+  const fetchPage = pageFetch({
+    intent: approvedIntent({ action: "set_calendar_view", target: "calendar", value: "year" }, "Year view"),
+  });
+  const widget = createWidget(
+    async (url, options) =>
+      url.endsWith("/rollback") ? createResponse({ error: {} }, 500) : fetchPage(url, options),
+    { projectId: "1", pathname: "/projects/demo/calendars/9" }
+  );
+  await settle();
+
+  await submit(widget, "show the year");
+
+  assert.ok(
+    messageTexts(widget).includes(
+      `Saved "Year view" (version 0d3c7a2e), but I can't apply that kind of change yet. Use Undo to remove it.`
+    )
+  );
+  assert.equal(widget.undoButton.disabled, false);
 });
 
 test("a composite that switches view opens it and undo goes back", async () => {
@@ -2978,7 +3022,7 @@ test("the calendar and boards take filters only", async () => {
 
     assert.deepEqual(widget.visits, []);
     assert.ok(
-      messageTexts(widget).some((text) => text.includes("I can't apply that kind of change yet")),
+      messageTexts(widget).some((text) => text.includes("yet, so I didn't save it.")),
       JSON.stringify(change)
     );
   }

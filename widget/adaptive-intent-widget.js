@@ -1705,14 +1705,45 @@
       return "";
     }
 
+    // Roll back a version the service just stored. True once it is gone.
+    async function discardVersion(versionId) {
+      try {
+        const response = await sendWithSession(function (sessionId) {
+          return postJson(
+            `/diffs/${encodeURIComponent(versionId)}/rollback`,
+            { session_id: sessionId }
+          );
+        });
+
+        if (!response.ok) return false;
+
+        const result = await response.json();
+        setUndoAvailable(Boolean(result.version_id));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
     async function applyApprovedChange(change, versionId, description) {
       appliedChanges = appliedChanges.concat([change]);
       if (versionId) setUndoAvailable(true);
       const { latest, state } = renderUiState(appliedChanges);
       const version = versionId ? ` (version ${versionId.slice(0, 8)})` : "";
 
+      // The service accepted a change this widget cannot draw. Keeping it
+      // would leave a stored version that is not on screen, so undo it.
       if (!latest) {
-        return `Saved "${description}"${version}, but I can't apply that kind of change yet.`;
+        appliedChanges = appliedChanges.slice(0, -1);
+        renderUiState(appliedChanges);
+
+        if (versionId && (await discardVersion(versionId))) {
+          return `I can't apply "${description}" yet, so I didn't save it.`;
+        }
+
+        return versionId
+          ? `Saved "${description}"${version}, but I can't apply that kind of change yet. Use Undo to remove it.`
+          : `I can't apply "${description}" yet.`;
       }
 
       // A composite that also switches view: the work packages table picks up
