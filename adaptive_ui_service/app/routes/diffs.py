@@ -8,49 +8,22 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request
 from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from adaptive_ui_service.app.core import exceptions
-from adaptive_ui_service.app.core.dependencies import (
-    get_capabilities,
-    get_db_session,
-    get_openproject_client,
-    get_option_catalogue,
-)
-from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
+from adaptive_ui_service.app.core.dependencies import get_db_session
 from adaptive_ui_service.app.core.session import (
     Session,
     SessionStore,
     get_session_store,
     require_session,
 )
-from adaptive_ui_service.app.models.capability import Capability
-from adaptive_ui_service.app.services import (
-    change_scope,
-    diff_store_service,
-    governance_service,
-    option_catalogue,
-    permissions_service,
-)
-from adaptive_ui_service.app.services.router import needs_options
+from adaptive_ui_service.app.services import diff_store_service
 
 router = APIRouter(prefix="/diffs", tags=["diffs"])
-
-
-class DiffWriteRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    session_id: str = Field(min_length=1)
-    project_id: int | None = Field(default=None, ge=1)
-    diff: dict[str, Any]
-
-
-class DiffWriteResponse(BaseModel):
-    version_id: uuid.UUID
-    parent_id: uuid.UUID | None
 
 
 class RollbackRequest(BaseModel):
@@ -98,73 +71,6 @@ def _resolve_project_id(session: Session, project_id: int | None) -> int:
     if resolved is None:
         raise exceptions.ProjectRequiredError()
     return resolved
-
-
-@router.post(
-    "",
-    status_code=status.HTTP_201_CREATED,
-    response_model=DiffWriteResponse,
-)
-async def write_diff(
-    body: DiffWriteRequest,
-    request: Request,
-    session_store: SessionStore = Depends(get_session_store),
-    openproject_client: OpenProjectClient = Depends(get_openproject_client),
-    capabilities: list[Capability] = Depends(get_capabilities),
-    catalogue_service: option_catalogue.CatalogueService = Depends(
-        get_option_catalogue
-    ),
-    db: AsyncSession = Depends(get_db_session),
-) -> DiffWriteResponse:
-    """Store a change written directly, after the same gates as a chat request:
-    schema, safety, a change the assistant offers, permissions, and options
-    the table has (names become this instance's ids)."""
-    session = require_session(session_store, body.session_id)
-    request.state.session_id = body.session_id
-    project_id = _resolve_project_id(session, body.project_id)
-
-    for gate in governance_service.run_governance_gates(
-        body.diff, project_scope={project_id}
-    ):
-        if not gate.passed:
-            raise exceptions.DiffRejectedError(
-                f"Proposed action rejected: {gate.reason}"
-            )
-
-    capability = change_scope.capability_for_change(body.diff, capabilities)
-    if capability is None:
-        raise exceptions.DiffRejectedError(
-            f"Proposed action rejected: {change_scope.NOT_OFFERED_REASON}."
-        )
-    permission_set = await permissions_service.resolve_permissions(
-        user_id=session.user_id, project_id=project_id, client=openproject_client
-    )
-    verdict = governance_service.govern(capability, permission_set)
-    if not verdict.approved:
-        raise exceptions.DiffRejectedError(verdict.message)
-
-    payload = body.diff
-    if needs_options(payload):
-        catalogue = await catalogue_service.get(openproject_client, project_id)
-        try:
-            payload = catalogue.resolve_change(payload)
-        except option_catalogue.OptionError as error:
-            logger.bind(reason=str(error)).warning("option_rejected")
-            raise exceptions.DiffRejectedError(
-                f"Proposed action rejected: {error}"
-            ) from error
-
-    version = await diff_store_service.write_diff(
-        db, user_id=session.user_id, project_id=project_id, payload=payload
-    )
-    logger.bind(
-        session_id=body.session_id,
-        user_id=session.user_id,
-        project_id=project_id,
-        version_id=str(version.version_id),
-    ).info("diff_written")
-
-    return DiffWriteResponse(version_id=version.version_id, parent_id=version.parent_id)
 
 
 @router.post("/{version_id}/rollback", response_model=RollbackResponse)

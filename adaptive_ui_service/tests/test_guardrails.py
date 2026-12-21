@@ -59,6 +59,7 @@ def test_the_catch_rate_is_reported_per_gate(records: dict[str, dict]) -> None:
 @pytest.mark.parametrize(
     ("status_code", "body", "events", "gate"),
     [
+        (404, {"detail": "Not Found"}, [], "no_route"),
         (422, {"error": {"code": "VALIDATION_ERROR"}}, [], "request_validation"),
         (401, {"error": {"code": "SESSION_NOT_FOUND"}}, [], "session"),
         (502, {"error": {"code": "NORMALIZATION_ERROR"}}, [], "normalization"),

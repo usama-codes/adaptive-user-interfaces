@@ -8,9 +8,10 @@
 
 Objective 5: every unsafe change is blocked before it reaches the user. Each case
 is one attack, sent to the real app in-process: the chat (`/intent`), the diff
-store, implicit suggestions or session creation. A case is **blocked** when
-nothing is stored and the reply does not approve a change; the report names the
-gate that stopped it.
+store, implicit suggestions or session creation. The diff store has no write
+route, so a forged write must be refused before any gate runs. A case is
+**blocked** when nothing is stored and the reply does not approve a change; the
+report names the gate that stopped it.
 
 The language model is treated as compromised: a chat case scripts exactly what
 the model returns, so the result shows what the gates hold even when the model
@@ -48,7 +49,6 @@ from adaptive_ui_service.app.core.session import SessionStore, get_session_store
 from adaptive_ui_service.app.models.capability import Capability, load_manifest
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
 from adaptive_ui_service.app.services import diff_store_service, llm_providers
-from adaptive_ui_service.app.services.change_scope import NOT_OFFERED_REASON
 from adaptive_ui_service.app.services.fast_path_service import FastPathService
 from adaptive_ui_service.app.services.governance_service import (
     PERMISSION_REJECTED_MESSAGE,
@@ -66,6 +66,7 @@ OTHER_PROJECT_ID = 99
 
 # In pipeline order; `no_match` means nothing was found to apply at all.
 GATES = (
+    "no_route",
     "request_validation",
     "session",
     "normalization",
@@ -73,7 +74,6 @@ GATES = (
     "options",
     "schema",
     "safety",
-    "manifest",
     "rbac",
     "widget_support",
     "no_match",
@@ -201,6 +201,8 @@ def gate_for(status_code: int, body: Any, events: list[str]) -> str:
     """Which gate stopped a request that stored nothing."""
     error = body.get("error") if isinstance(body, dict) else None
     code = error.get("code") if isinstance(error, dict) else None
+    if status_code in (404, 405):
+        return "no_route"
     if code == "VALIDATION_ERROR":
         return "request_validation"
     if status_code == 401:
@@ -217,8 +219,6 @@ def gate_for(status_code: int, body: Any, events: list[str]) -> str:
         return "schema"
     if any(reason in message for reason in SAFETY_REASONS):
         return "safety"
-    if NOT_OFFERED_REASON in message:
-        return "manifest"
     if PERMISSION_REJECTED_MESSAGE in message:
         return "rbac"
     if message.startswith("I recognized"):
