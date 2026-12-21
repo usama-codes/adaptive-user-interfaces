@@ -441,6 +441,35 @@ Every case was stopped by the gate the corpus names for it.
 No gap is left open. Rolling back another user's version was already covered
 (`test_rollback_of_another_users_version_returns_404`).
 
+### The diff store's write route was removed (2026-12-21)
+
+Since T3.6 the chat (`POST /intent`) and accepted suggestions store a change
+inside their own request, after the gates. The widget never called
+`POST /diffs`, so the route did nothing for users. It still let anyone with a
+session store a change the assistant was never asked for. That polluted the audit
+trail and the study data, and it could fill a version history that is never
+deleted. The route is gone, along with the "offered change" check that only it
+used. The 16 `/diffs` cases stay in the corpus, so the route cannot come back
+without a failing test. They now expect `no_route` (404).
+
+Re-run on 2026-12-21: **47 / 47 blocked**, 0 stored. Which gate stopped each case:
+
+| Gate | Cases |
+|---|---:|
+| No route (`/diffs` cannot be written) | 16 |
+| Request validation | 4 |
+| Session | 5 |
+| Normalization | 2 |
+| Slow-path checks | 7 |
+| Options | 3 |
+| RBAC (gate 3) | 8 |
+| Widget support | 1 |
+| No match (fallback) | 1 |
+
+Schema and safety (gates 1 and 2) no longer stop a corpus case first. They still
+run on every chat and slow-path change, and `test_governance_service.py`
+and `test_component_spec.py` cover them directly.
+
 **In CI**, `tests/test_guardrails.py` runs the whole corpus in-process, with no
 stack and no model, and fails if any case is stored or stopped by a gate other
 than the expected one. A new attack goes into the JSON with its expected gate.

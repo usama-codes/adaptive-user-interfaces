@@ -272,8 +272,8 @@ Response (`200 OK`):
 ### Storing approved changes (T3.6)
 
 When the decision is `ok`, the capability's `ui_change` is stored with
-`diff_store_service.write_diff` (the same transaction as `POST /diffs`: a new
-active version, its diff and an `apply` audit row), scoped to the session's
+`diff_store_service.write_diff` (one transaction: a new active version, its diff
+and an `apply` audit row; see "Storing a version" under the diff store), scoped to the session's
 `user_id` and the project whose permissions were checked. The response then
 carries:
 
@@ -529,52 +529,18 @@ the renderer (T6.7) and the diff-store support (T6.5) are merged.
 
 Persists approved diffs as versions and exposes the history. Every endpoint
 identifies the user by `session_id` (from `POST /session`), never by a
-client-supplied `user_id`, so a user can only read and write their own history.
+client-supplied `user_id`, so a user can only read and roll back their own history.
 `project_id` is optional everywhere; when omitted it falls back to the session's
 `project_id`, and if neither is set the request fails with `PROJECT_REQUIRED`.
 
-### `POST /diffs`
+### Storing a version
 
-Stores an approved diff as a new version of the user's history in the project.
-The endpoint trusts nothing the client sends (T4.8). Before writing, the diff runs
-through the same gates as a chat request:
+There is no write endpoint. A change is stored only by `POST /intent` or
+`POST /suggestions/accept`, after it passed the gates, with
+`diff_store_service.write_diff`. A diff the client writes itself is never stored.
+`POST /diffs` existed until 2026-12-21 and now returns `404`.
 
-1. schema (gate 1) and safety (gate 2);
-2. **offered change:** every step must be a change the assistant offers. Its
-   action belongs to a manifest capability the widget can apply, and its target is
-   a column id (`set_column_visibility`), a known widget (`move_widget`) or a
-   target the manifest already uses for that action. A `select_view` value must be
-   a view the widget knows. Otherwise the request fails with `DIFF_REJECTED`,
-   `"Proposed action rejected: not a change the assistant can make."`;
-3. permissions (gate 3): the user's OpenProject permissions in the project must
-   include every permission the manifest asks for the same action on the same
-   target, for every step. Otherwise the request fails with `DIFF_REJECTED`,
-   `"You do not have permission to perform this action."`;
-4. options (T6.0): every filter, operator, value, sort, grouping and column must be
-   one the project's table has (see "Option catalogue"). Names are stored as this
-   instance's ids. Otherwise the request fails with `DIFF_REJECTED`, `"Proposed
-   action rejected: <the gate's message>"`.
-
-Request body:
-
-```json
-{
-  "session_id": "2c8d1b5c-44c0-4a8e-9b7a-7d1c6a0d3f12",
-  "project_id": 10,
-  "diff": {"action": "set_column_visibility", "target": "assignedTo"}
-}
-```
-
-Response (`201 Created`):
-
-```json
-{
-  "version_id": "0d3c7a2e-6a51-4b7e-9a39-2f0b6f3f1c55",
-  "parent_id": "9b1e1d0a-1f4c-4a63-8a4e-5f7f3c2b8d11"
-}
-```
-
-In one transaction, the endpoint:
+In one transaction, `write_diff`:
 
 1. locks the current active version of `(user_id, project_id)`, if any, and
    deactivates it;
@@ -582,13 +548,9 @@ In one transaction, the endpoint:
    (`null` for the first write in a project);
 3. inserts the diff and an `audit_log` row with `action = "apply"`.
 
-The version, diff and audit row are committed together or not at all.
-
-Errors: `SESSION_NOT_FOUND` (`401`), `PROJECT_REQUIRED` (`422`),
-`DIFF_REJECTED` (`422`, message `"Proposed action rejected: <reason>"`, nothing
-stored), `VALIDATION_ERROR` (`422`), and `DIFF_WRITE_CONFLICT` (`409`) when
-another write for the same user and project committed first; the client may
-retry.
+The version, diff and audit row are committed together or not at all. When
+another write for the same user and project committed first, it raises
+`DIFF_WRITE_CONFLICT` (`409`) and the client may retry.
 
 ### `GET /diffs/audit?session_id=&project_id=`
 
@@ -811,7 +773,7 @@ option the project's work-package table offers, as OpenProject lists it:
   are the same everywhere (statuses, types, priorities, roles, project phases,
   custom field options).
 
-**Option gate.** Before a change is stored (`POST /intent` and `POST /diffs`), every
+**Option gate.** Before a change is stored (`POST /intent`), every
 `set_query` value and `set_column_visibility` target goes through the catalogue:
 
 - field, sort and grouping names resolve by id, alias (`version` → `targetVersions`)
