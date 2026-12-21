@@ -526,6 +526,10 @@
     return lastSwitch ? lastSwitch.value : "list";
   }
 
+  function canApply(change) {
+    return applyChange(newUiState(), change) !== null;
+  }
+
   function buildUiState(changes) {
     const state = newUiState();
     const unsupported = [];
@@ -1647,9 +1651,17 @@
 
       const active = await response.json();
       setUndoAvailable(Boolean(active?.version_id));
-      appliedChanges = Array.isArray(active?.diffs)
-        ? active.diffs.map((diff) => diff.payload)
-        : [];
+      let diffs = Array.isArray(active?.diffs) ? active.diffs : [];
+
+      // A newest change this widget cannot draw was stored but never shown:
+      // its reply was lost, or rolling it back failed. Roll it back now. Older
+      // ones stay, since removing them would undo the changes made after them.
+      while (diffs.length > 0 && !canApply(diffs[diffs.length - 1].payload)) {
+        if (!(await discardVersion(diffs[diffs.length - 1].version_id))) break;
+        diffs = diffs.slice(0, -1);
+      }
+
+      appliedChanges = diffs.map((diff) => diff.payload);
       renderUiState(appliedChanges);
       await syncPageQuery(mode).catch(function (error) {
         console.warn("Adaptive assistant could not update the page's query", error);
@@ -1725,6 +1737,12 @@
       }
     }
 
+    // A reply for a change that is not on screen. The study counts it apart
+    // from a change that was made.
+    function notApplied(text) {
+      return { text: text, applied: false };
+    }
+
     async function applyApprovedChange(change, versionId, description) {
       appliedChanges = appliedChanges.concat([change]);
       if (versionId) setUndoAvailable(true);
@@ -1738,12 +1756,14 @@
         renderUiState(appliedChanges);
 
         if (versionId && (await discardVersion(versionId))) {
-          return `I can't apply "${description}" yet, so I didn't save it.`;
+          return notApplied(`I can't apply "${description}" yet, so I didn't save it.`);
         }
 
-        return versionId
-          ? `Saved "${description}"${version}, but I can't apply that kind of change yet. Use Undo to remove it.`
-          : `I can't apply "${description}" yet.`;
+        return notApplied(
+          versionId
+            ? `Saved "${description}"${version}, but I can't apply that kind of change yet. Use Undo to remove it.`
+            : `I can't apply "${description}" yet.`
+        );
       }
 
       // A composite that also switches view: the work packages table picks up
@@ -1763,8 +1783,20 @@
           return `Saved "${description}"${version}, but I couldn't update the ${latest.page}. Reload the page to see it.`;
         }
 
+        // The diff belongs to this project, so the column would never show.
         if (latest.column && result.unavailable.includes(latest.column)) {
-          return `Saved "${description}"${version}, but that column isn't available in this project.`;
+          appliedChanges = appliedChanges.slice(0, -1);
+          renderUiState(appliedChanges);
+
+          if (versionId && (await discardVersion(versionId))) {
+            return notApplied(
+              `That column isn't available in this project, so I didn't save "${description}".`
+            );
+          }
+
+          return notApplied(
+            `Saved "${description}"${version}, but that column isn't available in this project. Use Undo to remove it.`
+          );
         }
 
         if (result.status === "elsewhere") {
@@ -2187,13 +2219,20 @@
             ? `${capability.name} (${capability.description})`
             : capability.name;
 
-        appendMessage(
-          data.ui_change && typeof data.ui_change === "object"
-            ? await applyApprovedChange(data.ui_change, data.version_id, description)
-            : `${capability.name}: ${capability.description}`,
-          "assistant"
-        );
-        return;
+        if (!data.ui_change || typeof data.ui_change !== "object") {
+          appendMessage(`${capability.name}: ${capability.description}`, "assistant");
+          return;
+        }
+
+        const reply = await applyApprovedChange(data.ui_change, data.version_id, description);
+
+        if (typeof reply === "string") {
+          appendMessage(reply, "assistant");
+          return;
+        }
+
+        appendMessage(reply.text, "assistant");
+        return "not_applied";
       }
 
       if (data.status === "fallback" || data.status === "rejected") {
@@ -2272,8 +2311,10 @@
 
       try {
         const result = await submitIntent(message);
-        await displayIntentResult(result);
-        announceIntentResult(typeof result?.status === "string" ? result.status : "invalid");
+        const shown = await displayIntentResult(result);
+        announceIntentResult(
+          shown ?? (typeof result?.status === "string" ? result.status : "invalid")
+        );
       } catch (error) {
         announceIntentResult("error");
         appendMessage(getUserFriendlyError(error), "assistant");

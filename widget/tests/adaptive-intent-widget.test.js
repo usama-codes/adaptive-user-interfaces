@@ -786,7 +786,7 @@ function approvedIntent(uiChange, name = "Hide the Assignee column") {
   });
 }
 
-function pageFetch({ active = chain(), intent, calls = [], api = {} } = {}) {
+function pageFetch({ active = chain(), intent, calls = [], api = {}, rollbackStatus = 200 } = {}) {
   return async (url, options = {}) => {
     calls.push({ url, method: options.method, body: options.body });
 
@@ -801,7 +801,9 @@ function pageFetch({ active = chain(), intent, calls = [], api = {} } = {}) {
     }
     if (url.endsWith("/intent")) return intent;
     if (url.endsWith("/rollback")) {
-      return createResponse({ rolled_back_version_id: VERSION_2, version_id: null });
+      return rollbackStatus === 200
+        ? createResponse({ rolled_back_version_id: VERSION_2, version_id: null })
+        : createResponse({ error: { code: "INTERNAL_ERROR", message: "" } }, rollbackStatus);
     }
 
     throw new Error(`unexpected request ${url}`);
@@ -953,7 +955,7 @@ test("unknown change types are reported, not applied", async () => {
   const unknown = { action: "teleport", target: "everything" };
   const widget = createWidget(
     pageFetch({
-      active: chain(HIDE_ASSIGNEE, unknown),
+      active: chain(unknown, HIDE_ASSIGNEE),
       intent: approvedIntent(unknown, "Teleport everything"),
     }),
     { projectId: "1" }
@@ -979,6 +981,7 @@ test("unsafe targets are rejected instead of injected into the page", async () =
         { action: "set_column_visibility", target: "x} body {display:none", value: false },
         { action: "toggle_visibility", target: "body", value: false }
       ),
+      rollbackStatus: 500,
     }),
     { projectId: "1" }
   );
@@ -1246,9 +1249,41 @@ test("a column the project does not offer is not added", async () => {
   assert.deepEqual(widget.visits, []);
   assert.ok(
     messageTexts(widget).includes(
-      'Saved "Show the Budget column" (version 0d3c7a2e), but that column isn\'t available in this project.'
+      'That column isn\'t available in this project, so I didn\'t save "Show the Budget column".'
     )
   );
+});
+
+test("a stored change the widget cannot draw is rolled back on page load", async () => {
+  const calls = [];
+  const unsafe = { action: "toggle_visibility", target: "body", value: false };
+  const widget = createWidget(
+    pageFetch({ active: chain(HIDE_ASSIGNEE, unsafe), calls }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  const rollbacks = calls.filter((call) => call.url.endsWith("/rollback"));
+  assert.equal(rollbacks.length, 1);
+  assert.ok(rollbacks[0].url.endsWith("/diffs/version-1/rollback"));
+  assert.match(widget.appliedCss(), /assignee/);
+  assert.equal(widget.warnings.length, 0);
+});
+
+test("a change that was not applied is counted apart in the study", async () => {
+  const dispatched = [];
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent({ action: "teleport", target: "everything" }, "Teleport") }),
+    { projectId: "1", dispatched }
+  );
+  await settle();
+
+  await submit(widget, "teleport");
+
+  const results = dispatched
+    .filter((event) => event.type === "aiw:intent-result")
+    .map((event) => event.detail.status);
+  assert.deepEqual(results, ["not_applied"]);
 });
 
 test("showing a column on another page says where it will show", async () => {
@@ -1345,6 +1380,7 @@ test("a move to an unknown position is not applied", async () => {
   const widget = createWidget(
     pageFetch({
       active: chain({ action: "move_widget", target: "news", value: "sidebar" }),
+      rollbackStatus: 500,
     }),
     { projectId: "1" }
   );
@@ -1451,6 +1487,7 @@ test("a query change with unsafe values is not applied", async () => {
         value: { filters: [{ field: "status", operator: "=", values: ['1"}]'] }] },
       }),
       api: QUERY_API,
+      rollbackStatus: 500,
     }),
     { projectId: "1", pathname: LIST_PAGE }
   );
@@ -2602,6 +2639,7 @@ test("unknown groupings, ranges and targets are not applied", async () => {
         { ...COLLAPSE_ALL, value: true },
         { ...EXPAND_ALL, target: "#main-menu" }
       ),
+      rollbackStatus: 500,
     }),
     { projectId: "1", page: { ...page, [GROUP_HEADER]: table.rows } }
   );

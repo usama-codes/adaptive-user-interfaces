@@ -294,7 +294,7 @@ reported as exploratory.
 - **Per task:**
   - Median time and clicks for each task and condition.
   - Success per task.
-  - Assistant outcomes (ok / fallback / rejected / error) and messages per task.
+  - Assistant outcomes (ok / not_applied / fallback / rejected / error; not_applied is an approved change the widget could not show, so it rolled it back) and messages per task.
 - **Order and set:** we check that the first condition and the task set do not
   change the result (time ratio by group). A large effect is reported.
 - **Suggestions (secondary, T5.5):** in the assistant condition, the widget's
