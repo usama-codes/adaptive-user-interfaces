@@ -6,6 +6,7 @@
 
 import copy
 import json
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -51,7 +52,7 @@ def test_every_example_is_valid(name: str) -> None:
 
 
 def test_examples_cover_every_block_and_at_least_five_pages() -> None:
-    assert len(EXAMPLES) == 10
+    assert Counter(spec["spec_version"] for spec in EXAMPLES.values()) == {1: 10, 2: 6}
     assert {spec["block"] for spec in EXAMPLES.values()} == set(component_spec.BLOCKS)
     assert len({spec["page"] for spec in EXAMPLES.values()}) >= 5
 
@@ -62,7 +63,7 @@ def test_examples_cover_every_block_and_at_least_five_pages() -> None:
         ("block", "iframe"),
         ("page", "admin"),
         ("slot", "sidebar"),
-        ("spec_version", 2),
+        ("spec_version", 3),
         ("id", "Not An Id"),
     ],
 )
@@ -106,6 +107,94 @@ def test_non_empty_actions_are_rejected_in_v1() -> None:
     spec["actions"] = [{"type": "change_status"}]
 
     assert "actions" in rejected(spec)
+
+
+def test_the_editing_examples_use_every_action() -> None:
+    used = {a["type"] for spec in EXAMPLES.values() for a in spec["actions"]}
+
+    assert used == set(component_spec.ACTIONS)
+
+
+def test_a_v2_spec_needs_an_action() -> None:
+    spec = example("edit-bug-status")
+    spec["actions"] = []
+
+    assert "actions" in rejected(spec)
+
+
+@pytest.mark.parametrize(
+    "action",
+    [
+        {"type": "delete"},
+        {"type": "change_status", "endpoint": "/api/v3/users"},
+        {},
+    ],
+)
+def test_unknown_actions_fail(action: dict[str, str]) -> None:
+    spec = example("edit-bug-status")
+    spec["actions"] = [action]
+
+    assert "actions.0" in rejected(spec)
+
+
+def test_an_action_is_named_once() -> None:
+    spec = example("edit-bug-status")
+    spec["actions"] *= 2
+
+    assert "actions" in rejected(spec)
+
+
+@pytest.mark.parametrize("block", component_spec.BLOCKS)
+@pytest.mark.parametrize("action", component_spec.ACTIONS)
+def test_an_action_must_fit_its_block(action: str, block: str) -> None:
+    field = component_spec.ACTIONS[action].field
+    settings = {
+        "chart": {"type": "bar", "group_by": "status", "measure": "count"},
+        "card": {"mode": "list"},
+        "board": {"column_field": field or "status"},
+    }
+    spec = example("edit-bug-status")
+    spec.update(
+        block=block,
+        fields=[{"field": "subject"}, {"field": field or "status"}],
+        actions=[{"type": action}],
+    )
+    spec["source"]["limit"] = 5
+    if block in settings:
+        spec[block] = settings[block]
+
+    result = validate_component_spec(spec)
+
+    assert result.passed is (block in component_spec.ACTIONS[action].controls)
+
+
+def test_a_cell_can_only_be_edited_when_it_is_shown() -> None:
+    spec = example("edit-bug-status")
+    spec["fields"] = [{"field": "subject"}]
+
+    assert "fields" in rejected(spec)
+
+
+def test_a_card_moves_only_between_the_values_it_changes() -> None:
+    spec = example("move-cards-by-status")
+    spec["board"]["column_field"] = "priority"
+
+    assert "board.column_field" in rejected(spec)
+
+
+@pytest.mark.parametrize("mode", ["count", "sum"])
+def test_a_form_needs_a_card_with_rows(mode: str) -> None:
+    spec = example("log-my-time")
+    spec["card"] = {"mode": mode, **({"field": "spentTime"} if mode == "sum" else {})}
+
+    assert "card.mode" in rejected(spec)
+
+
+def test_only_work_packages_can_be_edited() -> None:
+    spec = example("open-versions")
+    spec.update(spec_version=2, actions=[{"type": "change_status"}])
+
+    assert validate_component_spec(spec).passed is False
 
 
 @pytest.mark.parametrize("key", ["url", "html", "script"])

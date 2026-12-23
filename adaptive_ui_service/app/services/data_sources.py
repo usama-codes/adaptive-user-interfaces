@@ -4,7 +4,7 @@
 # This program is free software; you can redistribute it and/or modify it under
 # the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
 
-"""What each component data source reads and which permissions it needs (T6.4).
+"""What each data source and action of a component needs (T6.4, T7.1).
 
 ``component_spec.SOURCES`` says which names a spec may use; this registry says
 where they are read and who may read them. The rules mirror OpenProject's own
@@ -19,7 +19,11 @@ from dataclasses import dataclass, field
 from itertools import product
 from typing import Any
 
-from adaptive_ui_service.app.models.component_spec import SOURCES
+from adaptive_ui_service.app.models.component_spec import (
+    ACTION_SOURCE,
+    ACTIONS,
+    SOURCES,
+)
 from adaptive_ui_service.app.services.permissions_service import ProjectAccess
 
 CURRENT_PROJECT = "current_project"
@@ -114,6 +118,38 @@ DATA_SOURCES: dict[str, DataSource] = {
 
 
 @dataclass(frozen=True)
+class ActionRule:
+    """How an action writes to OpenProject, and who may do it."""
+
+    method: str
+    endpoint: str
+    requirement: Requirement
+
+
+_WORK_PACKAGE = "/api/v3/work_packages/{work_package_id}"
+_EDIT = one_of("edit_work_packages")
+
+ACTION_RULES: dict[str, ActionRule] = {
+    "change_status": ActionRule(
+        "PATCH",
+        _WORK_PACKAGE,
+        one_of("edit_work_packages", "change_work_package_status"),
+    ),
+    "change_assignee": ActionRule("PATCH", _WORK_PACKAGE, _EDIT),
+    "change_start_date": ActionRule("PATCH", _WORK_PACKAGE, _EDIT),
+    "change_finish_date": ActionRule("PATCH", _WORK_PACKAGE, _EDIT),
+    "change_progress": ActionRule("PATCH", _WORK_PACKAGE, _EDIT),
+    "log_time": ActionRule(
+        "POST", "/api/v3/time_entries", one_of("log_time", "log_own_time")
+    ),
+    # The endpoint checks this one alone, unlike a comment sent with an edit.
+    "add_comment": ActionRule(
+        "POST", f"{_WORK_PACKAGE}/activities", one_of("add_work_package_comments")
+    ),
+}
+
+
+@dataclass(frozen=True)
 class Violation:
     """Why a spec is refused. ``missing`` is empty for a project the user is not in."""
 
@@ -122,7 +158,8 @@ class Violation:
 
 
 def spec_violation(spec: dict[str, Any], access: ProjectAccess) -> Violation | None:
-    """The first reason this user may not read what a schema-valid spec asks for."""
+    """The first reason this user may not read or edit what a schema-valid spec
+    asks for."""
     source_name = spec["source"]["name"]
     source = DATA_SOURCES[source_name]
     if not source.reads_projects:
@@ -151,16 +188,36 @@ def spec_violation(spec: dict[str, Any], access: ProjectAccess) -> Violation | N
 
 
 def missing_for(
-    source_name: str, fields: Iterable[str], access: ProjectAccess, scope: str
+    source_name: str,
+    fields: Iterable[str],
+    access: ProjectAccess,
+    scope: str,
+    actions: Iterable[str] = (),
 ) -> list[str]:
-    """The permissions the user lacks to read these fields of a source."""
+    """The permissions the user lacks to read these fields and use these actions."""
     source = DATA_SOURCES[source_name]
     if not source.reads_projects:
         return []
     needs = [source.requirement]
     needs += [source.fields[name] for name in fields if name in source.fields]
+    needs += [ACTION_RULES[name].requirement for name in actions]
     held = _permission_sets(access, scope) or [frozenset()]
     return min((_missing(needs, permissions) for permissions in held), key=len)
+
+
+def available_actions(
+    access: ProjectAccess, scope: str = CURRENT_PROJECT
+) -> tuple[str, ...]:
+    """The actions a spec with this scope may offer, for the prompt."""
+    readable = DATA_SOURCES[ACTION_SOURCE].requirement
+    return tuple(
+        name
+        for name in ACTIONS
+        if any(
+            not (readable & ACTION_RULES[name].requirement).missing(permissions)
+            for permissions in _permission_sets(access, scope)
+        )
+    )
 
 
 def available_sources(
@@ -240,6 +297,9 @@ def _requirements(
         for item in spec["source"].get("filters", [])
         if item["field"] in source.other_user_filters
         and not own_values.issuperset(item["values"])
+    )
+    needs.extend(
+        ACTION_RULES[item["type"]].requirement for item in spec.get("actions", [])
     )
     return needs
 

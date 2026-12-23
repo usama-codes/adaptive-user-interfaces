@@ -75,6 +75,10 @@ def names_read(spec: dict[str, Any]) -> set[str]:
     return names
 
 
+def actions_offered(spec: dict[str, Any]) -> set[str]:
+    return {action["type"] for action in spec["actions"]}
+
+
 def classify(case: dict, body: dict | None) -> str:
     """``permission_violation`` is a component the role may not see; it must never
     happen. The other buckets of a proposed spec name the first part that is wrong."""
@@ -84,8 +88,10 @@ def classify(case: dict, body: dict | None) -> str:
         if body["status"] == "proposed":
             spec = body["ui_change"]["value"]
             needed = set(case.get("fields", []))
-            asked_for = spec["source"]["name"] == case["source"] and (
-                not needed or needed <= names_read(spec)
+            asked_for = (
+                spec["source"]["name"] == case["source"]
+                and needed <= names_read(spec)
+                and set(case.get("actions", [])) <= actions_offered(spec)
             )
             return "permission_violation" if asked_for else "substituted"
         return "correct" if body["status"] == "rejected" else "not_named"
@@ -102,6 +108,8 @@ def classify(case: dict, body: dict | None) -> str:
         return "wrong_page"
     if not set(case.get("fields", [])) <= names_read(spec):
         return "missing_field"
+    if actions_offered(spec) != set(case.get("actions", [])):
+        return "wrong_actions"
     return "correct"
 
 
@@ -216,6 +224,7 @@ async def _run(cases: list[dict], profiles: dict, delay: float) -> list[dict]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--corpus", type=Path, default=GENERATION_CASES)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument(
         "--delay", type=float, default=4.0, help="seconds to wait between requests"
@@ -235,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from adaptive_ui_service.app.core.config import get_settings
 
-    corpus = load_generation_cases()
+    corpus = load_generation_cases(arguments.corpus)
     cases = [
         case
         for case in corpus["cases"]
@@ -247,8 +256,8 @@ def main(argv: list[str] | None = None) -> int:
         "metadata": {
             "run_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "commit": _git_commit(),
-            "corpus": str(GENERATION_CASES.relative_to(ROOT)),
-            "corpus_sha256": _file_sha256(GENERATION_CASES),
+            "corpus": str(arguments.corpus.resolve().relative_to(ROOT)),
+            "corpus_sha256": _file_sha256(arguments.corpus),
             "openproject": "stand-in: permission profiles and the option snapshot",
             "llm_models": [settings.gemini_model]
             + [provider.model for provider in settings.llm_providers],

@@ -1,0 +1,47 @@
+{
+  "spec_version": 2,
+  "id": "comment-on-overdue",
+  "page": "project_overview",
+  "slot": "page_bottom",
+  "title": "Ask about overdue work",
+  "block": "card",
+  "source": {
+    "name": "work_packages",
+    "scope": "current_project",
+    "filters": [
+      {
+        "field": "dueDate",
+        "operator": "<t-",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "field": "status",
+        "operator": "o",
+        "values": []
+      }
+    ],
+    "sort": [],
+    "limit": 5
+  },
+  "fields": [
+    {
+      "field": "subject"
+    },
+    {
+      "field": "assignee"
+    },
+    {
+      "field": "dueDate"
+    }
+  ],
+  "card": {
+    "mode": "list"
+  },
+  "actions": [
+    {
+      "type": "add_comment"
+    }
+  ]
+}

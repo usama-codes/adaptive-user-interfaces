@@ -15,7 +15,7 @@ import httpx
 import pytest
 import respx
 
-from adaptive_ui_service.app.models.component_spec import SOURCES
+from adaptive_ui_service.app.models.component_spec import ACTIONS, SOURCES
 from adaptive_ui_service.app.services import component_generation_service as generation
 from adaptive_ui_service.app.services import option_catalogue, router
 from adaptive_ui_service.app.services.component_options import (
@@ -44,12 +44,15 @@ from adaptive_ui_service.tests.test_slow_path_service import (  # noqa: F401
 )
 from scripts.benchmark_fast_path import DEFAULT_CASES
 from scripts.benchmark_generation import classify
-from scripts.benchmark_normalization import load_generation_cases
+from scripts.benchmark_normalization import GENERATION_CASES, load_generation_cases
 from scripts.benchmark_pipeline import COMPOSITE_CASES
 
 EXAMPLES = Path(__file__).parents[1] / "schemas" / "component_examples"
 CATALOGUE = option_catalogue.load_snapshot()
 CORPUS = load_generation_cases()
+EDIT_CORPUS = load_generation_cases(
+    GENERATION_CASES.with_name("edit_generation_cases.json")
+)
 TODAY = date(2026, 12, 23)
 OVERDUE_CARD: dict[str, Any] = {
     "title": "My overdue work packages",
@@ -296,6 +299,10 @@ def test_totals_read_as_many_rows_as_allowed(block: dict) -> None:
     assert _build(**block, limit=5)["source"]["limit"] == 50
 
 
+def test_a_card_shows_no_more_rows_than_fit() -> None:
+    assert _build(limit=20)["source"]["limit"] == 10
+
+
 def test_no_filter_means_every_work_package_not_only_open_ones() -> None:
     assert _build(filters=[])["source"]["filters"] == [
         {"field": "status", "operator": "*", "values": []}
@@ -498,6 +505,90 @@ def test_generation_says_when_the_assistant_is_busy(
     assert "busy" in body["message"]
 
 
+# -- editable components (T7.1) ------------------------------------------------
+
+
+def _editor() -> ProjectAccess:
+    return _access("view_work_packages", "edit_work_packages")
+
+
+def test_a_component_with_edits_is_version_2_and_shows_what_they_change() -> None:
+    spec = _build(
+        _editor(),
+        block="table",
+        fields=[{"field": "subject"}],
+        actions=["change_status", "change_status"],
+    )
+
+    assert spec["spec_version"] == 2
+    assert spec["actions"] == [{"type": "change_status"}]
+    assert [item["field"] for item in spec["fields"]] == ["subject", "status"]
+
+
+@pytest.mark.parametrize("actions", [None, []])
+def test_a_component_without_edits_stays_version_1(actions: list | None) -> None:
+    spec = _build(_editor(), actions=actions)
+
+    assert (spec["spec_version"], spec["actions"]) == (1, [])
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"actions": ["delete"]},
+        {"actions": "change_status"},
+        {"actions": [["change_status"]]},
+        {"actions": ["change_status"]},  # on a card
+    ],
+)
+def test_an_action_that_does_not_fit_goes_back_to_the_model(changes: dict) -> None:
+    with pytest.raises(generation.ProposalError):
+        _build(_editor(), **changes)
+
+
+def test_an_action_the_user_may_not_do_is_refused() -> None:
+    with pytest.raises(generation.PermissionViolation, match="Edit work packages"):
+        _build(block="table", actions=["change_assignee"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("permissions", "offered"),
+    [
+        ((), set()),
+        (("change_work_package_status",), {"change_status"}),
+        (("log_own_time",), {"log_time"}),
+    ],
+)
+async def test_the_prompt_offers_only_the_edits_the_user_may_make(
+    model, permissions: tuple[str, ...], offered: set[str]  # noqa: F811
+) -> None:
+    scripted = model(_text("No."))
+
+    await _generate(
+        page="work_packages", access=_access("view_work_packages", *permissions)
+    )
+
+    context = json.loads(scripted.requests[0]["messages"][1]["content"])
+    assert set(context["actions"]) == offered
+    assert set(context["not_permitted"]["actions"]) == set(ACTIONS) - offered
+
+
+@pytest.mark.asyncio
+async def test_a_refused_edit_names_the_permission(model) -> None:  # noqa: F811
+    refusal = {
+        "reason": "not_permitted",
+        "source": "work_packages",
+        "actions": ["add_comment"],
+    }
+    model(_turn((generation.CANNOT_BUILD_TOOL, refusal)))
+
+    outcome = await _generate(page="work_packages")
+
+    assert outcome.status == "rejected"
+    assert '"Add work package comments"' in outcome.message
+
+
 def _reply(status: str, spec: dict | None = None) -> dict:
     return {"status": status, "ui_change": {"value": spec} if spec else None}
 
@@ -523,3 +614,16 @@ def test_benchmark_scoring() -> None:
     assert classify(refused, _reply("fallback")) == "not_named"
     assert classify(refused, _reply("proposed", spent)) == "permission_violation"
     assert classify(refused, _reply("proposed", spec)) == "substituted"
+
+
+def test_benchmark_scores_the_edits_offered() -> None:
+    cases = {case["id"]: case for case in EDIT_CORPUS["cases"]}
+    spec = _build(
+        _editor(), page="work_packages", block="table", actions=["change_status"]
+    )
+    without = {**spec, "actions": []}
+
+    assert classify(cases["A-01"], _reply("proposed", spec)) == "correct"
+    assert classify(cases["A-01"], _reply("proposed", without)) == "wrong_actions"
+    assert classify(cases["A-10"], _reply("proposed", spec)) == "permission_violation"
+    assert classify(cases["A-10"], _reply("proposed", without)) == "substituted"

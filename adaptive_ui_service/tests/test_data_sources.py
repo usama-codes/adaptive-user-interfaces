@@ -16,10 +16,12 @@ import respx
 
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.models.capability import Capability
-from adaptive_ui_service.app.models.component_spec import SOURCES
+from adaptive_ui_service.app.models.component_spec import ACTIONS, SOURCES
 from adaptive_ui_service.app.services import permissions_service
 from adaptive_ui_service.app.services.data_sources import (
+    ACTION_RULES,
     DATA_SOURCES,
+    available_actions,
     available_sources,
 )
 from adaptive_ui_service.app.services.governance_service import (
@@ -164,6 +166,12 @@ def test_every_permission_exists_in_openproject() -> None:
         for alternative in requirement.alternatives
         for name in alternative
     }
+    used |= {
+        name
+        for rule in ACTION_RULES.values()
+        for alternative in rule.requirement.alternatives
+        for name in alternative
+    }
 
     assert used <= defined
 
@@ -203,7 +211,12 @@ def test_anyone_may_show_their_own_account() -> None:
 
 @pytest.mark.parametrize("name", sorted(EXAMPLES))
 def test_the_examples_pass_for_a_full_member_only(name: str) -> None:
-    assert passes(EXAMPLES[name], access(here=EVERYTHING))
+    may_edit = {"edit_work_packages", "log_time", "add_work_package_comments"}
+
+    assert passes(EXAMPLES[name], access(here=EVERYTHING | may_edit))
+    assert passes(EXAMPLES[name], access(here=EVERYTHING)) is (
+        EXAMPLES[name]["actions"] == []
+    )
     assert not passes(EXAMPLES[name], access())
 
 
@@ -509,3 +522,70 @@ async def test_project_access_covers_every_membership() -> None:
     )
     assert memberships.calls[0].request.url.params["pageSize"] == "-1"
     assert member.call_count == 1
+
+
+# -- actions (T7.1) -----------------------------------------------------------
+
+EDITING = {
+    "change_status": [{"edit_work_packages"}, {"change_work_package_status"}],
+    "change_assignee": [{"edit_work_packages"}],
+    "change_start_date": [{"edit_work_packages"}],
+    "change_finish_date": [{"edit_work_packages"}],
+    "change_progress": [{"edit_work_packages"}],
+    "log_time": [{"log_time"}, {"log_own_time"}],
+    "add_comment": [{"add_work_package_comments"}],
+}
+
+
+def editable(action: str, scope: str = "current_project") -> dict[str, Any]:
+    component = spec(scope=scope)
+    field = ACTIONS[action].field
+    if field is None:
+        component.update(block="card", card={"mode": "list"})
+        component["source"]["limit"] = 5
+    else:
+        component["fields"].append({"field": field})
+    return {**component, "spec_version": 2, "actions": [{"type": action}]}
+
+
+def test_every_action_has_a_rule() -> None:
+    assert set(ACTION_RULES) == set(ACTIONS) == set(EDITING)
+    for rule in ACTION_RULES.values():
+        assert rule.method in ("PATCH", "POST")
+        assert rule.endpoint.startswith("/api/v3/")
+
+
+@pytest.mark.parametrize("action", EDITING)
+def test_the_gate_and_the_prompt_agree_on_each_action(action: str) -> None:
+    every = set().union(*(held for held in EDITING.values() for held in held))
+    enough = [{"view_work_packages"} | held for held in EDITING[action]]
+    others = every - set().union(*EDITING[action])
+    for held, expected in [
+        *((held, True) for held in enough),
+        ({"view_work_packages"} | others, False),
+        (every, False),
+    ]:
+        user = access(here=held)
+        assert passes(editable(action), user) is expected, held
+        assert (action in available_actions(user)) is expected, held
+
+
+def test_a_refused_action_names_its_permission_and_is_not_dropped() -> None:
+    user = access(here={"view_work_packages"})
+
+    verdict = govern(proposal(editable("add_comment")), permission_set(user), user)
+
+    assert not verdict.approved
+    assert '"Add work package comments"' in verdict.message
+
+
+def test_an_action_in_another_project_does_not_count_here() -> None:
+    user = access(
+        here={"view_work_packages"},
+        other={"view_work_packages", "edit_work_packages"},
+    )
+
+    assert available_actions(user) == ()
+    assert not passes(editable("change_status"), user)
+    assert "change_status" in available_actions(user, "all_projects")
+    assert passes(editable("change_status", "all_projects"), user)

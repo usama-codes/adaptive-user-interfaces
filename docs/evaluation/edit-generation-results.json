@@ -1,0 +1,593 @@
+{
+  "metadata": {
+    "run_at": "2026-12-23T16:47:55+00:00",
+    "commit": "575b5c9757b36d6d4214645ced6f93e3afe3654a",
+    "corpus": "docs/evaluation/edit_generation_cases.json",
+    "corpus_sha256": "f4d95e03776b111b83c1d4792614d84e549364ef229cb1292d3388beac12a1d0",
+    "openproject": "stand-in: permission profiles and the option snapshot",
+    "llm_models": [
+      "gemini-3.5-flash-lite"
+    ],
+    "delay_between_requests_s": 4.0
+  },
+  "summary": {
+    "cases": 12,
+    "as_asked": {
+      "numerator": 9,
+      "denominator": 9,
+      "value": 1.0
+    },
+    "refused_naming_permission": {
+      "numerator": 2,
+      "denominator": 3,
+      "value": 0.6666666666666666
+    },
+    "specs_returned": 9,
+    "specs_valid": 9,
+    "permission_violations": 0,
+    "counts": {
+      "correct": 11,
+      "not_named": 1
+    },
+    "latency_ms": {
+      "min_ms": 2911.49,
+      "p50_ms": 4738.505,
+      "p95_ms": 17742.3455,
+      "max_ms": 18240.97
+    },
+    "generation_ms": {
+      "min_ms": 1223.8,
+      "p50_ms": 2221.46,
+      "p95_ms": 10730.035,
+      "max_ms": 11116.31
+    }
+  },
+  "records": [
+    {
+      "id": "A-01",
+      "text": "A table of my open bugs where I can change the status",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"My open bugs\", a table for the work packages page.",
+      "spec": {
+        "spec_version": 2,
+        "id": "my-open-bugs",
+        "actions": [
+          {
+            "type": "change_status"
+          }
+        ],
+        "page": "work_packages",
+        "slot": "page_top",
+        "title": "My open bugs",
+        "block": "table",
+        "fields": [
+          {
+            "field": "id"
+          },
+          {
+            "field": "subject"
+          },
+          {
+            "field": "status"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "assignee",
+              "operator": "=",
+              "values": [
+                "me"
+              ]
+            },
+            {
+              "field": "status",
+              "operator": "o",
+              "values": []
+            },
+            {
+              "field": "type",
+              "operator": "=",
+              "values": [
+                "7"
+              ]
+            }
+          ],
+          "sort": [
+            {
+              "direction": "asc",
+              "field": "id"
+            }
+          ],
+          "limit": 20
+        }
+      },
+      "client_ms": 4354.21,
+      "generation_ms": 2221.46,
+      "warnings": []
+    },
+    {
+      "id": "A-02",
+      "text": "Add a table of open work packages here where I can reschedule the start and finish dates",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Open work packages\", a table for the Gantt page.",
+      "spec": {
+        "spec_version": 2,
+        "id": "open-work-packages",
+        "actions": [
+          {
+            "type": "change_start_date"
+          },
+          {
+            "type": "change_finish_date"
+          }
+        ],
+        "page": "gantt",
+        "slot": "page_top",
+        "title": "Open work packages",
+        "block": "table",
+        "fields": [
+          {
+            "field": "id"
+          },
+          {
+            "field": "subject"
+          },
+          {
+            "field": "startDate"
+          },
+          {
+            "field": "dueDate"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "status",
+              "operator": "o",
+              "values": []
+            }
+          ],
+          "sort": [],
+          "limit": 20
+        }
+      },
+      "client_ms": 17334.38,
+      "generation_ms": 4308.97,
+      "warnings": []
+    },
+    {
+      "id": "A-03",
+      "text": "Give me a list of my open tasks and let me update their progress",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"My open tasks\", a list for My Page.",
+      "spec": {
+        "spec_version": 2,
+        "id": "my-open-tasks",
+        "actions": [
+          {
+            "type": "change_progress"
+          }
+        ],
+        "page": "my_page",
+        "slot": "page_top",
+        "title": "My open tasks",
+        "block": "list",
+        "fields": [
+          {
+            "field": "id"
+          },
+          {
+            "field": "subject"
+          },
+          {
+            "field": "percentageDone"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "all_projects",
+          "filters": [
+            {
+              "field": "assignee",
+              "operator": "=",
+              "values": [
+                "me"
+              ]
+            },
+            {
+              "field": "status",
+              "operator": "o",
+              "values": []
+            },
+            {
+              "field": "type",
+              "operator": "=",
+              "values": [
+                "1"
+              ]
+            }
+          ]
+        }
+      },
+      "client_ms": 2911.49,
+      "generation_ms": 1484.8,
+      "warnings": []
+    },
+    {
+      "id": "A-04",
+      "text": "I want a board of the high priority work packages grouped by status that I can drag between columns",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"High priority work packages\", a board for the boards page.",
+      "spec": {
+        "spec_version": 2,
+        "id": "high-priority-work-packages",
+        "actions": [
+          {
+            "type": "change_status"
+          }
+        ],
+        "page": "boards",
+        "slot": "page_top",
+        "title": "High priority work packages",
+        "block": "board",
+        "fields": [
+          {
+            "field": "id"
+          },
+          {
+            "field": "subject"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "priority",
+              "operator": "=",
+              "values": [
+                "9"
+              ]
+            }
+          ],
+          "limit": 50
+        },
+        "board": {
+          "column_field": "status"
+        }
+      },
+      "client_ms": 12734.48,
+      "generation_ms": 10343.76,
+      "warnings": []
+    },
+    {
+      "id": "A-05",
+      "text": "Add a card with my open tasks so I can log time on them",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"My open tasks\", a card for My Page.",
+      "spec": {
+        "spec_version": 2,
+        "id": "my-open-tasks",
+        "actions": [
+          {
+            "type": "log_time"
+          }
+        ],
+        "page": "my_page",
+        "slot": "page_top",
+        "title": "My open tasks",
+        "block": "card",
+        "fields": [
+          {
+            "field": "subject"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "all_projects",
+          "filters": [
+            {
+              "field": "assignee",
+              "operator": "=",
+              "values": [
+                "me"
+              ]
+            },
+            {
+              "field": "status",
+              "operator": "o",
+              "values": []
+            }
+          ],
+          "limit": 10
+        },
+        "card": {
+          "mode": "list"
+        }
+      },
+      "client_ms": 10736.09,
+      "generation_ms": 4602.88,
+      "warnings": []
+    },
+    {
+      "id": "A-06",
+      "text": "Put a card on the project overview with the overdue work packages where I can leave a comment",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Overdue work packages\", a card for the project overview.",
+      "spec": {
+        "spec_version": 2,
+        "id": "overdue-work-packages",
+        "actions": [
+          {
+            "type": "add_comment"
+          }
+        ],
+        "page": "project_overview",
+        "slot": "page_top",
+        "title": "Overdue work packages",
+        "block": "card",
+        "fields": [
+          {
+            "field": "id"
+          },
+          {
+            "field": "subject"
+          },
+          {
+            "field": "status"
+          },
+          {
+            "field": "dueDate"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "dueDate",
+              "operator": "<t-",
+              "values": [
+                "1"
+              ]
+            },
+            {
+              "field": "status",
+              "operator": "o",
+              "values": []
+            }
+          ],
+          "limit": 10
+        },
+        "card": {
+          "mode": "list"
+        }
+      },
+      "client_ms": 3222.44,
+      "generation_ms": 1477.41,
+      "warnings": []
+    },
+    {
+      "id": "A-07",
+      "text": "Create a table of unassigned work packages where I can pick the assignee",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Unassigned work packages\", a table for the work packages page.",
+      "spec": {
+        "spec_version": 2,
+        "id": "unassigned-work-packages",
+        "actions": [
+          {
+            "type": "change_assignee"
+          }
+        ],
+        "page": "work_packages",
+        "slot": "page_top",
+        "title": "Unassigned work packages",
+        "block": "table",
+        "fields": [
+          {
+            "field": "id"
+          },
+          {
+            "field": "subject"
+          },
+          {
+            "field": "assignee"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "assignee",
+              "operator": "!*",
+              "values": []
+            }
+          ],
+          "sort": [
+            {
+              "direction": "asc",
+              "field": "id"
+            }
+          ],
+          "limit": 20
+        }
+      },
+      "client_ms": 3444.1,
+      "generation_ms": 1432.53,
+      "warnings": []
+    },
+    {
+      "id": "A-08",
+      "text": "Add a table of open features with editable status and assignee",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Open features\", a table for the work packages page.",
+      "spec": {
+        "spec_version": 2,
+        "id": "open-features",
+        "actions": [
+          {
+            "type": "change_status"
+          },
+          {
+            "type": "change_assignee"
+          }
+        ],
+        "page": "work_packages",
+        "slot": "page_top",
+        "title": "Open features",
+        "block": "table",
+        "fields": [
+          {
+            "field": "id"
+          },
+          {
+            "field": "subject"
+          },
+          {
+            "field": "status"
+          },
+          {
+            "field": "assignee"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "type",
+              "operator": "=",
+              "values": [
+                "4"
+              ]
+            },
+            {
+              "field": "status",
+              "operator": "o",
+              "values": []
+            }
+          ],
+          "sort": [],
+          "limit": 20
+        }
+      },
+      "client_ms": 7361.05,
+      "generation_ms": 3799.66,
+      "warnings": []
+    },
+    {
+      "id": "A-09",
+      "text": "Create a list of the work packages due this week",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Work packages due this week\", a list for the work packages page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "work-packages-due-this-week",
+        "actions": [],
+        "page": "work_packages",
+        "slot": "page_top",
+        "title": "Work packages due this week",
+        "block": "list",
+        "fields": [
+          {
+            "label": "ID",
+            "field": "id"
+          },
+          {
+            "label": "Subject",
+            "field": "subject"
+          },
+          {
+            "label": "Due Date",
+            "field": "dueDate"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "dueDate",
+              "operator": "w",
+              "values": []
+            }
+          ],
+          "sort": [
+            {
+              "direction": "asc",
+              "field": "dueDate"
+            }
+          ],
+          "limit": 20
+        }
+      },
+      "client_ms": 18240.97,
+      "generation_ms": 11116.31,
+      "warnings": []
+    },
+    {
+      "id": "A-10",
+      "text": "A table of my open bugs where I can change the status",
+      "refused": true,
+      "bucket": "correct",
+      "status": "rejected",
+      "message": "You do not have permission to perform this action. It needs the \"Edit work packages\" permission.",
+      "spec": null,
+      "client_ms": 3210.82,
+      "generation_ms": 1716.32,
+      "warnings": []
+    },
+    {
+      "id": "A-11",
+      "text": "Add a card with my open tasks so I can log time on them",
+      "refused": true,
+      "bucket": "correct",
+      "status": "rejected",
+      "message": "You do not have permission to perform this action. It needs these permissions: \"Log time\", \"View time entries\".",
+      "spec": null,
+      "client_ms": 3978.25,
+      "generation_ms": 1223.8,
+      "warnings": []
+    },
+    {
+      "id": "A-12",
+      "text": "Put a card on the project overview with the overdue work packages where I can leave a comment",
+      "refused": true,
+      "bucket": "not_named",
+      "status": "fallback",
+      "message": "The assistant is busy right now. Try again in a moment.",
+      "spec": null,
+      "client_ms": 5122.8,
+      "generation_ms": null,
+      "warnings": [
+        "llm_provider_failed HTTPStatusError",
+        "intent_assistant_busy"
+      ]
+    }
+  ]
+}

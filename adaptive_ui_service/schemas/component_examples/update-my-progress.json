@@ -1,0 +1,41 @@
+{
+  "spec_version": 2,
+  "id": "update-my-progress",
+  "page": "my_page",
+  "slot": "page_top",
+  "title": "My progress",
+  "block": "list",
+  "source": {
+    "name": "work_packages",
+    "scope": "all_projects",
+    "filters": [
+      {
+        "field": "assignee",
+        "operator": "=",
+        "values": [
+          "me"
+        ]
+      },
+      {
+        "field": "status",
+        "operator": "o",
+        "values": []
+      }
+    ],
+    "sort": [],
+    "limit": 10
+  },
+  "fields": [
+    {
+      "field": "subject"
+    },
+    {
+      "field": "percentageDone"
+    }
+  ],
+  "actions": [
+    {
+      "type": "change_progress"
+    }
+  ]
+}
