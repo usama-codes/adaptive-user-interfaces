@@ -648,6 +648,30 @@ generation. Composites scored 9 / 12 here and 8 / 12 on `develop` the same eveni
 against 11 / 12 in the committed run; the slow-path prompt is unchanged, so this is the
 model varying between runs.
 
+## Components with edits (T7.1)
+
+T7.6's editing corpus does not exist yet, so this is a first check on 12 requests written
+with the prompt: [`edit_generation_cases.json`](edit_generation_cases.json) has 8 that
+ask for edits, 1 that asks for none and 3 from a role that may not make the edit. A reply
+is right only when it offers exactly the edits asked for. Run on 2026-12-23,
+`gemini-3.5-flash-lite` only, against the same stand-in as T6.2; full output in
+[`edit-generation-results.json`](edit-generation-results.json).
+
+| Measure | Result |
+|---|---:|
+| Component as asked, with exactly those edits | **9 / 9** |
+| Refused, naming the permission | 2 / 3 |
+| Returned specs that pass the schema | **9 / 9** |
+| Permission violations | **0** |
+| Latency p50 / p95, whole request | 4739 / 17742 ms |
+
+- **A-12 got no answer:** Gemini's free daily quota (500 requests) ran out on it, so the
+  reply was "The assistant is busy". An earlier run the same evening, before a small fix to
+  how many rows a card shows, had all 12 right.
+- **Not measured yet:** the 32 read-only requests have not been run again since the prompt
+  gained actions, for the same reason. The T6.2 results above are from before that.
+- **Pipeline benchmark:** still **60 / 60** with no permission violations, same stand-in.
+
 ## How to run
 
 ### 1. Start the stack
@@ -759,3 +783,6 @@ GEMINI_MODEL=gemini-3.5-flash-lite LLM_PROVIDERS='[]' \
   TEST_DATABASE_URL=postgresql+asyncpg://... \
   .venv/bin/python -m scripts.benchmark_generation --delay 4
 ```
+
+For components with edits, add `--corpus docs/evaluation/edit_generation_cases.json --out
+docs/evaluation/edit-generation-results.json`.
