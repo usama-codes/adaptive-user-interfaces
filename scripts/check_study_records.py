@@ -28,8 +28,17 @@ TASKS = ("P", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8")
 CONDITIONS = {"baseline": "Plain", "assistant": "Assistant"}
 TASK_SETS = ("A", "B")
 OUTCOMES = ("completed", "failed")
+# proposed: a new component, shown but not added yet.
 # not_applied: approved, but the widget could not show it and rolled it back.
-ASSISTANT_RESULTS = ("ok", "not_applied", "fallback", "rejected", "error", "invalid")
+ASSISTANT_RESULTS = (
+    "ok",
+    "proposed",
+    "not_applied",
+    "fallback",
+    "rejected",
+    "error",
+    "invalid",
+)
 COUNTS = ("clicks", "assistantClicks", "messages", "pageLoads")
 FIELDS = {
     "participant",

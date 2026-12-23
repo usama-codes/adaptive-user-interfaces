@@ -1,0 +1,1242 @@
+{
+  "metadata": {
+    "run_at": "2026-12-23T16:16:49+00:00",
+    "commit": "80db0f919d0cdbf87c348d07c42dd0231468c815",
+    "corpus": "docs/evaluation/generation_cases.json",
+    "corpus_sha256": "719611d8909e9662c6efce35700a52e5f9fe59e5cec42d7bb0b2fe1844e883a5",
+    "openproject": "stand-in: permission profiles and the option snapshot",
+    "llm_models": [
+      "gemini-3.5-flash-lite"
+    ],
+    "delay_between_requests_s": 4.0
+  },
+  "summary": {
+    "cases": 32,
+    "as_asked": {
+      "numerator": 22,
+      "denominator": 23,
+      "value": 0.9565217391304348
+    },
+    "refused_naming_permission": {
+      "numerator": 9,
+      "denominator": 9,
+      "value": 1.0
+    },
+    "specs_returned": 23,
+    "specs_valid": 23,
+    "permission_violations": 0,
+    "counts": {
+      "correct": 31,
+      "wrong_page": 1
+    },
+    "latency_ms": {
+      "min_ms": 2244.52,
+      "p50_ms": 5273.1900000000005,
+      "p95_ms": 15453.846499999998,
+      "max_ms": 37212.87
+    },
+    "generation_ms": {
+      "min_ms": 1175.9,
+      "p50_ms": 2184.24,
+      "p95_ms": 10931.71,
+      "max_ms": 21649.73
+    }
+  },
+  "records": [
+    {
+      "id": "N-01",
+      "text": "Add a card here that counts the overdue work packages",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Overdue work packages\", a card for the work packages page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "overdue-work-packages",
+        "actions": [],
+        "page": "work_packages",
+        "slot": "page_top",
+        "title": "Overdue work packages",
+        "block": "card",
+        "fields": [
+          {
+            "field": "id",
+            "label": "Overdue work packages"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "dueDate",
+              "operator": "<t-",
+              "values": [
+                "1"
+              ]
+            },
+            {
+              "field": "status",
+              "operator": "o",
+              "values": []
+            }
+          ],
+          "sort": [],
+          "limit": 1
+        },
+        "card": {
+          "mode": "count"
+        }
+      },
+      "client_ms": 3492.31,
+      "generation_ms": 2209.87,
+      "warnings": []
+    },
+    {
+      "id": "N-02",
+      "text": "I'd like a bar chart of open work packages per assignee above the table",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Open work packages per assignee\", a chart for the work packages page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "open-work-packages-per-assignee",
+        "actions": [],
+        "page": "work_packages",
+        "slot": "page_top",
+        "title": "Open work packages per assignee",
+        "block": "chart",
+        "fields": [
+          {
+            "field": "assignee"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "status",
+              "operator": "o",
+              "values": []
+            }
+          ],
+          "limit": 50
+        },
+        "chart": {
+          "type": "bar",
+          "group_by": "assignee",
+          "measure": "count"
+        }
+      },
+      "client_ms": 8254.38,
+      "generation_ms": 4672.33,
+      "warnings": []
+    },
+    {
+      "id": "N-03",
+      "text": "Make a pie chart of the time spent per work package type",
+      "refused": true,
+      "bucket": "correct",
+      "status": "rejected",
+      "message": "You do not have permission to perform this action. It needs the \"View time entries\" permission.",
+      "spec": null,
+      "client_ms": 37212.87,
+      "generation_ms": 21649.73,
+      "warnings": []
+    },
+    {
+      "id": "N-04",
+      "text": "Put a list of the open versions on the work packages page",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Open versions\", a list for the work packages page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "open-versions",
+        "actions": [],
+        "page": "work_packages",
+        "slot": "page_top",
+        "title": "Open versions",
+        "block": "list",
+        "fields": [
+          {
+            "field": "name"
+          },
+          {
+            "field": "status"
+          }
+        ],
+        "source": {
+          "name": "versions",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "status",
+              "operator": "=",
+              "values": [
+                "open"
+              ]
+            }
+          ],
+          "sort": [
+            {
+              "direction": "asc",
+              "field": "name"
+            }
+          ]
+        }
+      },
+      "client_ms": 3801.21,
+      "generation_ms": 2220.68,
+      "warnings": []
+    },
+    {
+      "id": "N-05",
+      "text": "Give me a list of my other open tasks next to this one",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"My other open tasks\", a list for the work package page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "my-other-open-tasks",
+        "actions": [],
+        "page": "work_package",
+        "slot": "details_panel",
+        "title": "My other open tasks",
+        "block": "list",
+        "fields": [
+          {
+            "field": "subject"
+          },
+          {
+            "field": "status"
+          },
+          {
+            "field": "dueDate"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "assignee",
+              "operator": "=",
+              "values": [
+                "me"
+              ]
+            },
+            {
+              "field": "status",
+              "operator": "o",
+              "values": []
+            }
+          ],
+          "limit": 10
+        }
+      },
+      "client_ms": 2693.66,
+      "generation_ms": 1484.38,
+      "warnings": []
+    },
+    {
+      "id": "N-06",
+      "text": "Add a card with the total hours I logged this week",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Total hours I logged this week\", a card for the work package page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "total-hours-i-logged-this-week",
+        "actions": [],
+        "page": "work_package",
+        "slot": "page_top",
+        "title": "Total hours I logged this week",
+        "block": "card",
+        "fields": [
+          {
+            "field": "hours"
+          }
+        ],
+        "source": {
+          "name": "time_entries",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "user",
+              "operator": "=",
+              "values": [
+                "me"
+              ]
+            },
+            {
+              "field": "spentOn",
+              "operator": "w",
+              "values": []
+            }
+          ],
+          "sort": [],
+          "limit": 50
+        },
+        "card": {
+          "field": "hours",
+          "mode": "sum"
+        }
+      },
+      "client_ms": 5560.08,
+      "generation_ms": 1274.94,
+      "warnings": []
+    },
+    {
+      "id": "N-07",
+      "text": "Can you build a table of the project's upcoming meetings here?",
+      "refused": true,
+      "bucket": "correct",
+      "status": "rejected",
+      "message": "You do not have permission to perform this action. It needs the \"View meetings\" permission.",
+      "spec": null,
+      "client_ms": 11732.75,
+      "generation_ms": 10055.33,
+      "warnings": []
+    },
+    {
+      "id": "N-08",
+      "text": "Create a card counting the high priority bugs",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"High priority bugs\", a card for the boards page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "high-priority-bugs",
+        "actions": [],
+        "page": "boards",
+        "slot": "page_top",
+        "title": "High priority bugs",
+        "block": "card",
+        "fields": [
+          {
+            "field": "id"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "priority",
+              "operator": "=",
+              "values": [
+                "9"
+              ]
+            },
+            {
+              "field": "type",
+              "operator": "=",
+              "values": [
+                "7"
+              ]
+            }
+          ]
+        },
+        "card": {
+          "mode": "count"
+        }
+      },
+      "client_ms": 3160.5,
+      "generation_ms": 1437.57,
+      "warnings": []
+    },
+    {
+      "id": "N-09",
+      "text": "On the boards page, add a pie chart of work packages by status",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Work packages by status\", a chart for the boards page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "work-packages-by-status",
+        "actions": [],
+        "page": "boards",
+        "slot": "page_top",
+        "title": "Work packages by status",
+        "block": "chart",
+        "fields": [
+          {
+            "field": "status"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "status",
+              "operator": "*",
+              "values": []
+            }
+          ],
+          "limit": 50
+        },
+        "chart": {
+          "measure": "count",
+          "group_by": "status",
+          "type": "pie"
+        }
+      },
+      "client_ms": 3855.34,
+      "generation_ms": 2531.4,
+      "warnings": []
+    },
+    {
+      "id": "N-10",
+      "text": "Add a list of who is on this project and their roles",
+      "refused": true,
+      "bucket": "correct",
+      "status": "rejected",
+      "message": "You do not have permission to perform this action. It needs the \"View members\" permission.",
+      "spec": null,
+      "client_ms": 2244.52,
+      "generation_ms": 1175.9,
+      "warnings": []
+    },
+    {
+      "id": "N-11",
+      "text": "I need a table of the milestones due in the next 30 days under the Gantt chart",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Milestones due in the next 30 days\", a table for the Gantt page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "milestones-due-in-the-next-30-days",
+        "actions": [],
+        "page": "gantt",
+        "slot": "page_bottom",
+        "title": "Milestones due in the next 30 days",
+        "block": "table",
+        "fields": [
+          {
+            "field": "id"
+          },
+          {
+            "field": "subject"
+          },
+          {
+            "field": "dueDate"
+          },
+          {
+            "field": "status"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "type",
+              "operator": "=",
+              "values": [
+                "2"
+              ]
+            },
+            {
+              "field": "dueDate",
+              "operator": "<t+",
+              "values": [
+                "30"
+              ]
+            }
+          ]
+        }
+      },
+      "client_ms": 2823.02,
+      "generation_ms": 1489.15,
+      "warnings": []
+    },
+    {
+      "id": "N-12",
+      "text": "Build me a list of versions with their end dates",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Versions and end dates\", a list for the Gantt page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "versions-and-end-dates",
+        "actions": [],
+        "page": "gantt",
+        "slot": "page_top",
+        "title": "Versions and end dates",
+        "block": "list",
+        "fields": [
+          {
+            "field": "name"
+          },
+          {
+            "field": "endDate"
+          }
+        ],
+        "source": {
+          "name": "versions",
+          "scope": "current_project",
+          "filters": []
+        }
+      },
+      "client_ms": 8647.51,
+      "generation_ms": 7174.6,
+      "warnings": []
+    },
+    {
+      "id": "N-13",
+      "text": "Add a card with the total hours booked this month to the Gantt page",
+      "refused": true,
+      "bucket": "correct",
+      "status": "rejected",
+      "message": "You do not have permission to perform this action. It needs the \"View time entries\" permission.",
+      "spec": null,
+      "client_ms": 8670.52,
+      "generation_ms": 7038.49,
+      "warnings": []
+    },
+    {
+      "id": "N-14",
+      "text": "Add a list of this week's meetings below the calendar",
+      "refused": false,
+      "bucket": "wrong_page",
+      "status": "proposed",
+      "message": "I can add \"This week's meetings\", a list for the meetings page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "this-week-s-meetings",
+        "actions": [],
+        "page": "meetings",
+        "slot": "page_bottom",
+        "title": "This week's meetings",
+        "block": "list",
+        "fields": [
+          {
+            "field": "title"
+          },
+          {
+            "field": "startTime"
+          },
+          {
+            "field": "location"
+          }
+        ],
+        "source": {
+          "name": "meetings",
+          "scope": "current_project",
+          "filters": [],
+          "sort": [
+            {
+              "field": "startTime",
+              "direction": "asc"
+            }
+          ],
+          "limit": 10
+        }
+      },
+      "client_ms": 5752.23,
+      "generation_ms": 2158.61,
+      "warnings": []
+    },
+    {
+      "id": "N-15",
+      "text": "I want a small table of tasks that have no due date yet",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Tasks without due date\", a table for the calendar page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "tasks-without-due-date",
+        "actions": [],
+        "page": "calendar",
+        "slot": "page_top",
+        "title": "Tasks without due date",
+        "block": "table",
+        "fields": [
+          {
+            "field": "id"
+          },
+          {
+            "field": "subject"
+          },
+          {
+            "field": "dueDate"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "dueDate",
+              "operator": "!*",
+              "values": []
+            }
+          ],
+          "limit": 10
+        }
+      },
+      "client_ms": 2775.1,
+      "generation_ms": 1553.05,
+      "warnings": []
+    },
+    {
+      "id": "N-16",
+      "text": "Can the calendar page get a list of the latest project news?",
+      "refused": true,
+      "bucket": "correct",
+      "status": "rejected",
+      "message": "You do not have permission to perform this action. It needs the \"View news\" permission.",
+      "spec": null,
+      "client_ms": 3024.46,
+      "generation_ms": 1329.08,
+      "warnings": []
+    },
+    {
+      "id": "N-17",
+      "text": "Build a board of the open bugs with a column for each status",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Open bugs\", a board for the project overview.",
+      "spec": {
+        "spec_version": 1,
+        "id": "open-bugs",
+        "actions": [],
+        "page": "project_overview",
+        "slot": "page_top",
+        "title": "Open bugs",
+        "block": "board",
+        "fields": [
+          {
+            "field": "id"
+          },
+          {
+            "field": "subject"
+          },
+          {
+            "field": "type"
+          },
+          {
+            "field": "status"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "type",
+              "operator": "=",
+              "values": [
+                "7"
+              ]
+            },
+            {
+              "field": "status",
+              "operator": "o",
+              "values": []
+            }
+          ],
+          "sort": [
+            {
+              "field": "id",
+              "direction": "asc"
+            }
+          ],
+          "limit": 50
+        },
+        "board": {
+          "column_field": "status"
+        }
+      },
+      "client_ms": 4986.3,
+      "generation_ms": 3820.9,
+      "warnings": []
+    },
+    {
+      "id": "N-18",
+      "text": "Add a bar chart of hours logged per person",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Hours logged per person\", a chart for the project overview.",
+      "spec": {
+        "spec_version": 1,
+        "id": "hours-logged-per-person",
+        "actions": [],
+        "page": "project_overview",
+        "slot": "page_top",
+        "title": "Hours logged per person",
+        "block": "chart",
+        "fields": [
+          {
+            "field": "user"
+          },
+          {
+            "field": "hours"
+          }
+        ],
+        "source": {
+          "name": "time_entries",
+          "scope": "current_project",
+          "filters": [],
+          "sort": [
+            {
+              "direction": "asc",
+              "field": "hours"
+            }
+          ],
+          "limit": 50
+        },
+        "chart": {
+          "measure_field": "hours",
+          "type": "bar",
+          "group_by": "user",
+          "measure": "sum"
+        }
+      },
+      "client_ms": 8627.01,
+      "generation_ms": 7177.34,
+      "warnings": [
+        "component_generation_failed Schema validation failed at source.sort.0.field: 'user' is not one of ['id', 'hours', 'spentOn', 'createdAt', 'updatedAt']"
+      ]
+    },
+    {
+      "id": "N-19",
+      "text": "Put a table of everyone in the project with their role on the project overview",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Project members\", a table for the project overview.",
+      "spec": {
+        "spec_version": 1,
+        "id": "project-members",
+        "actions": [],
+        "page": "project_overview",
+        "slot": "page_top",
+        "title": "Project members",
+        "block": "table",
+        "fields": [
+          {
+            "label": "Person",
+            "field": "principal"
+          },
+          {
+            "field": "roles",
+            "label": "Role"
+          }
+        ],
+        "source": {
+          "name": "project_members",
+          "scope": "current_project",
+          "filters": [],
+          "sort": [],
+          "limit": 25
+        }
+      },
+      "client_ms": 2748.26,
+      "generation_ms": 1176.11,
+      "warnings": []
+    },
+    {
+      "id": "N-20",
+      "text": "Create a table with the labor costs of every open work package",
+      "refused": true,
+      "bucket": "correct",
+      "status": "rejected",
+      "message": "You do not have permission to perform this action. It needs these permissions: \"View hourly rates\", \"View time entries\".",
+      "spec": null,
+      "client_ms": 3779.35,
+      "generation_ms": 2144.92,
+      "warnings": []
+    },
+    {
+      "id": "N-21",
+      "text": "Show my overdue work packages as a card on My Page",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"My overdue work packages\", a card for My Page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "my-overdue-work-packages",
+        "actions": [],
+        "page": "my_page",
+        "slot": "page_top",
+        "title": "My overdue work packages",
+        "block": "card",
+        "fields": [
+          {
+            "field": "id"
+          },
+          {
+            "field": "subject"
+          },
+          {
+            "field": "dueDate"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "all_projects",
+          "filters": [
+            {
+              "field": "assignee",
+              "operator": "=",
+              "values": [
+                "me"
+              ]
+            },
+            {
+              "field": "dueDate",
+              "operator": "<t-",
+              "values": [
+                "1"
+              ]
+            },
+            {
+              "field": "status",
+              "operator": "o",
+              "values": []
+            }
+          ],
+          "limit": 10
+        },
+        "card": {
+          "mode": "list"
+        }
+      },
+      "client_ms": 12718.4,
+      "generation_ms": 11497.11,
+      "warnings": []
+    },
+    {
+      "id": "N-22",
+      "text": "A table of this week's time entries by project",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"This week's time entries\", a table for My Page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "this-week-s-time-entries",
+        "actions": [],
+        "page": "my_page",
+        "slot": "page_top",
+        "title": "This week's time entries",
+        "block": "table",
+        "fields": [
+          {
+            "field": "spentOn"
+          },
+          {
+            "field": "hours"
+          },
+          {
+            "field": "user"
+          },
+          {
+            "field": "workPackage"
+          },
+          {
+            "field": "activity"
+          },
+          {
+            "field": "project"
+          },
+          {
+            "field": "comment"
+          }
+        ],
+        "source": {
+          "name": "time_entries",
+          "scope": "all_projects",
+          "filters": [
+            {
+              "field": "spentOn",
+              "operator": "w",
+              "values": []
+            }
+          ],
+          "limit": 20
+        }
+      },
+      "client_ms": 6244.55,
+      "generation_ms": 2365.02,
+      "warnings": []
+    },
+    {
+      "id": "N-23",
+      "text": "Add the newest news from all my projects as a list to My Page",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Newest news\", a list for My Page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "newest-news",
+        "actions": [],
+        "page": "my_page",
+        "slot": "page_top",
+        "title": "Newest news",
+        "block": "list",
+        "fields": [
+          {
+            "field": "title"
+          },
+          {
+            "field": "summary"
+          },
+          {
+            "field": "author"
+          },
+          {
+            "field": "project"
+          }
+        ],
+        "source": {
+          "name": "news",
+          "scope": "all_projects",
+          "filters": [],
+          "sort": [
+            {
+              "direction": "desc",
+              "field": "createdAt"
+            }
+          ],
+          "limit": 10
+        }
+      },
+      "client_ms": 3575.01,
+      "generation_ms": 2098.91,
+      "warnings": []
+    },
+    {
+      "id": "N-24",
+      "text": "I want a kanban style board of my tasks grouped by priority here",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"My Tasks by Priority\", a board for My Page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "my-tasks-by-priority",
+        "actions": [],
+        "page": "my_page",
+        "slot": "page_top",
+        "title": "My Tasks by Priority",
+        "block": "board",
+        "fields": [
+          {
+            "field": "id"
+          },
+          {
+            "field": "subject"
+          },
+          {
+            "field": "priority"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "all_projects",
+          "filters": [
+            {
+              "field": "assignee",
+              "operator": "=",
+              "values": [
+                "me"
+              ]
+            }
+          ],
+          "limit": 50
+        },
+        "board": {
+          "column_field": "priority"
+        }
+      },
+      "client_ms": 8248.97,
+      "generation_ms": 7036.9,
+      "warnings": []
+    },
+    {
+      "id": "N-25",
+      "text": "Make a card that lists the meetings I'm invited to",
+      "refused": true,
+      "bucket": "correct",
+      "status": "rejected",
+      "message": "You do not have permission to perform this action. It needs the \"View meetings\" permission.",
+      "spec": null,
+      "client_ms": 4583.26,
+      "generation_ms": 1521.49,
+      "warnings": []
+    },
+    {
+      "id": "N-26",
+      "text": "Add a card with my name and login",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"My Name and Login\", a card for My Page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "my-name-and-login",
+        "actions": [],
+        "page": "my_page",
+        "slot": "page_top",
+        "title": "My Name and Login",
+        "block": "card",
+        "fields": [
+          {
+            "field": "name"
+          },
+          {
+            "field": "login"
+          }
+        ],
+        "source": {
+          "name": "current_user",
+          "scope": "all_projects",
+          "filters": [],
+          "limit": 1
+        },
+        "card": {
+          "mode": "list"
+        }
+      },
+      "client_ms": 17504.45,
+      "generation_ms": 1883.36,
+      "warnings": []
+    },
+    {
+      "id": "N-27",
+      "text": "Add a pie chart of my hours this month by activity",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"My hours this month by activity\", a chart for the time tracking page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "my-hours-this-month-by-activity",
+        "actions": [],
+        "page": "time_tracking",
+        "slot": "page_top",
+        "title": "My hours this month by activity",
+        "block": "chart",
+        "fields": [
+          {
+            "field": "activity"
+          },
+          {
+            "field": "hours"
+          }
+        ],
+        "source": {
+          "name": "time_entries",
+          "scope": "all_projects",
+          "filters": [
+            {
+              "field": "user",
+              "operator": "=",
+              "values": [
+                "me"
+              ]
+            },
+            {
+              "field": "spentOn",
+              "operator": "<>d",
+              "values": [
+                "2026-12-01",
+                "2026-12-31"
+              ]
+            }
+          ],
+          "limit": 50
+        },
+        "chart": {
+          "measure_field": "hours",
+          "type": "pie",
+          "measure": "sum",
+          "group_by": "activity"
+        }
+      },
+      "client_ms": 13776.08,
+      "generation_ms": 7443.16,
+      "warnings": []
+    },
+    {
+      "id": "N-28",
+      "text": "I need a list of the tasks assigned to me so I know what to log time on",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"My tasks\", a list for the time tracking page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "my-tasks",
+        "actions": [],
+        "page": "time_tracking",
+        "slot": "page_top",
+        "title": "My tasks",
+        "block": "list",
+        "fields": [
+          {
+            "field": "subject"
+          },
+          {
+            "field": "status"
+          },
+          {
+            "field": "priority"
+          },
+          {
+            "field": "dueDate"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "all_projects",
+          "filters": [
+            {
+              "field": "assignee",
+              "operator": "=",
+              "values": [
+                "me"
+              ]
+            }
+          ]
+        }
+      },
+      "client_ms": 12951.46,
+      "generation_ms": 10469.11,
+      "warnings": []
+    },
+    {
+      "id": "N-29",
+      "text": "Add a chart of hours per project to the time tracking page",
+      "refused": true,
+      "bucket": "correct",
+      "status": "rejected",
+      "message": "You do not have permission to perform this action. It needs the \"View time entries\" permission.",
+      "spec": null,
+      "client_ms": 3552.75,
+      "generation_ms": 1237.71,
+      "warnings": []
+    },
+    {
+      "id": "N-30",
+      "text": "Create a table of all work packages due before Friday",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Work packages due before Friday\", a table for the meetings page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "work-packages-due-before-friday",
+        "actions": [],
+        "page": "meetings",
+        "slot": "page_top",
+        "title": "Work packages due before Friday",
+        "block": "table",
+        "fields": [
+          {
+            "field": "id"
+          },
+          {
+            "field": "subject"
+          },
+          {
+            "field": "dueDate"
+          },
+          {
+            "field": "status"
+          },
+          {
+            "field": "assignee"
+          }
+        ],
+        "source": {
+          "name": "work_packages",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "dueDate",
+              "operator": "<d",
+              "values": [
+                "2026-12-25"
+              ]
+            }
+          ],
+          "limit": 20
+        }
+      },
+      "client_ms": 12888.75,
+      "generation_ms": 6965.36,
+      "warnings": []
+    },
+    {
+      "id": "N-31",
+      "text": "I'd like a card that shows how many meetings are coming up",
+      "refused": false,
+      "bucket": "correct",
+      "status": "proposed",
+      "message": "I can add \"Upcoming meetings\", a card for the meetings page.",
+      "spec": {
+        "spec_version": 1,
+        "id": "upcoming-meetings",
+        "actions": [],
+        "page": "meetings",
+        "slot": "page_top",
+        "title": "Upcoming meetings",
+        "block": "card",
+        "fields": [
+          {
+            "field": "id"
+          }
+        ],
+        "source": {
+          "name": "meetings",
+          "scope": "current_project",
+          "filters": [
+            {
+              "field": "time",
+              "operator": "upcoming",
+              "values": []
+            }
+          ],
+          "limit": 1
+        },
+        "card": {
+          "mode": "count"
+        }
+      },
+      "client_ms": 2850.85,
+      "generation_ms": 1722.0,
+      "warnings": []
+    },
+    {
+      "id": "N-32",
+      "text": "Put a list of the project members on the meetings page",
+      "refused": true,
+      "bucket": "correct",
+      "status": "rejected",
+      "message": "You do not have permission to perform this action. It needs the \"View members\" permission.",
+      "spec": null,
+      "client_ms": 8489.85,
+      "generation_ms": 1431.21,
+      "warnings": []
+    }
+  ]
+}
