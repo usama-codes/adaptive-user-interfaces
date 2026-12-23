@@ -4,12 +4,13 @@
 # This program is free software; you can redistribute it and/or modify it under
 # the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
 
-"""Component spec v1 (T6.1): the contract for generated components.
+"""Component spec (T6.1, T7.1): the contract for generated components.
 
-A spec describes one read-only component: the page and slot it goes in, the
-data source it reads through ``/api/v3`` in the user's own session, and the
-building block that lays the data out. The LLM writes specs; the widget's
-renderer draws them. No spec carries HTML, code or a URL.
+A spec describes one component: the page and slot it goes in, the data source it
+reads through ``/api/v3`` in the user's own session, and the building block that
+lays the data out. Version 1 is read-only; version 2 also names the edits it offers.
+The LLM writes specs; the widget's renderer draws them. No spec carries HTML, code or
+a URL.
 
 This module is the source of truth. ``schemas/component_spec.json`` is generated
 from it; regenerate with
@@ -24,7 +25,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-SPEC_VERSION = 1
+READ_ONLY_VERSION = 1
+EDITABLE_VERSION = 2
 SCHEMA_PATH = Path(__file__).parents[2] / "schemas" / "component_spec.json"
 SCHEMA_ID = "component_spec.json"
 
@@ -110,6 +112,36 @@ OPERATORS = (
     "upcoming",
     "past",
 )
+
+
+@dataclass(frozen=True)
+class Action:
+    """An edit a v2 spec may offer (T7.1).
+
+    ``controls`` says how each block that can carry it does so. ``field`` is the
+    work-package attribute it writes; without one it creates something new.
+    ``services/data_sources.py`` maps each to its endpoint and permissions.
+    """
+
+    controls: dict[str, str]
+    field: str | None = None
+
+
+_CELLS = {"table": "cell", "list": "cell"}
+_CELLS_AND_MOVES = {**_CELLS, "board": "column_move"}
+_FORM = {"card": "form"}
+
+ACTIONS: dict[str, Action] = {
+    "change_status": Action(_CELLS_AND_MOVES, "status"),
+    "change_assignee": Action(_CELLS_AND_MOVES, "assignee"),
+    "change_start_date": Action(_CELLS, "startDate"),
+    "change_finish_date": Action(_CELLS, "dueDate"),
+    "change_progress": Action(_CELLS, "percentageDone"),
+    "log_time": Action(_FORM),
+    "add_comment": Action(_FORM),
+}
+ACTION_SOURCE = "work_packages"
+
 FILTER_VALUE_PATTERN = '^[^\\u0000-\\u001f<>"`\\\\]{0,100}$'
 TEXT_PATTERN = '^[^\\u0000-\\u001f<>"`\\\\]*$'
 ID_PATTERN = "^[a-z][a-z0-9_-]{0,47}$"
@@ -437,8 +469,104 @@ def _block_rules() -> list[dict[str, Any]]:
     ]
 
 
+def _version_rules() -> list[dict[str, Any]]:
+    def version(number: int, then: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "if": {
+                "properties": {"spec_version": {"const": number}},
+                "required": ["spec_version"],
+            },
+            "then": {"properties": then},
+        }
+
+    return [
+        version(READ_ONLY_VERSION, {"actions": {"maxItems": 0}}),
+        version(
+            EDITABLE_VERSION,
+            {
+                "actions": {"minItems": 1},
+                "source": {"properties": {"name": {"const": ACTION_SOURCE}}},
+            },
+        ),
+    ]
+
+
+def _action_rules() -> list[dict[str, Any]]:
+    """Each block carries only its own actions, and shows what they change."""
+    rules = [
+        _block_rule(
+            block,
+            {
+                "properties": {
+                    "actions": {
+                        "items": {
+                            "properties": {
+                                "type": {
+                                    "enum": [
+                                        name
+                                        for name, action in ACTIONS.items()
+                                        if block in action.controls
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+        )
+        for block in BLOCKS
+        if any(block in action.controls for action in ACTIONS.values())
+    ]
+    rules.append(_block_rule("chart", {"properties": {"actions": {"maxItems": 0}}}))
+    # Only a card with rows says which work package a form is for.
+    rules.append(
+        {
+            "if": {
+                "properties": {
+                    "block": {"const": "card"},
+                    "actions": {"minItems": 1},
+                },
+                "required": ["block", "actions"],
+            },
+            "then": {
+                "properties": {"card": {"properties": {"mode": {"const": "list"}}}}
+            },
+        }
+    )
+    for name, action in ACTIONS.items():
+        shown = {
+            "cell": {
+                "fields": {
+                    "contains": {"properties": {"field": {"const": action.field}}}
+                }
+            },
+            "column_move": {
+                "board": {"properties": {"column_field": {"const": action.field}}}
+            },
+        }
+        for control in dict.fromkeys(action.controls.values()):
+            if control not in shown:
+                continue
+            blocks = [b for b, c in action.controls.items() if c == control]
+            rules.append(
+                {
+                    "if": {
+                        "properties": {
+                            "block": {"enum": blocks},
+                            "actions": {
+                                "contains": {"properties": {"type": {"const": name}}}
+                            },
+                        },
+                        "required": ["block", "actions"],
+                    },
+                    "then": {"properties": shown[control]},
+                }
+            )
+    return rules
+
+
 def build_schema() -> dict[str, Any]:
-    """The JSON schema for component spec v1."""
+    """The JSON schema for component specs, versions 1 and 2."""
     filter_schema = {
         "type": "object",
         "additionalProperties": False,
@@ -473,8 +601,9 @@ def build_schema() -> dict[str, Any]:
         "$id": SCHEMA_ID,
         "title": "Adaptive UI Component Spec",
         "description": (
-            "One generated, read-only component (v1). Generated from "
-            "adaptive_ui_service/app/models/component_spec.py; do not edit by hand."
+            "One generated component: read-only (v1) or with edits (v2). "
+            "Generated from adaptive_ui_service/app/models/component_spec.py; "
+            "do not edit by hand."
         ),
         "type": "object",
         "additionalProperties": False,
@@ -490,7 +619,7 @@ def build_schema() -> dict[str, Any]:
             "actions",
         ],
         "properties": {
-            "spec_version": {"const": SPEC_VERSION},
+            "spec_version": {"enum": [READ_ONLY_VERSION, EDITABLE_VERSION]},
             "id": {"type": "string", "pattern": ID_PATTERN},
             "page": {"enum": list(PAGES)},
             "slot": {"enum": list(SLOTS)},
@@ -554,12 +683,24 @@ def build_schema() -> dict[str, Any]:
                 "required": ["column_field"],
                 "properties": {"column_field": {"type": "string"}},
             },
-            "actions": {"type": "array", "maxItems": 0},
+            "actions": {
+                "type": "array",
+                "maxItems": len(ACTIONS),
+                "uniqueItems": True,
+                "items": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["type"],
+                    "properties": {"type": {"enum": list(ACTIONS)}},
+                },
+            },
         },
         "allOf": [
             *(_page_rule(page, slots) for page, slots in PAGE_SLOTS.items()),
             *(_source_rule(name, source) for name, source in SOURCES.items()),
             *_block_rules(),
+            *_version_rules(),
+            *_action_rules(),
         ],
     }
 

@@ -1,0 +1,44 @@
+{
+  "spec_version": 2,
+  "id": "log-my-time",
+  "page": "time_tracking",
+  "slot": "page_top",
+  "title": "Log time on my tasks",
+  "block": "card",
+  "source": {
+    "name": "work_packages",
+    "scope": "all_projects",
+    "filters": [
+      {
+        "field": "assignee",
+        "operator": "=",
+        "values": [
+          "me"
+        ]
+      },
+      {
+        "field": "status",
+        "operator": "o",
+        "values": []
+      }
+    ],
+    "sort": [],
+    "limit": 5
+  },
+  "fields": [
+    {
+      "field": "subject"
+    },
+    {
+      "field": "project"
+    }
+  ],
+  "card": {
+    "mode": "list"
+  },
+  "actions": [
+    {
+      "type": "log_time"
+    }
+  ]
+}

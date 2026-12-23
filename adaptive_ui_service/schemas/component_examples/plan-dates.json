@@ -1,0 +1,51 @@
+{
+  "spec_version": 2,
+  "id": "plan-dates",
+  "page": "gantt",
+  "slot": "page_bottom",
+  "title": "Reschedule open work",
+  "block": "table",
+  "source": {
+    "name": "work_packages",
+    "scope": "current_project",
+    "filters": [
+      {
+        "field": "status",
+        "operator": "o",
+        "values": []
+      }
+    ],
+    "sort": [
+      {
+        "field": "startDate",
+        "direction": "asc"
+      }
+    ],
+    "limit": 20
+  },
+  "fields": [
+    {
+      "field": "subject"
+    },
+    {
+      "field": "assignee"
+    },
+    {
+      "field": "startDate"
+    },
+    {
+      "field": "dueDate"
+    }
+  ],
+  "actions": [
+    {
+      "type": "change_assignee"
+    },
+    {
+      "type": "change_start_date"
+    },
+    {
+      "type": "change_finish_date"
+    }
+  ]
+}

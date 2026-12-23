@@ -27,7 +27,8 @@ function loadExamples() {
     .map((name) => JSON.parse(fs.readFileSync(path.join(EXAMPLES_DIR, name), "utf8")));
 }
 
-const EXAMPLES = loadExamples();
+const EXAMPLES = loadExamples().filter((spec) => spec.spec_version === 1);
+const EDITABLE_EXAMPLES = loadExamples().filter((spec) => spec.spec_version === 2);
 
 function example(id) {
   const spec = EXAMPLES.find((item) => item.id === id);
@@ -387,8 +388,8 @@ test("a reply that is not a collection shows an error, not a crash", async () =>
 
 test("a spec this renderer does not support is refused without reading data", async () => {
   const unknownBlock = { ...example("open-versions"), block: "iframe" };
-  const withActions = { ...example("open-versions"), actions: [{ kind: "set_status" }] };
-  for (const spec of [unknownBlock, withActions, null]) {
+  assert.equal(EDITABLE_EXAMPLES.length, 6);
+  for (const spec of [unknownBlock, ...EDITABLE_EXAMPLES, null]) {
     const fetch = fakeFetch();
     const { root, handle } = await draw(spec, fetch);
     assert.equal(handle.state, "error");

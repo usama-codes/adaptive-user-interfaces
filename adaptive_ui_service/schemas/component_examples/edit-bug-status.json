@@ -1,0 +1,47 @@
+{
+  "spec_version": 2,
+  "id": "edit-bug-status",
+  "page": "work_packages",
+  "slot": "page_top",
+  "title": "Open bugs",
+  "block": "table",
+  "source": {
+    "name": "work_packages",
+    "scope": "current_project",
+    "filters": [
+      {
+        "field": "type",
+        "operator": "=",
+        "values": [
+          "Bug"
+        ]
+      },
+      {
+        "field": "status",
+        "operator": "o",
+        "values": []
+      }
+    ],
+    "sort": [],
+    "limit": 20
+  },
+  "fields": [
+    {
+      "field": "id"
+    },
+    {
+      "field": "subject"
+    },
+    {
+      "field": "status"
+    },
+    {
+      "field": "priority"
+    }
+  ],
+  "actions": [
+    {
+      "type": "change_status"
+    }
+  ]
+}
