@@ -304,8 +304,8 @@ OpenProject's Angular pages weren't built to be extended, so placing components 
 
 ### Definition of Done
 
-- [ ] Every listed slot renders a component in the E2E check
-- [ ] `CONTRACTS.md` lists the slots
+- [x] Every listed slot renders a component in the E2E check
+- [x] `CONTRACTS.md` lists the slots
 
 ### Acceptance Criteria
 

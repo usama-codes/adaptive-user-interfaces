@@ -25,7 +25,8 @@ the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md
 
   <%= stylesheet_link_tag "adaptive-intent-widget", media: "all" %>
   <%= stylesheet_link_tag "component-renderer", media: "all" %>
-  <%# Generated components (T6.7); loaded first so the widget can use it. %>
+  <%# Generated components (T6.7) and their page slots (T6.8); loaded first so the widget can use them. %>
   <%= nonced_javascript_include_tag "component-renderer", defer: true %>
+  <%= nonced_javascript_include_tag "component-slots", defer: true %>
   <%= nonced_javascript_include_tag "adaptive-intent-widget", defer: true %>
 <% end %>

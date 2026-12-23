@@ -2,7 +2,7 @@
   "spec_version": 2,
   "id": "plan-dates",
   "page": "gantt",
-  "slot": "page_bottom",
+  "slot": "page_top",
   "title": "Reschedule open work",
   "block": "table",
   "source": {
