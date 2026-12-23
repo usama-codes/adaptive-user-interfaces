@@ -235,6 +235,12 @@ class RetrievalService:
             ),
         )
 
+    def embed(self, text: str) -> np.ndarray | None:
+        """The normalized vector of one text, or None without an index."""
+        if self._embedder is None:
+            return None
+        return l2_normalize(self._embedder.encode([text]))[0]
+
     def retrieve(self, query: str, k: int = 5) -> list[ScoredCapability]:
         if k < 1:
             raise ValueError("k must be at least 1")
