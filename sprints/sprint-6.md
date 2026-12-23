@@ -331,7 +331,7 @@ Generated components are new UI the user hasn't seen, so they should preview it 
 
 ### Definition of Done
 
-- [ ] Preview, Add, Change, Cancel and Undo tested
+- [x] Preview, Add, Change, Cancel and Undo tested
 - [ ] Widget tests pass in CI
 
 ### Acceptance Criteria

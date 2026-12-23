@@ -61,6 +61,7 @@
         messages: 0,
         pageLoads: 0,
         results: {},
+        components: {},
       };
     });
   }
@@ -83,6 +84,7 @@
         messages: current.messages,
         pageLoads: current.pageLoads,
         results: current.results,
+        components: current.components ?? {},
       });
       state.current = null;
     });
@@ -257,6 +259,14 @@
     const result = event.detail?.status ?? "unknown";
     countDuringTask(function (current) {
       current.results[result] = (current.results[result] ?? 0) + 1;
+    });
+  });
+
+  document.addEventListener("aiw:component-preview", function (event) {
+    const action = event.detail?.action ?? "unknown";
+    countDuringTask(function (current) {
+      current.components = current.components ?? {};
+      current.components[action] = (current.components[action] ?? 0) + 1;
     });
   });
 

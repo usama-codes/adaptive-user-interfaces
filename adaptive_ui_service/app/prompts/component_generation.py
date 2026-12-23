@@ -64,6 +64,9 @@ names, or else `current_page`, or else my_page for the user's own data and
 project_overview for a project's. The slot is one that page has: page_top is above the
 page's content, page_bottom is below it, details_panel is beside a work package. Use
 page_top unless the request says otherwise.
+Change: when `current_spec` is set, the user is changing that component. Start
+from it and change only what the request asks for; keep its page and slot unless
+the request moves it.
 Scope: `default_scope` unless the request says otherwise; "all my projects" is
 all_projects.
 

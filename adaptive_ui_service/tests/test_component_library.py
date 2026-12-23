@@ -134,6 +134,7 @@ class Harness:
         self.candidates: list[ScoredCapability] = []
         self.component = OVERDUE
         self.model_calls = 0
+        self.generation_requests: list[dict[str, Any]] = []
 
     def retrieve(self, query: str, k: int = 5) -> list[ScoredCapability]:
         return self.candidates[:k]
@@ -145,6 +146,8 @@ class Harness:
         self.model_calls += 1
         tools = [t["function"]["name"] for t in json.loads(request.content)["tools"]]
         if GENERATE_COMPONENT_TOOL in tools:
+            messages = json.loads(request.content)["messages"]
+            self.generation_requests.append(json.loads(messages[1]["content"]))
             call = {"name": GENERATE_COMPONENT_TOOL, "arguments": self.component}
         else:
             intent = {
@@ -190,15 +193,16 @@ class Harness:
         *,
         session_id: str | None = None,
         page: str | None = "work_packages",
+        revises: str | None = None,
     ) -> dict[str, Any]:
-        response = await self.post(
-            "/intent",
-            {
-                "session_id": session_id or self.session(),
-                "raw_text": text,
-                "page": page,
-            },
-        )
+        body = {
+            "session_id": session_id or self.session(),
+            "raw_text": text,
+            "page": page,
+        }
+        if revises is not None:
+            body["revises"] = revises
+        response = await self.post("/intent", body)
         assert response.status_code == 200, response.text
         return response.json()
 
@@ -548,3 +552,70 @@ async def test_a_database_error_means_no_hit() -> None:
     )
 
     assert hit is None
+
+
+# -- changing a proposal (T6.9) -----------------------------------------------
+
+
+@requires_postgres
+@pytest.mark.asyncio
+async def test_changing_a_proposal_reads_it_and_proposes_again(
+    harness: Harness, db_engine: AsyncEngine
+) -> None:
+    session_id = harness.session()
+    first = await harness.ask(session_id=session_id)
+    harness.component = {**OVERDUE, "title": "My overdue work, as a list"}
+    harness.component.update(block="list", card=None)
+    del harness.component["card"]
+    harness.generation_requests.clear()
+
+    changed = await harness.ask(
+        "show it as a list", session_id=session_id, revises=first["proposal_id"]
+    )
+
+    assert changed["status"] == "proposed", changed
+    assert changed["version_id"] is None
+    assert changed["proposal_id"] not in (None, first["proposal_id"])
+    assert changed["ui_change"]["value"]["block"] == "list"
+    (context,) = harness.generation_requests
+    assert context["request"] == "show it as a list"
+    assert context["current_spec"] == first["ui_change"]["value"]
+    assert context["page"] == "work_packages"
+    assert await rows(db_engine, Version) == []
+
+    session = harness.store.get_session(session_id)
+    assert session.proposals[changed["proposal_id"]].request_text == REQUEST
+
+
+@requires_postgres
+@pytest.mark.asyncio
+async def test_a_change_skips_the_library(harness: Harness) -> None:
+    session_id = harness.session()
+    await harness.accept(session_id=session_id)
+    assert (await harness.ask(session_id=session_id))["status"] == "ok"
+    first = await harness.ask("a chart of my late tasks", session_id=session_id)
+    assert first["status"] == "proposed", first
+    harness.generation_requests.clear()
+
+    changed = await harness.ask(
+        REQUEST, session_id=session_id, revises=first["proposal_id"]
+    )
+
+    assert changed["status"] == "proposed", changed
+    assert len(harness.generation_requests) == 1
+
+
+@requires_postgres
+@pytest.mark.asyncio
+async def test_changing_an_unknown_proposal_is_not_found(harness: Harness) -> None:
+    response = await harness.post(
+        "/intent",
+        {
+            "session_id": harness.session(),
+            "raw_text": "show it as a list",
+            "revises": "no-such-proposal",
+        },
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "PROPOSAL_NOT_FOUND"

@@ -226,6 +226,7 @@
   // A fast-path reply arrives in well under a second; a longer wait means the
   // request went to the language model or the slow path (T5.9).
   const WORKING_DELAY_MS = 1000;
+  const INPUT_PLACEHOLDER = "Ask or change this page…";
   const WORKING_MESSAGE = "Working on it…";
   const DRAG_THRESHOLD_PX = 4;
   const LAUNCHER_POSITION_KEY = "aiw-position:launcher";
@@ -1079,7 +1080,7 @@
     const input = document.createElement("input");
     input.type = "text";
     input.className = "aiw-input";
-    input.placeholder = "Ask or change this page…";
+    input.placeholder = INPUT_PLACEHOLDER;
     input.autocomplete = "off";
     input.setAttribute("aria-label", "Your message");
     input.required = true;
@@ -1312,6 +1313,9 @@
     // the first read of the history answers, it stays available.
     let undoAvailable = true;
 
+    let preview = null;
+    let revising = null;
+
     function setUndoAvailable(available) {
       undoAvailable = available;
       undoButton.disabled = !available || form.getAttribute("aria-busy") === "true";
@@ -1322,6 +1326,7 @@
       input.disabled = isBusy;
       sendButton.disabled = isBusy;
       undoButton.disabled = isBusy || !undoAvailable;
+      setPreviewDisabled(isBusy);
 
       if (isBusy) {
         form.setAttribute("aria-busy", "true");
@@ -1400,13 +1405,16 @@
       return response;
     }
 
-    async function submitIntent(rawText) {
+    async function submitIntent(rawText, revises) {
       const response = await sendWithSession(function (sessionId) {
-        return postJson("/intent", {
-          session_id: sessionId,
-          raw_text: rawText,
-        });
+        const body = { session_id: sessionId, raw_text: rawText };
+        if (revises) body.revises = revises;
+        return postJson("/intent", body);
       });
+
+      if (revises && response.status === 404) {
+        throw new Error("PROPOSAL_EXPIRED");
+      }
 
       if (!response.ok) {
         throw new Error("INTENT_REQUEST_FAILED");
@@ -2406,6 +2414,169 @@
       );
     }
 
+
+    function announcePreview(action) {
+      if (
+        typeof root.dispatchEvent === "function" &&
+        typeof CustomEvent === "function"
+      ) {
+        root.dispatchEvent(
+          new CustomEvent("aiw:component-preview", {
+            bubbles: true,
+            detail: { action: action },
+          })
+        );
+      }
+    }
+
+    function stopRevising() {
+      revising = null;
+      input.placeholder = INPUT_PLACEHOLDER;
+    }
+
+    function closePreview() {
+      if (!preview) return;
+      preview.rendered?.destroy?.();
+      preview.card.remove();
+      if (revising?.proposalId === preview.proposalId) stopRevising();
+      preview = null;
+    }
+
+    function setPreviewDisabled(disabled) {
+      for (const button of preview?.buttons ?? []) button.disabled = disabled;
+    }
+
+    async function acceptProposal(proposalId) {
+      const response = await sendWithSession(function (sessionId) {
+        return postJson("/components/accept", {
+          session_id: sessionId,
+          proposal_id: proposalId,
+        });
+      });
+
+      if (response.ok) {
+        return { result: await response.json() };
+      }
+      return { status: response.status };
+    }
+
+    // Nothing is stored or placed until Add: the preview draws the spec here only.
+    function showPreview(data) {
+      const spec = data.ui_change?.value;
+      const proposalId = data.proposal_id;
+      const named = data.capability?.name;
+      const title =
+        typeof named === "string" && named.trim()
+          ? named
+          : typeof spec?.title === "string"
+            ? spec.title
+            : "this component";
+
+      if (
+        !spec ||
+        typeof spec !== "object" ||
+        typeof proposalId !== "string" ||
+        typeof AdaptiveComponentRenderer !== "object"
+      ) {
+        appendMessage(`I worked out "${title}", but this page can't preview components.`, "assistant");
+        return;
+      }
+
+      closePreview();
+
+      const card = document.createElement("div");
+      card.className = "aiw-preview";
+      card.setAttribute("role", "group");
+      card.setAttribute("aria-label", `Preview of ${title}`);
+
+      const text = document.createElement("p");
+      text.className = "aiw-preview-text";
+      text.textContent =
+        typeof data.message === "string" && data.message.trim()
+          ? `${data.message} Here's a preview.`
+          : `Here's a preview of "${title}".`;
+
+      const body = document.createElement("div");
+      body.className = "aiw-preview-body";
+
+      const add = suggestionButton("aiw-suggestion-accept aiw-preview-add", "Add", async function () {
+        if (add.disabled) return;
+        setPreviewDisabled(true);
+        setBusy(true);
+
+        try {
+          const answer = await acceptProposal(proposalId);
+
+          if (answer.result) {
+            closePreview();
+            const shown = await displayIntentResult(answer.result);
+            announcePreview(answer.result.status === "ok" && !shown ? "added" : "not_added");
+            return;
+          }
+
+          if (answer.status === 409) {
+            setPreviewDisabled(false);
+            appendMessage("Another change was saved at the same time. Press Add again.", "assistant");
+            return;
+          }
+
+          closePreview();
+          announcePreview("not_added");
+          appendMessage(
+            answer.status === 404
+              ? "That preview has expired. Ask for the component again."
+              : answer.status === 422
+                ? "This component needs a project. Open one, then ask for it again."
+                : "I couldn't add the component. Please ask for it again.",
+            "assistant"
+          );
+        } catch (error) {
+          setPreviewDisabled(false);
+          appendMessage(getUserFriendlyError(error), "assistant");
+        } finally {
+          setBusy(false);
+        }
+      });
+
+      const change = suggestionButton("aiw-preview-change", "Change", function () {
+        revising = { proposalId: proposalId, title: title };
+        input.placeholder = `What should change in "${title}"?`;
+        appendMessage(
+          `What should I change in "${title}"? For example: "show it as a chart" or "only my tasks".`,
+          "assistant",
+          { keep: false }
+        );
+        announcePreview("change");
+        input.focus();
+      });
+
+      const cancel = suggestionButton("aiw-preview-cancel", "Cancel", function () {
+        closePreview();
+        announcePreview("cancelled");
+        appendMessage(`OK, I won't add "${title}".`, "assistant");
+      });
+
+      const actions = document.createElement("div");
+      actions.className = "aiw-suggestion-actions aiw-preview-actions";
+      actions.append(add, change, cancel);
+      card.append(text, body, actions);
+      messages.appendChild(card);
+
+      let rendered = null;
+      try {
+        rendered = AdaptiveComponentRenderer.render(body, spec, {
+          projectId: hasProject ? projectId : undefined,
+        });
+      } catch {
+        body.textContent = "The preview couldn't be drawn.";
+      }
+
+      preview = { card, proposalId, rendered, buttons: [add, change, cancel] };
+      messages.scrollTop = messages.scrollHeight;
+      if (!panel.hidden) showSheet();
+      announcePreview("shown");
+    }
+
     async function displayIntentResult(data) {
       if (!data || typeof data.status !== "string") {
         appendMessage(
@@ -2452,16 +2623,8 @@
         return "not_applied";
       }
 
-      // A new component. Showing and adding it is T6.9; nothing is stored yet.
       if (data.status === "proposed") {
-        const title = data.capability?.name;
-
-        appendMessage(
-          typeof title === "string" && title.trim()
-            ? `I worked out "${title}", but I can't add new components to the page yet.`
-            : "I can't add new components to the page yet.",
-          "assistant"
-        );
+        showPreview(data);
         return;
       }
 
@@ -2494,6 +2657,10 @@
           error.message === "INVALID_SESSION_RESPONSE")
       ) {
         return "I couldn't start an assistant session. Please try again.";
+      }
+
+      if (error && error.message === "PROPOSAL_EXPIRED") {
+        return "That preview has expired. Ask for the component again.";
       }
 
       if (error && error.message === "UNDO_FAILED") {
@@ -2573,14 +2740,18 @@
         working.className += " aiw-working";
       }, WORKING_DELAY_MS);
 
+      const revises = revising?.proposalId;
+
       try {
-        const result = await submitIntent(message);
+        const result = await submitIntent(message, revises);
+        if (revises) stopRevising();
         const shown = await displayIntentResult(result);
         announceIntentResult(
           shown ?? (typeof result?.status === "string" ? result.status : "invalid")
         );
       } catch (error) {
         announceIntentResult("error");
+        if (error?.message === "PROPOSAL_EXPIRED") closePreview();
         appendMessage(getUserFriendlyError(error), "assistant");
         input.value = message;
       } finally {

@@ -68,6 +68,8 @@ class IntentRequest(BaseModel):
     raw_text: str = Field(min_length=1, max_length=2000)
     project_id: int | None = Field(default=None, ge=1)
     page: Literal[PAGES] | None = None
+    # A proposal the user is changing (T6.9): the request is read against its spec.
+    revises: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class IntentResponse(BaseModel):
@@ -79,6 +81,12 @@ class IntentResponse(BaseModel):
     ui_change: dict[str, Any] | None = None
     # Accepts a proposed component with POST /components/accept.
     proposal_id: str | None = None
+
+
+REVISION_FAILED_MESSAGE = (
+    "I couldn't change the component that way. Try saying what to change, "
+    'such as "show it as a chart" or "only my tasks".'
+)
 
 
 def _elapsed_ms(start_time: float) -> float:
@@ -150,6 +158,9 @@ async def receive_intent(
     session = require_session(session_store, body.session_id)
     request.state.session_id = body.session_id
     session_ms = _elapsed_ms(session_start)
+    revising = session.proposals.get(body.revises) if body.revises else None
+    if body.revises and revising is None:
+        raise exceptions.ProposalNotFoundError()
 
     resolved_project_id = (
         body.project_id if body.project_id is not None else session.project_id
@@ -180,10 +191,12 @@ async def receive_intent(
     )
     # Normalization decides whether this is a new component, so it takes neither
     # shortcut: "a list of who is on this project and their roles" is one component.
-    maybe_component = settings.slow_path_enabled and router_service.asks_for_component(
+    maybe_component = revising is not None or (
+        settings.slow_path_enabled and router_service.asks_for_component(body.raw_text)
+    )
+    several_changes = revising is None and router_service.names_several_changes(
         body.raw_text
     )
-    several_changes = router_service.names_several_changes(body.raw_text)
     direct_match = (
         None
         if several_changes or maybe_component
@@ -221,12 +234,16 @@ async def receive_intent(
 
     # A component the user accepted before needs no language model (T6.3).
     library_start = time.perf_counter()
-    hit = await library.find(
-        db,
-        user_id=session.user_id,
-        request_text=body.raw_text,
-        page=body.page,
-        project_id=resolved_project_id,
+    hit = (
+        None
+        if revising is not None
+        else await library.find(
+            db,
+            user_id=session.user_id,
+            request_text=body.raw_text,
+            page=body.page,
+            project_id=resolved_project_id,
+        )
     )
     if hit is not None and (direct_match is None or hit.score >= direct_match.score):
         access, catalogue = await asyncio.gather(
@@ -289,6 +306,8 @@ async def receive_intent(
     normalize_ms = 0.0
     if decision is not None:
         intent = decision.intent
+    elif revising is not None:
+        intent = router_service.component_intent(revising.spec["page"], 1.0)
     elif direct_match is not None:
         intent = router_service.intent_for_match(direct_match)
     else:
@@ -319,10 +338,11 @@ async def receive_intent(
             outcome = await component_generation_service.generate(
                 body.raw_text,
                 page=intent.get("page"),
-                current_page=body.page,
+                current_page=revising.current_page if revising else body.page,
                 catalogue=catalogue,
                 access=access,
                 settings=settings,
+                current_spec=revising.spec if revising else None,
             )
         except llm_providers.LlmUnavailableError:
             return _assistant_busy(body, session.user_id, llm_usage, "generation")
@@ -331,6 +351,14 @@ async def receive_intent(
                 router_service.route_component, intent, outcome, permission_set, access
             )
         generation_ms = _elapsed_ms(generation_start)
+
+    if revising is not None and decision is None:
+        decision = router_service.RouteDecision(
+            status="fallback",
+            intent=intent,
+            message=REVISION_FAILED_MESSAGE,
+            slow_path_allowed=False,
+        )
 
     route_ms = 0.0
     executable = intent.get("action") not in router_service.NON_EXECUTABLE_ACTIONS
@@ -474,10 +502,10 @@ async def receive_intent(
     if decision.status == "proposed" and decision.capability is not None:
         proposal_id = session.add_proposal(
             ComponentProposal(
-                request_text=body.raw_text,
+                request_text=revising.request_text if revising else body.raw_text,
                 spec=decision.capability.ui_change["value"],
                 project_id=resolved_project_id,
-                current_page=body.page,
+                current_page=revising.current_page if revising else body.page,
             )
         )
 

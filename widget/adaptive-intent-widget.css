@@ -266,6 +266,26 @@
   cursor: wait;
 }
 
+#adaptive-intent-widget-root .aiw-preview {
+  align-self: stretch;
+  padding: 10px 12px;
+  border: 1px solid var(--aiw-border);
+  border-radius: 12px;
+  background: var(--aiw-bg);
+  font-size: 14px;
+}
+
+#adaptive-intent-widget-root .aiw-preview-text {
+  margin: 0 0 8px;
+  line-height: 1.45;
+}
+
+#adaptive-intent-widget-root .aiw-preview-body {
+  max-height: 260px;
+  margin-bottom: 8px;
+  overflow: auto;
+}
+
 #adaptive-intent-widget-root .aiw-signal-settings {
   display: flex;
   flex-wrap: wrap;

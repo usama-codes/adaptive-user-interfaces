@@ -349,6 +349,7 @@ def _user_message(
     catalogue: OptionCatalogue,
     access: ProjectAccess,
     today: date,
+    current_spec: dict[str, Any] | None = None,
 ) -> str:
     scope = default_scope(page or current_page, access)
     available = available_sources(access, scope)
@@ -360,6 +361,7 @@ def _user_message(
             "today": f"{today.isoformat()} ({today:%A})",
             "page": page,
             "current_page": current_page,
+            "current_spec": current_spec,
             "slots": {name: PAGE_SLOTS[name] for name in pages},
             "default_scope": scope,
             "sources": _sources_for_prompt(available, catalogue, access),
@@ -379,20 +381,28 @@ async def generate(
     access: ProjectAccess,
     settings: Settings,
     today: date | None = None,
+    current_spec: dict[str, Any] | None = None,
 ) -> GenerationOutcome:
     """Ask the model for a component spec and check it.
 
     ``page`` is where the component must go; without it the model chooses. An invalid
     spec is sent back to the model with the reason, up to `slow_path_max_retries`
     times. A permission violation ends at once: another try could only leave out what
-    the user asked for. Raises LlmUnavailableError when no provider answers.
+    the user asked for. ``current_spec`` is a proposal the user is changing (T6.9).
+    Raises LlmUnavailableError when no provider answers.
     """
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {
             "role": "user",
             "content": _user_message(
-                raw_text, page, current_page, catalogue, access, today or date.today()
+                raw_text,
+                page,
+                current_page,
+                catalogue,
+                access,
+                today or date.today(),
+                current_spec,
             ),
         },
     ]
