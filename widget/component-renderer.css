@@ -1,0 +1,332 @@
+/*-- copyright
+ * Adaptive UI for OpenProject
+ * Copyright (C) 2026 the Adaptive UI Team
+ *
+ * This program is free software; you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
+ ++*/
+
+/* Generated components (T6.7). Every colour, font and radius comes from
+ * OpenProject's Primer tokens, so components match the page in light and dark
+ * themes. The fallbacks are Primer's light values, for pages without the tokens. */
+.aiw-component {
+  --aiw-c-bg: var(--bgColor-default, #ffffff);
+  --aiw-c-fg: var(--fgColor-default, #1f2328);
+  --aiw-c-muted: var(--fgColor-muted, #59636e);
+  --aiw-c-border: var(--borderColor-default, #d1d9e0);
+  --aiw-c-border-muted: var(--borderColor-muted, #d1d9e0b3);
+  --aiw-c-subtle: var(--bgColor-muted, #f6f8fa);
+  --aiw-c-accent: var(--fgColor-accent, #0969da);
+  --aiw-c-danger-fg: var(--fgColor-danger, #d1242f);
+  --aiw-c-danger-bg: var(--bgColor-danger-muted, #ffebe9);
+  --aiw-c-danger-border: var(--borderColor-danger-muted, #ff818266);
+  --aiw-c-radius: var(--borderRadius-medium, 6px);
+
+  box-sizing: border-box;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--aiw-c-border);
+  border-radius: var(--aiw-c-radius);
+  background: var(--aiw-c-bg);
+  color: var(--aiw-c-fg);
+  font-family: var(--body-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif);
+  font-size: var(--body-font-size, 14px);
+  line-height: 1.5;
+}
+
+.aiw-component *,
+.aiw-component *::before,
+.aiw-component *::after {
+  box-sizing: inherit;
+}
+
+.aiw-component__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.aiw-component__title {
+  margin: 0;
+  color: var(--aiw-c-fg);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* States */
+.aiw-component__state {
+  margin: 0;
+  padding: 12px 0;
+  color: var(--aiw-c-muted);
+}
+
+.aiw-component__state--error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--aiw-c-danger-border);
+  border-radius: var(--aiw-c-radius);
+  background: var(--aiw-c-danger-bg);
+  color: var(--aiw-c-danger-fg);
+}
+
+.aiw-component__message {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+.aiw-component__retry {
+  padding: 3px 12px;
+  border: 1px solid var(--button-default-borderColor-rest, var(--aiw-c-border));
+  border-radius: var(--aiw-c-radius);
+  background: var(--button-default-bgColor-rest, var(--aiw-c-subtle));
+  color: var(--button-default-fgColor-rest, var(--aiw-c-fg));
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.aiw-component__retry:hover {
+  background: var(--button-default-bgColor-hover, var(--aiw-c-border-muted));
+}
+
+.aiw-component__retry:focus-visible {
+  outline: 2px solid var(--focus-outlineColor, var(--aiw-c-accent));
+  outline-offset: 1px;
+}
+
+.aiw-component__note {
+  margin: 8px 0 0;
+  color: var(--aiw-c-muted);
+  font-size: 12px;
+}
+
+/* Table */
+.aiw-component__scroll {
+  overflow-x: auto;
+}
+
+.aiw-component__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.aiw-component__table th,
+.aiw-component__table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--aiw-c-border-muted);
+  text-align: left;
+  vertical-align: top;
+}
+
+.aiw-component__table th {
+  color: var(--aiw-c-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.aiw-component__table .aiw-component__cell--nowrap {
+  white-space: nowrap;
+}
+
+.aiw-component__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* List, board cards */
+.aiw-component__list,
+.aiw-component__column-cards,
+.aiw-component__legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aiw-component__item {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--aiw-c-border-muted);
+}
+
+.aiw-component__item:last-child {
+  border-bottom: 0;
+}
+
+.aiw-component__primary {
+  overflow-wrap: anywhere;
+}
+
+.aiw-component__meta {
+  color: var(--aiw-c-muted);
+  font-size: 12px;
+}
+
+/* Card */
+.aiw-component__card {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.aiw-component__figure {
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.aiw-component__caption {
+  color: var(--aiw-c-muted);
+}
+
+/* Chart */
+.aiw-component__chart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 24px;
+  margin: 0;
+}
+
+.aiw-component__svg {
+  flex: 1 1 240px;
+  max-width: 480px;
+  height: auto;
+}
+
+.aiw-component__svg--pie {
+  flex: 0 0 140px;
+  width: 140px;
+}
+
+.aiw-component__svg--bar {
+  max-width: 560px;
+}
+
+.aiw-component__bar-label,
+.aiw-component__bar-value {
+  dominant-baseline: central;
+  font-size: 12px;
+}
+
+.aiw-component__bar-label {
+  fill: var(--aiw-c-fg);
+}
+
+.aiw-component__bar-value {
+  fill: var(--aiw-c-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.aiw-component__series--0 { --aiw-c-series: var(--data-blue-color-emphasis, #006edb); }
+.aiw-component__series--1 { --aiw-c-series: var(--data-green-color-emphasis, #30a147); }
+.aiw-component__series--2 { --aiw-c-series: var(--data-orange-color-emphasis, #eb670f); }
+.aiw-component__series--3 { --aiw-c-series: var(--data-purple-color-emphasis, #894ceb); }
+.aiw-component__series--4 { --aiw-c-series: var(--data-pink-color-emphasis, #ce2c85); }
+.aiw-component__series--5 { --aiw-c-series: var(--data-teal-color-emphasis, #179b9b); }
+.aiw-component__series--6 { --aiw-c-series: var(--data-yellow-color-emphasis, #b88700); }
+.aiw-component__series--7 { --aiw-c-series: var(--data-gray-color-emphasis, #808fa3); }
+
+.aiw-component__svg .aiw-component__series {
+  fill: var(--aiw-c-series);
+}
+
+.aiw-component__svg--pie .aiw-component__series {
+  stroke: var(--aiw-c-bg);
+  stroke-width: 1;
+}
+
+.aiw-component__axis {
+  stroke: var(--aiw-c-border);
+  stroke-width: 1;
+}
+
+.aiw-component__line {
+  fill: none;
+  stroke: var(--data-blue-color-emphasis, #006edb);
+  stroke-width: 2;
+}
+
+.aiw-component__point {
+  fill: var(--data-blue-color-emphasis, #006edb);
+}
+
+.aiw-component__legend {
+  flex: 1 1 180px;
+  font-size: 12px;
+}
+
+.aiw-component__legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.aiw-component__swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--aiw-c-series);
+}
+
+.aiw-component__legend-label {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.aiw-component__legend-value {
+  color: var(--aiw-c-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Board (read-only in v1) */
+.aiw-component__board {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.aiw-component__column {
+  flex: 0 0 220px;
+  padding: 8px;
+  border-radius: var(--aiw-c-radius);
+  background: var(--aiw-c-subtle);
+}
+
+.aiw-component__column-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.aiw-component__count {
+  color: var(--aiw-c-muted);
+  font-weight: 400;
+}
+
+.aiw-component__board-card {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 6px;
+  padding: 8px;
+  border: 1px solid var(--aiw-c-border);
+  border-radius: var(--aiw-c-radius);
+  background: var(--aiw-c-bg);
+}
+
+.aiw-component__board-card:last-child {
+  margin-bottom: 0;
+}
