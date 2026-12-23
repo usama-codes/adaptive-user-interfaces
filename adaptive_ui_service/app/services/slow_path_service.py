@@ -106,12 +106,12 @@ def _check_value(base: Capability, value: Any) -> None:
         raise ProposalError(f"value must be one of: {', '.join(allowed)}.")
 
 
-def _slug(text: str) -> str:
+def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")[:60]
 
 
 def _synthesized_id(base: Capability, target: str) -> str:
-    return f"synthesized_{base.capability_id}_{_slug(target)}"
+    return f"synthesized_{base.capability_id}_{slug(target)}"
 
 
 def _resolve_options(
@@ -279,7 +279,7 @@ def build_composite(
         return steps[0]
 
     return Capability(
-        capability_id=f"composite_{_slug(name)}",
+        capability_id=f"composite_{slug(name)}",
         name=name.strip(),
         description="; ".join(step.name for step in steps),
         category="composite",
@@ -294,7 +294,7 @@ def build_composite(
     )
 
 
-def _first_message(payload: dict[str, Any]) -> dict[str, Any] | None:
+def first_message(payload: dict[str, Any]) -> dict[str, Any] | None:
     choices = payload.get("choices")
     if not isinstance(choices, list) or not choices:
         return None
@@ -303,7 +303,7 @@ def _first_message(payload: dict[str, Any]) -> dict[str, Any] | None:
     return message if isinstance(message, dict) else None
 
 
-def _parse_arguments(raw: object) -> dict[str, Any]:
+def parse_arguments(raw: object) -> dict[str, Any]:
     if isinstance(raw, dict):
         return raw
     if not isinstance(raw, str):
@@ -452,7 +452,7 @@ async def run(
                 return outcome(held)
             raise
 
-        message = _first_message(payload)
+        message = first_message(payload)
         tool_calls = message.get("tool_calls") if message else None
         if not isinstance(tool_calls, list) or not tool_calls:
             reply = (message or {}).get("content")
@@ -486,7 +486,7 @@ async def run(
         for call in calls:
             name = call["function"].get("name")
             try:
-                arguments = _parse_arguments(call["function"].get("arguments"))
+                arguments = parse_arguments(call["function"].get("arguments"))
                 if name == GET_MANIFEST_ENTRY_TOOL:
                     capability_id = arguments.get("capability_id")
                     if capability_id not in manifest:

@@ -284,9 +284,9 @@ carries:
 | Field | Type | Description |
 |---|---|---|
 | `version_id` | UUID or `null` | The new active version; `null` unless `status` is `ok` |
-| `ui_change` | object or `null` | The diff the widget applies; `null` unless `status` is `ok` |
+| `ui_change` | object or `null` | The diff the widget applies; `null` unless `status` is `ok` or `proposed` |
 
-`fallback` and `rejected` responses store nothing. If storing fails, the request
+`proposed`, `fallback` and `rejected` responses store nothing. If storing fails, the request
 fails with a standard error body (see below) and nothing is stored, so an `ok`
 response always means the change was saved.
 
@@ -400,12 +400,52 @@ My Page"), the normalized intent is:
   counts only when the request also mentions a place, such as "page", "overview" or "under
   the calendar" (`normalization_service.names_a_place`).
 - Changes to existing UI, and creating project data, are never `create_component`.
-- Until T6.2 generates components, the request then goes to the slow path like one no
-  capability covers.
-- A confident direct match, and a request that names several changes, skip
-  normalization, so they never get this intent. T6.2 has to recognise those itself;
-  `skips_normalization` in `docs/evaluation/normalization-results.json` lists the ones in
-  the generation corpus.
+- The request then goes to generation, below.
+
+### Generating components (T6.2)
+
+`component_generation_service.generate` turns a request for a new component into a
+component spec. It needs `SLOW_PATH_ENABLED`.
+
+**Routing.** A confident direct match and a request that names several changes skip
+normalization. `router.asks_for_component` keeps requests such as "add a list of who is
+on this project and their roles" from both shortcuts; the model still decides what they
+are. Generation runs when the intent is `create_component`, or when it is `compose` and
+the request asks for one new element. If generation answers that the request is about
+existing UI or project data, the request continues on its usual path.
+
+**What the model gets.** The page (or, when none is known, every page), its slots,
+today's date, and from `available_sources` the sources this user may read, each with its
+fields, filters, sort fields and known values. What the user may not read is listed by
+name only, so the model can say so. It answers with one of two tools:
+
+- `generate_component`: a flat form of the spec (`source`, `scope`, `filters`, `sort` and
+  `limit` are separate arguments, because models lose a nested `source`). The service
+  adds `spec_version`, `actions` and an `id` made from the title. Two components with the
+  same title on one page therefore share an id, and the later one replaces the earlier.
+- `cannot_build(reason, source?, fields?)`: `not_permitted`, `no_data` or
+  `not_a_component`. The missing permissions are looked up, never taken from the model.
+
+**What the service sets itself.** The page the request named; a slot that page has; 50
+rows for charts, boards and sums, which are worked out from the rows read; and a "status:
+any" filter on work packages without filters, since OpenProject otherwise returns only
+open ones.
+
+**Checks, in order.** The spec schema, the permission gate, the option gate
+(`component_options.resolve_spec`, which turns names such as "Bug" into ids for every
+source) and then all of `govern` again. A schema or option error is sent back to the
+model, up to `SLOW_PATH_MAX_RETRIES` times. A permission error ends it at once.
+
+| Result | `status` | `message` |
+|---|---|---|
+| A spec that passed every check | `proposed` | *I can add "My overdue tasks", a card for My Page.* |
+| The user may not read the data | `rejected` | names the missing permissions |
+| A status, field, … this instance lacks | `fallback` | the option gate's message |
+| No source has the data | `fallback` | says which data components can show |
+
+**`proposed`** carries `capability` and `ui_change` (an `add_component` change) like `ok`,
+but `version_id` is `null`: nothing is stored or placed until the user accepts it. The
+widget names the component and says it can't add it yet; T6.9 shows the preview.
 
 ### Slow path (T3.8)
 
@@ -475,7 +515,7 @@ when no provider is configured), `DIFF_WRITE_CONFLICT`
 (`409`, another change for the same project was stored at the same time; retry),
 and `INTERNAL_ERROR` (`500`).
 Per-stage latencies (`session_ms`, `normalize_ms`, `governance_ms`,
-`permissions_ms`, `route_ms`, `slow_path_ms`, `catalogue_ms`, `store_ms`,
+`permissions_ms`, `route_ms`, `slow_path_ms`, `generation_ms`, `catalogue_ms`, `store_ms`,
 `total_ms`), the stored
 `version_id`, the providers that answered (`llm_providers`, one per model call) and
 the retries they took (`llm_retries`) are logged via `loguru` in
@@ -492,6 +532,7 @@ The LLM writes specs (T6.2); the widget's renderer draws them from fixed blocks
   [`schemas/component_spec.json`](schemas/component_spec.json); after a change run
   `.venv/bin/python -m adaptive_ui_service.app.models.component_spec` (a test fails
   when the committed file is out of date).
+- `upcoming` and `past` are operators of the meetings `time` filter only.
 - Examples: 10 specs in [`schemas/component_examples/`](schemas/component_examples/),
   covering every block and seven pages. T6.2, T6.4 and T6.7 use them as fixtures.
 - Validation: `validate_component_spec(spec)` in `governance_service.py` checks a spec
@@ -531,7 +572,7 @@ each must belong to the source:
 |---|---|---|---|
 | `work_packages` | id, subject, type, status, priority, assignee, responsible, author, project, version, category, startDate, dueDate, percentageDone, estimatedTime, remainingTime, spentTime, laborCosts, materialCosts, overallCosts, createdAt, updatedAt, `customFieldN` | the standard query-form filters (assignee, status, type, dueDate, …), `customFieldN` | the standard query-form sorts, `customFieldN` |
 | `time_entries` | id, spentOn, hours, user, workPackage, activity, project, comment, createdAt, updatedAt | activity, createdAt, ongoing, project, spentOn, updatedAt, user | id, hours, spentOn, createdAt, updatedAt |
-| `meetings` | id, title, location, startTime, endTime, duration, state, author, project, createdAt, updatedAt | attendedUser, author, datesInterval, invitedUser, project, recurring, state, time, title | id, startTime |
+| `meetings` | id, title, location, startTime, endTime, duration, state, author, project, createdAt, updatedAt | attendedUser, author, datesInterval, invitedUser, project, state, time (`upcoming` or `past`, without values), title, type | id, startTime |
 | `versions` | id, name, description, startDate, endDate, status, sharing, definingProject, createdAt, updatedAt | name, sharing, status | id, name |
 | `project_members` | id, principal, roles, project, createdAt, updatedAt | createdAt, group, name, principal, project, role, status, updatedAt | id, name, status, createdAt, updatedAt |
 | `news` | id, title, summary, author, project, createdAt, updatedAt | project | id, createdAt, updatedAt |
@@ -541,9 +582,8 @@ A chart's `group_by` and a board's `column_field` must be a reference, enum or d
 field of the source; a summed field (`measure_field`, `card.field`) must be a number
 or duration. The exact list per source is in `SOURCES` in `component_spec.py`.
 The three cost fields arrive formatted (`"10.00 €"`), so they can be shown but not
-summed. Permissions per source and field are described below; values in work-package filters
-(status names, "Bug", "me") are resolved by the option gate as for `set_query` once
-T6.2 sends specs through it.
+summed. Permissions per source and field are described below; filter values
+(status names, "Bug", "me") are resolved by the option gate before a spec is proposed.
 
 ### Data sources and permissions (T6.4)
 

@@ -27,6 +27,7 @@ from adaptive_ui_service.app.models.component_spec import PAGES
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
 from adaptive_ui_service.app.services import (
     chart_values,
+    component_generation_service,
     diff_store_service,
     governance_service,
     llm_providers,
@@ -67,7 +68,7 @@ class IntentRequest(BaseModel):
 
 
 class IntentResponse(BaseModel):
-    status: Literal["ok", "fallback", "rejected"]
+    status: Literal["ok", "proposed", "fallback", "rejected"]
     intent: dict[str, Any]
     capability: dict[str, Any] | None
     message: str
@@ -171,9 +172,16 @@ async def receive_intent(
         candidates,
         project_scope,
     )
+    # Normalization decides whether this is a new component, so it takes neither
+    # shortcut: "a list of who is on this project and their roles" is one component.
+    maybe_component = settings.slow_path_enabled and router_service.asks_for_component(
+        body.raw_text
+    )
     several_changes = router_service.names_several_changes(body.raw_text)
     direct_match = (
-        None if several_changes else fast_path_service.direct_match(safe_candidates)
+        None
+        if several_changes or maybe_component
+        else fast_path_service.direct_match(safe_candidates)
     )
     governance_ms = _elapsed_ms(governance_start)
 
@@ -209,7 +217,12 @@ async def receive_intent(
     # (T5.9): normalization would only answer "compose", which costs a model
     # call. Permissions are read meanwhile. If the slow path proposes nothing,
     # the request takes the usual route below.
-    if settings.slow_path_enabled and several_changes and safe_candidates:
+    if (
+        settings.slow_path_enabled
+        and several_changes
+        and not maybe_component
+        and safe_candidates
+    ):
         slow_path_used = slow_path_tried = True
         slow_path_start = time.perf_counter()
         permissions_task = asyncio.create_task(resolve_permission_set())
@@ -252,6 +265,36 @@ async def receive_intent(
         except llm_providers.LlmUnavailableError:
             return _assistant_busy(body, session.user_id, llm_usage, "normalization")
         normalize_ms = _elapsed_ms(normalize_start)
+
+    generation_ms = 0.0
+    if (
+        decision is None
+        and settings.slow_path_enabled
+        and router_service.is_component_request(intent, maybe_component)
+    ):
+        generation_start = time.perf_counter()
+        access, catalogue = await asyncio.gather(
+            permissions_service.resolve_project_access(
+                session.user_id, resolved_project_id, openproject_client
+            ),
+            load_catalogue(),
+        )
+        try:
+            outcome = await component_generation_service.generate(
+                body.raw_text,
+                page=intent.get("page"),
+                current_page=body.page,
+                catalogue=catalogue,
+                access=access,
+                settings=settings,
+            )
+        except llm_providers.LlmUnavailableError:
+            return _assistant_busy(body, session.user_id, llm_usage, "generation")
+        if outcome.status != "not_a_component":
+            decision = await run_in_threadpool(
+                router_service.route_component, intent, outcome, permission_set, access
+            )
+        generation_ms = _elapsed_ms(generation_start)
 
     route_ms = 0.0
     executable = intent.get("action") not in router_service.NON_EXECUTABLE_ACTIONS
@@ -400,6 +443,7 @@ async def receive_intent(
         permissions_ms=permissions_ms,
         route_ms=route_ms,
         slow_path_ms=slow_path_ms,
+        generation_ms=generation_ms,
         catalogue_ms=catalogue_ms,
         store_ms=store_ms,
         version_id=str(version_id) if version_id is not None else None,
