@@ -58,6 +58,13 @@ def scope_project_id(payload: dict[str, Any], project_id: int) -> int:
     return NO_PROJECT if personal == {True} else project_id
 
 
+def component_project_id(payload: dict[str, Any], project_id: int | None) -> int:
+    """Where to store a component asked for in this project, or in none."""
+    if project_id is None and _component_page(payload) == "project_overview":
+        raise exceptions.ProjectRequiredError()
+    return scope_project_id(payload, project_id or NO_PROJECT)
+
+
 def active_components(
     payloads: Iterable[dict[str, Any]], page: str | None = None
 ) -> list[dict[str, Any]]:

@@ -165,6 +165,12 @@ def pipeline_client(
         yield None
 
     app.dependency_overrides[dependencies.get_db_session] = no_database
+
+    class EmptyLibrary:
+        async def find(self, db, **request) -> None:
+            return None
+
+    app.dependency_overrides[dependencies.get_component_library] = EmptyLibrary
     catalogue_service = option_catalogue.CatalogueService(
         option_catalogue.load_snapshot()
     )
@@ -330,6 +336,7 @@ def test_intent_pipeline_returns_ok_and_logs_stage_latencies(
         "message": capabilities[0].name,
         "version_id": str(STORED_VERSION_ID),
         "ui_change": capabilities[0].ui_change,
+        "proposal_id": None,
     }
     assert stored_diffs == [
         {"user_id": 42, "project_id": 10, "payload": capabilities[0].ui_change}
@@ -394,6 +401,7 @@ def test_intent_pipeline_returns_fallback_on_low_confidence_fast_path(
         "message": "slow path not available yet",
         "version_id": None,
         "ui_change": None,
+        "proposal_id": None,
     }
 
 
@@ -615,6 +623,7 @@ def test_intent_pipeline_returns_rejected_on_permission_filtered(
         ),
         "version_id": None,
         "ui_change": None,
+        "proposal_id": None,
     }
     openproject_methods = {
         call.request.method
@@ -789,6 +798,7 @@ BUSY_RESPONSE = {
     "message": normalization_service.BUSY_MESSAGE,
     "version_id": None,
     "ui_change": None,
+    "proposal_id": None,
 }
 
 
@@ -1059,6 +1069,7 @@ def test_slow_path_failure_returns_the_standard_fallback(
         "message": normalization_service.FALLBACK_MESSAGE,
         "version_id": None,
         "ui_change": None,
+        "proposal_id": None,
     }
     assert stored_diffs == []
 

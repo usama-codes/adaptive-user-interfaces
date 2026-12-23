@@ -6,14 +6,26 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from threading import Lock
+from typing import Any
 from uuid import uuid4
 
 from adaptive_ui_service.app.core.exceptions import SessionNotFoundError
 
 SESSION_TTL = timedelta(minutes=30)
+MAX_PROPOSALS = 20
+
+
+@dataclass(frozen=True)
+class ComponentProposal:
+    """An approved component spec waiting for the user to accept it (T6.3)."""
+
+    request_text: str
+    spec: dict[str, Any]
+    project_id: int | None
+    current_page: str | None
 
 
 @dataclass
@@ -24,6 +36,15 @@ class Session:
     last_accessed: datetime
     project_id: int | None = None
     api_token: str | None = None
+    proposals: dict[str, ComponentProposal] = field(default_factory=dict)
+
+    def add_proposal(self, proposal: ComponentProposal) -> str:
+        """Keep a proposal, dropping the oldest ones past the limit."""
+        proposal_id = str(uuid4())
+        self.proposals[proposal_id] = proposal
+        while len(self.proposals) > MAX_PROPOSALS:
+            del self.proposals[next(iter(self.proposals))]
+        return proposal_id
 
 
 class SessionStore:

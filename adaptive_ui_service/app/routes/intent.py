@@ -18,6 +18,7 @@ from starlette.concurrency import run_in_threadpool
 from adaptive_ui_service.app.core import config, dependencies, exceptions
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.core.session import (
+    ComponentProposal,
     SessionStore,
     get_session_store,
     require_session,
@@ -28,6 +29,7 @@ from adaptive_ui_service.app.models.retrieval import ScoredCapability
 from adaptive_ui_service.app.services import (
     chart_values,
     component_generation_service,
+    component_library_service,
     diff_store_service,
     governance_service,
     llm_providers,
@@ -35,6 +37,7 @@ from adaptive_ui_service.app.services import (
     permissions_service,
 )
 from adaptive_ui_service.app.services import router as router_service
+from adaptive_ui_service.app.services.component_library_service import ComponentLibrary
 from adaptive_ui_service.app.services.fast_path_service import FastPathService
 from adaptive_ui_service.app.services.option_catalogue import (
     CatalogueService,
@@ -74,6 +77,8 @@ class IntentResponse(BaseModel):
     message: str
     version_id: uuid.UUID | None = None
     ui_change: dict[str, Any] | None = None
+    # Accepts a proposed component with POST /components/accept.
+    proposal_id: str | None = None
 
 
 def _elapsed_ms(start_time: float) -> float:
@@ -134,6 +139,7 @@ async def receive_intent(
     fast_path_service: FastPathService = Depends(dependencies.get_fast_path_service),
     capabilities: list[Capability] = Depends(dependencies.get_capabilities),
     catalogue_service: CatalogueService = Depends(dependencies.get_option_catalogue),
+    library: ComponentLibrary = Depends(dependencies.get_component_library),
     db: AsyncSession = Depends(dependencies.get_db_session),
 ) -> IntentResponse:
     pipeline_start = time.perf_counter()
@@ -213,12 +219,42 @@ async def receive_intent(
     slow_path_tried = False
     decision: router_service.RouteDecision | None = None
 
+    # A component the user accepted before needs no language model (T6.3).
+    library_start = time.perf_counter()
+    hit = await library.find(
+        db,
+        user_id=session.user_id,
+        request_text=body.raw_text,
+        page=body.page,
+        project_id=resolved_project_id,
+    )
+    if hit is not None and (direct_match is None or hit.score >= direct_match.score):
+        access, catalogue = await asyncio.gather(
+            permissions_service.resolve_project_access(
+                session.user_id, resolved_project_id, openproject_client
+            ),
+            load_catalogue(),
+        )
+        reused = component_library_service.reapply(hit.spec, catalogue, access)
+        if reused is not None:
+            decision = await run_in_threadpool(
+                router_service.route_component,
+                router_service.component_intent(hit.spec["page"], hit.score),
+                reused,
+                permission_set,
+                access,
+                accepted=True,
+            )
+    library_hit = decision is not None
+    library_ms = _elapsed_ms(library_start)
+
     # A request that names several changes is composed by the slow path at once
     # (T5.9): normalization would only answer "compose", which costs a model
     # call. Permissions are read meanwhile. If the slow path proposes nothing,
     # the request takes the usual route below.
     if (
-        settings.slow_path_enabled
+        decision is None
+        and settings.slow_path_enabled
         and several_changes
         and not maybe_component
         and safe_candidates
@@ -337,6 +373,7 @@ async def receive_intent(
     if (
         settings.slow_path_enabled
         and not slow_path_tried
+        and not library_hit
         and several_changes
         and decision.status == "ok"
         and decision.capability is not None
@@ -416,24 +453,41 @@ async def receive_intent(
     store_ms = 0.0
     version_id: uuid.UUID | None = None
     if decision.status == "ok" and decision.capability is not None:
-        if permission_set.project_id <= 0:
+        project_id = permission_set.project_id
+        if library_hit:
+            project_id = diff_store_service.component_project_id(
+                decision.capability.ui_change, resolved_project_id
+            )
+        elif project_id <= 0:
             raise exceptions.ProjectRequiredError()
         store_start = time.perf_counter()
         version = await diff_store_service.write_diff(
             db,
             user_id=session.user_id,
-            project_id=permission_set.project_id,
+            project_id=project_id,
             payload=decision.capability.ui_change,
         )
         version_id = version.version_id
         store_ms = _elapsed_ms(store_start)
+
+    proposal_id: str | None = None
+    if decision.status == "proposed" and decision.capability is not None:
+        proposal_id = session.add_proposal(
+            ComponentProposal(
+                request_text=body.raw_text,
+                spec=decision.capability.ui_change["value"],
+                project_id=resolved_project_id,
+                current_page=body.page,
+            )
+        )
 
     logger.bind(
         session_id=body.session_id,
         user_id=session.user_id,
         project_id=resolved_project_id or permission_set.project_id,
         status=decision.status,
-        llm_skipped=direct_match is not None,
+        llm_skipped=direct_match is not None or library_hit,
+        library_hit=library_hit,
         slow_path_used=slow_path_used,
         llm_providers=llm_usage.providers,
         llm_retries=llm_usage.retries,
@@ -444,6 +498,7 @@ async def receive_intent(
         route_ms=route_ms,
         slow_path_ms=slow_path_ms,
         generation_ms=generation_ms,
+        library_ms=library_ms,
         catalogue_ms=catalogue_ms,
         store_ms=store_ms,
         version_id=str(version_id) if version_id is not None else None,
@@ -463,4 +518,5 @@ async def receive_intent(
         ui_change=(
             decision.capability.ui_change if decision.capability is not None else None
         ),
+        proposal_id=proposal_id,
     )

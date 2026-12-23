@@ -18,6 +18,7 @@ from adaptive_ui_service.app.core.database import create_engine, create_sessionm
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.models.capability import load_manifest
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
+from adaptive_ui_service.app.routes.components import router as components_router
 from adaptive_ui_service.app.routes.diffs import router as diffs_router
 from adaptive_ui_service.app.routes.health import router as health_router
 from adaptive_ui_service.app.routes.intent import router as intent_router
@@ -101,6 +102,7 @@ def create_app() -> FastAPI:
     app.include_router(health_router)
     app.include_router(session_router)
     app.include_router(intent_router)
+    app.include_router(components_router)
     app.include_router(diffs_router)
     app.include_router(suggestions_router)
 

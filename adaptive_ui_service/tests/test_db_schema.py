@@ -27,7 +27,13 @@ from adaptive_ui_service.tests.postgres import (
 
 pytestmark = requires_postgres
 
-TABLES = {"versions", "diffs", "audit_log", "suggestion_event_counts"}
+TABLES = {
+    "versions",
+    "diffs",
+    "audit_log",
+    "suggestion_event_counts",
+    "library_components",
+}
 
 
 async def fetch_table_names() -> set[str]:

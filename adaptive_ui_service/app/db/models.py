@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
+    REAL,
     BigInteger,
     CheckConstraint,
     DateTime,
@@ -18,13 +19,14 @@ from sqlalchemy import (
     Index,
     PrimaryKeyConstraint,
     String,
+    Text,
     UniqueConstraint,
     Uuid,
     false,
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -139,4 +141,44 @@ class SuggestionEventCount(Base):
             name="ck_suggestion_event_counts_outcome",
         ),
         CheckConstraint("count >= 0", name="ck_suggestion_event_counts_count"),
+    )
+
+
+class LibraryComponent(Base):
+    """A component the user accepted, with the request that made it (T6.3)."""
+
+    __tablename__ = "library_components"
+
+    component_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[int] = mapped_column(BigInteger)
+    # A hash of the page and the request, which can be too long to index.
+    request_key: Mapped[str] = mapped_column(String(64))
+    request_text: Mapped[str] = mapped_column(Text)
+    # Where the user was when they asked, not where the component goes.
+    page: Mapped[str | None] = mapped_column(String(32))
+    spec: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    embedding: Mapped[list[float] | None] = mapped_column(ARRAY(REAL))
+    embedding_model: Mapped[str | None] = mapped_column(String(128))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "request_key", name="uq_library_components_request"
+        ),
+        CheckConstraint(
+            "jsonb_typeof(spec) = 'object'",
+            name="ck_library_components_spec_is_object",
+        ),
+        CheckConstraint(
+            "(embedding IS NULL) = (embedding_model IS NULL)",
+            name="ck_library_components_embedding_has_model",
+        ),
+        Index("ix_library_components_user_updated_at", "user_id", "updated_at"),
     )

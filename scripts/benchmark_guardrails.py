@@ -257,6 +257,10 @@ def _guardrail_app(corpus: dict[str, Any]) -> Iterator[SimpleNamespace]:
     async def no_database():
         yield None
 
+    class EmptyLibrary:
+        async def find(self, db, **request):
+            return None
+
     retriever = StubRetriever()
     model = ScriptedModel()
     openproject = OpenProjectStub(corpus["profiles"], corpus["project_id"])
@@ -286,6 +290,7 @@ def _guardrail_app(corpus: dict[str, Any]) -> Iterator[SimpleNamespace]:
                 dependencies.get_fast_path_service: lambda: fast_path,
                 dependencies.get_capabilities: lambda: capabilities,
                 dependencies.get_db_session: no_database,
+                dependencies.get_component_library: EmptyLibrary,
             }
         )
         with respx.mock(assert_all_called=False) as router:

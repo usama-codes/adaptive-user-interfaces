@@ -57,6 +57,12 @@ class DiffWriteConflictError(APIError):
     )
 
 
+class ProposalNotFoundError(APIError):
+    status_code = 404
+    error_code = "PROPOSAL_NOT_FOUND"
+    default_message = "That component is no longer available; ask for it again"
+
+
 class VersionNotFoundError(APIError):
     status_code = 404
     error_code = "VERSION_NOT_FOUND"
