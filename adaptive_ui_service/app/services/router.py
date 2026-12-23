@@ -8,23 +8,30 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from loguru import logger
 from pydantic import BaseModel, ConfigDict
 
 from adaptive_ui_service.app.models.capability import Capability
+from adaptive_ui_service.app.models.component_spec import PAGE_NAMES
 from adaptive_ui_service.app.models.retrieval import FastPathStatus, ScoredCapability
 from adaptive_ui_service.app.services.fast_path_service import FastPathService
 from adaptive_ui_service.app.services.governance_service import govern
-from adaptive_ui_service.app.services.normalization_service import FALLBACK_MESSAGE
+from adaptive_ui_service.app.services.normalization_service import (
+    CREATE_COMPONENT,
+    FALLBACK_MESSAGE,
+)
 from adaptive_ui_service.app.services.option_catalogue import (
     COLUMN_ACTION,
     QUERY_ACTION,
     OptionCatalogue,
     OptionError,
 )
-from adaptive_ui_service.app.services.permissions_service import PermissionSet
+from adaptive_ui_service.app.services.permissions_service import (
+    PermissionSet,
+    ProjectAccess,
+)
 from adaptive_ui_service.app.services.widget_support import (
     applies,
     not_applicable_message,
@@ -35,6 +42,12 @@ CLOSEST_SUGGESTION = (
     'I couldn\'t make that exact change. The closest I can do is "{name}"; '
     "ask for it if that is what you meant."
 )
+if TYPE_CHECKING:
+    from adaptive_ui_service.app.services.component_generation_service import (
+        GenerationOutcome,
+    )
+
+COMPONENT_PROPOSED = 'I can add "{title}", a {block} for {page}.'
 # Below this retrieval score a suggestion is more likely to confuse than help.
 SUGGESTION_MIN_SCORE = 0.6
 # "compose": the request needs several changes, which only the slow path builds.
@@ -53,14 +66,38 @@ _SEVERAL_CHANGES = re.compile(
 )
 
 
+# Asks for a new element ("add a card with ...", "I need a list of ..."). It may only
+# keep a request from the shortcuts below: the model still decides what it is.
+_NEW_COMPONENT = re.compile(
+    r"\b(add|create|build|make|put|design|give me|i want|i need|i'?d like|get)\b"
+    r"[^.?!]*?"
+    r"\b(a|an|another)\s+"
+    r"(?:(?!(?:to|the|on|in|of|from|for|and|column|filter|widget)\b)[\w'-]+\s+){0,5}?"
+    r"(card|list|table|chart|graph|board)\b(?!\s+(view|mode|widget|column))",
+    re.IGNORECASE,
+)
+
+
+def asks_for_component(text: str) -> bool:
+    return _NEW_COMPONENT.search(text) is not None
+
+
 def names_several_changes(text: str) -> bool:
     return _SEVERAL_CHANGES.search(text) is not None
+
+
+def is_component_request(intent: dict, maybe_component: bool) -> bool:
+    """Whether to generate a component. The model reads some requests for one element
+    with several conditions as "compose"."""
+    action = intent.get("action")
+    return action == CREATE_COMPONENT or (maybe_component and action == "compose")
 
 
 class RouteDecision(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    status: Literal["ok", "fallback", "rejected"]
+    # "proposed": an approved component the user has not accepted yet (T6.2).
+    status: Literal["ok", "proposed", "fallback", "rejected"]
     intent: dict
     capability: Capability | None = None
     message: str
@@ -160,6 +197,37 @@ def route_proposal(
         intent=intent_for_capability(proposal, intent.get("confidence", 0.0)),
         capability=proposal,
         message=proposal.name,
+    )
+
+
+def route_component(
+    intent: dict,
+    outcome: GenerationOutcome,
+    permission_set: PermissionSet,
+    access: ProjectAccess,
+) -> RouteDecision:
+    """Turn a generation outcome into a reply. A spec goes through every governance
+    gate again, so none reaches the widget without passing them."""
+    if outcome.status == "rejected":
+        return _rejected(intent, outcome.message)
+    if outcome.capability is None:
+        return RouteDecision(
+            status="fallback",
+            intent=intent,
+            message=outcome.message or FALLBACK_MESSAGE,
+            slow_path_allowed=False,
+        )
+    verdict = govern(outcome.capability, permission_set, access)
+    if not verdict.approved:
+        return _rejected(intent, verdict.message)
+    spec = outcome.capability.ui_change["value"]
+    return RouteDecision(
+        status="proposed",
+        intent={**intent, "action": "create_component", "page": spec["page"]},
+        capability=outcome.capability,
+        message=COMPONENT_PROPOSED.format(
+            title=spec["title"], block=spec["block"], page=PAGE_NAMES[spec["page"]]
+        ),
     )
 
 

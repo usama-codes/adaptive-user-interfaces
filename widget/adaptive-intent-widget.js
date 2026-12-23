@@ -2351,6 +2351,19 @@
         return "not_applied";
       }
 
+      // A new component. Showing and adding it is T6.9; nothing is stored yet.
+      if (data.status === "proposed") {
+        const title = data.capability?.name;
+
+        appendMessage(
+          typeof title === "string" && title.trim()
+            ? `I worked out "${title}", but I can't add new components to the page yet.`
+            : "I can't add new components to the page yet.",
+          "assistant"
+        );
+        return;
+      }
+
       if (data.status === "fallback" || data.status === "rejected") {
         const message =
           typeof data.message === "string" && data.message.trim()

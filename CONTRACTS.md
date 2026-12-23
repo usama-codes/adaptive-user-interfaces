@@ -82,7 +82,7 @@ logged.
 
 ```json
 {
-  "status": "ok | fallback | rejected",
+  "status": "ok | proposed | fallback | rejected",
   "intent": {},
   "capability": null,
   "message": "..."

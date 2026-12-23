@@ -150,6 +150,19 @@ def spec_violation(spec: dict[str, Any], access: ProjectAccess) -> Violation | N
     return _violation_in_every_project(source_name, needs, access)
 
 
+def missing_for(
+    source_name: str, fields: Iterable[str], access: ProjectAccess, scope: str
+) -> list[str]:
+    """The permissions the user lacks to read these fields of a source."""
+    source = DATA_SOURCES[source_name]
+    if not source.reads_projects:
+        return []
+    needs = [source.requirement]
+    needs += [source.fields[name] for name in fields if name in source.fields]
+    held = _permission_sets(access, scope) or [frozenset()]
+    return min((_missing(needs, permissions) for permissions in held), key=len)
+
+
 def available_sources(
     access: ProjectAccess, scope: str = CURRENT_PROJECT
 ) -> dict[str, dict[str, Any]]:

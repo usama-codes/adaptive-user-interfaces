@@ -345,6 +345,29 @@ test("rejected response displays the permission message", async () => {
   );
 });
 
+test("a proposed component is named and nothing is applied or rolled back", async () => {
+  const urls = [];
+  const widget = createWidget(async (url) => {
+    urls.push(url);
+    if (url.endsWith("/session")) return sessionResponse();
+
+    return intentResponse("proposed", {
+      capability: { name: "My overdue tasks", description: "A card for My Page." },
+      ui_change: { action: "add_component", target: "my-overdue-tasks", value: {} },
+      version_id: null,
+    });
+  });
+
+  await submit(widget, "Add a card with my overdue tasks to My Page");
+
+  assert.ok(
+    messageTexts(widget).includes(
+      'I worked out "My overdue tasks", but I can\'t add new components to the page yet.'
+    )
+  );
+  assert.ok(!urls.some((url) => url.includes("/rollback")));
+});
+
 test("expired session is refreshed and intent is retried once", async () => {
   const calls = [];
   let intentAttempts = 0;

@@ -49,6 +49,18 @@ PAGE_SLOTS: dict[str, tuple[str, ...]] = {
     "meetings": ("page_top", "page_bottom"),
 }
 PAGES = tuple(PAGE_SLOTS)
+# How a reply to the user names each page.
+PAGE_NAMES = {
+    "work_packages": "the work packages page",
+    "work_package": "the work package page",
+    "boards": "the boards page",
+    "gantt": "the Gantt page",
+    "calendar": "the calendar page",
+    "project_overview": "the project overview",
+    "my_page": "My Page",
+    "time_tracking": "the time tracking page",
+    "meetings": "the meetings page",
+}
 # These belong to the user, not to a project, so neither do their components.
 PERSONAL_PAGES = frozenset({"my_page", "time_tracking"})
 SLOTS = tuple(dict.fromkeys(slot for slots in PAGE_SLOTS.values() for slot in slots))
@@ -63,7 +75,8 @@ SCOPES = ("current_project", "all_projects")
 GROUPABLE_KINDS = frozenset({"reference", "enum", "date"})
 SUMMABLE_KINDS = frozenset({"number", "duration"})
 
-# Same operators and value rule as the work-package filter in diff.json.
+# The operators and value rule of the work-package filter in diff.json, and the two
+# that only the meetings ``time`` filter takes.
 OPERATORS = (
     "o",
     "c",
@@ -94,6 +107,8 @@ OPERATORS = (
     "<=",
     "<",
     ">",
+    "upcoming",
+    "past",
 )
 FILTER_VALUE_PATTERN = '^[^\\u0000-\\u001f<>"`\\\\]{0,100}$'
 TEXT_PATTERN = '^[^\\u0000-\\u001f<>"`\\\\]*$'
@@ -246,10 +261,10 @@ SOURCES: dict[str, Source] = {
             "datesInterval",
             "invitedUser",
             "project",
-            "recurring",
             "state",
             "time",
             "title",
+            "type",
         ),
         sorts=("id", "startTime"),
     ),

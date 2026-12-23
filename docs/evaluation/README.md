@@ -613,6 +613,41 @@ C-028, ask for the Story Points column, which this OpenProject instance does not
 restricted cases ran as a stand-in viewer with the corpus's two permissions.
 `pipeline-results.json` still holds the earlier 60 / 60 run.
 
+## Generating components (T6.2)
+
+`scripts.benchmark_generation` sends the 32 requests of
+[`generation_cases.json`](generation_cases.json) through `/intent` and checks the reply:
+the right page, block and source for the 23 the role may have, and a refusal naming the
+missing permission for the 9 it may not. Run on 2026-12-23, `gemini-3.5-flash-lite`
+only, 4 s between requests; full output, with every spec, in
+[`generation-results.json`](generation-results.json).
+
+| Measure | Result |
+|---|---:|
+| Component as asked | **22 / 23** |
+| Refused, naming the permission | **9 / 9** |
+| Returned specs that pass the schema | **23 / 23** |
+| Permission violations | **0** |
+| Latency p50 / p95, whole request | 5273 / 15454 ms |
+| Latency p50 / p95, generation step | 2184 / 10932 ms |
+
+- **Missed:** N-14, "Add a list of this week's meetings below the calendar".
+  Normalization chose the meetings page, so the list was proposed there.
+- **OpenProject was a stand-in**, because the VM was unreachable: the corpus's roles as
+  permission profiles, and the option snapshot instead of a live catalogue. No spec was
+  drawn with live data.
+- **The prompt was tuned on this corpus**, so other requests may do worse. The first run
+  scored 11 / 32: the model garbled the nested `source` object until the tool's
+  arguments were flattened.
+- The checks compare page, block and source. Filters were read by hand, not scored.
+- The results name the commit this branch started from; it ran before the first commit.
+
+**Existing requests:** the pipeline benchmark is still **60 / 60** with no permission
+violations, against the same stand-in. That run came before the last fixes to
+generation. Composites scored 9 / 12 here and 8 / 12 on `develop` the same evening,
+against 11 / 12 in the committed run; the slow-path prompt is unchanged, so this is the
+model varying between runs.
+
 ## How to run
 
 ### 1. Start the stack
@@ -712,4 +747,15 @@ Needs only the index and a model key; nothing is stored. It takes about 12 minut
 ```bash
 GEMINI_MODEL=gemini-3.5-flash-lite LLM_PROVIDERS='[]' \
   .venv/bin/python -m scripts.benchmark_normalization --delay 4
+```
+
+### 9. Generating components
+
+Needs the index, a model key and a migrated `TEST_DATABASE_URL`; OpenProject is replaced
+by a stand-in and proposals are not stored. It takes about 6 minutes, and `--ids` works as above:
+
+```bash
+GEMINI_MODEL=gemini-3.5-flash-lite LLM_PROVIDERS='[]' \
+  TEST_DATABASE_URL=postgresql+asyncpg://... \
+  .venv/bin/python -m scripts.benchmark_generation --delay 4
 ```

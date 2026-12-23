@@ -174,12 +174,12 @@
       return title(row, field) === ME.name;
     }
     if (field === "dueDate" && operator === "<t-") {
-      return value !== null && value < day(-Number(values[0] ?? 0), now);
+      return value !== null && value <= day(-Number(values[0] ?? 0), now);
     }
     if (field === "dueDate" && operator === "<t+") {
       return value !== null && value >= day(0, now) && value <= day(Number(values[0] ?? 0), now);
     }
-    if (field === "time" && values[0] === "future") {
+    if (field === "time" && operator === "upcoming") {
       return new Date(row.startTime).getTime() > now;
     }
     if (field === "project") {

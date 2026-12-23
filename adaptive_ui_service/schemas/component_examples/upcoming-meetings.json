@@ -11,10 +11,8 @@
     "filters": [
       {
         "field": "time",
-        "operator": "=",
-        "values": [
-          "future"
-        ]
+        "operator": "upcoming",
+        "values": []
       }
     ],
     "sort": [

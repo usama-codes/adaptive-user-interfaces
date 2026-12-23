@@ -312,7 +312,7 @@ def check_component_permissions(spec: dict, access: ProjectAccess) -> GateResult
     return GateResult(passed=True, reason="User may read everything the spec asks for.")
 
 
-def _violation_message(violation: Violation) -> str:
+def violation_message(violation: Violation) -> str:
     if violation.missing:
         return permission_rejected_message(violation.missing)
     return PROJECT_REJECTED_MESSAGE
@@ -377,7 +377,7 @@ def govern(
             proposal,
             permission_set,
             reason=violation.reason,
-            message=_violation_message(violation),
+            message=violation_message(violation),
         )
 
     return GovernanceDecision(

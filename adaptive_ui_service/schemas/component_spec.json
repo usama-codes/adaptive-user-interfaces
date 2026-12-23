@@ -128,7 +128,9 @@
                   ">=",
                   "<=",
                   "<",
-                  ">"
+                  ">",
+                  "upcoming",
+                  "past"
                 ]
               },
               "values": {
@@ -909,10 +911,10 @@
                         "datesInterval",
                         "invitedUser",
                         "project",
-                        "recurring",
                         "state",
                         "time",
-                        "title"
+                        "title",
+                        "type"
                       ]
                     }
                   }
