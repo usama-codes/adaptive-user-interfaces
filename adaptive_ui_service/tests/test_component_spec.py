@@ -299,19 +299,25 @@ def test_add_component_needs_a_spec() -> None:
     assert schema_result.passed is False
 
 
-def test_remove_component_takes_only_an_id() -> None:
+@pytest.mark.parametrize("page", component_spec.PAGES)
+def test_remove_component_takes_an_id_and_a_page(page: str) -> None:
     assert run_governance_gates(
-        {"action": "remove_component", "target": "my-open-tasks"}
+        {"action": "remove_component", "target": "my-open-tasks", "value": page}
     )[1].passed
 
-    schema_result, _ = run_governance_gates(
-        {"action": "remove_component", "target": "my-open-tasks", "value": "x"}
-    )
-    assert schema_result.passed is False
 
-    schema_result, _ = run_governance_gates(
-        {"action": "remove_component", "target": "#main-menu"}
-    )
+@pytest.mark.parametrize(
+    "diff",
+    [
+        {"target": "my-open-tasks"},
+        {"target": "my-open-tasks", "value": "x"},
+        {"target": "#main-menu", "value": "my_page"},
+    ],
+    ids=["no-page", "unknown-page", "not-an-id"],
+)
+def test_remove_component_refuses_anything_else(diff: dict[str, Any]) -> None:
+    schema_result, _ = run_governance_gates({"action": "remove_component", **diff})
+
     assert schema_result.passed is False
 
 

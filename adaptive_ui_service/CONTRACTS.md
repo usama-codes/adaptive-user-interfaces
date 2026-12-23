@@ -568,13 +568,32 @@ A spec reaches the diff pipeline as one of two new actions in `schemas/diff.json
 
 ```json
 {"action": "add_component", "target": "my-open-tasks", "value": { …spec… }}
-{"action": "remove_component", "target": "my-open-tasks"}
+{"action": "remove_component", "target": "my-open-tasks", "value": "my_page"}
 ```
 
 `add_component` must carry a valid spec as `value`, and `target` must equal the spec's
-`id`. `remove_component` takes the id only. Both pass the safety gate and may be steps
-of a composite. Neither is in `WIDGET_ACTIONS` yet, so neither path stores one until
-the renderer (T6.7) and the diff-store support (T6.5) are merged.
+`id`. `remove_component` takes the id and, as `value`, the page, because ids are unique
+per page. Both pass the safety gate and may be steps of a composite. Neither is in
+`WIDGET_ACTIONS` yet, so neither path stores one until the widget places components on
+the page (T6.8).
+
+### Storing components (T6.5)
+
+A component is a change like any other: one version, replayed on load and undone with
+`POST /diffs/{version_id}/rollback`. It is identified by user, project, page and id;
+adding an id the page already has replaces that component in place, and Undo brings the
+earlier one back. Rolling back never deletes the stored spec, so the library (T6.3) can
+offer it again.
+
+**Pages without a project.** My Page and time tracking belong to the user. Their
+components are stored with `project_id` 0, wherever the user asked for them, and form
+their own history with its own Undo. `diff_store_service.write_diff` does this itself. It
+refuses a composite that mixes these pages with a project's (`DIFF_REJECTED`), because one
+version belongs to one history. Specs for these pages should read `all_projects`: there
+is no current project when they load.
+
+The widget should draw `components` from `GET /diffs/active?page=` (T6.8) and skip
+`add_component` and `remove_component` in `diffs`, which list every page's changes.
 
 ### Renderer (T6.7)
 
@@ -705,7 +724,8 @@ Returns the user's audit entries for the project, oldest first (ordered by
       "project_id": 10,
       "action": "apply",
       "version_id": "0d3c7a2e-6a51-4b7e-9a39-2f0b6f3f1c55",
-      "timestamp": "2026-12-05T10:15:30.123456Z"
+      "timestamp": "2026-12-05T10:15:30.123456Z",
+      "change": {"action": "set_column_visibility", "target": "assignedTo"}
     }
   ]
 }
@@ -713,9 +733,11 @@ Returns the user's audit entries for the project, oldest first (ordered by
 
 `action` is `"apply"` for a write and `"rollback"` for a rollback, where
 `version_id` is the version that was rolled back. `version_id` is `null` for
-actions that involve no version.
+actions that involve no version. `change` is the change that version made (for a
+component, its whole spec), or `null` without a version. `page` is optional and chooses
+the history as for `GET /diffs/active`.
 
-### `GET /diffs/active?session_id=&project_id=`
+### `GET /diffs/active?session_id=&project_id=&page=`
 
 Returns the active version and every diff on its chain, from the first version
 up to and including the active one. The widget replays `diffs` in order on load
@@ -732,11 +754,22 @@ a rollback) are not included.
       "payload": {"action": "set_column_visibility", "target": "assignedTo"},
       "created_at": "2026-12-05T10:14:02.654321Z"
     }
-  ]
+  ],
+  "components": []
 }
 ```
 
-With no history, the response is `{"version_id": null, "diffs": []}`.
+`components` (T6.5) holds the specs left after replaying `diffs`, in the order they were
+added. `page` is optional and takes a spec's `page` value (anything else is a
+`VALIDATION_ERROR`):
+
+- it limits `components` to that page; without it, all of them are returned;
+- `my_page` and `time_tracking` load the user's own history, whatever project the
+  session has;
+- on any other page without a project (such as the global meetings list), it loads the
+  same history instead of failing with `PROJECT_REQUIRED`.
+
+With no history, the response is `{"version_id": null, "diffs": [], "components": []}`.
 
 ## Rollback (T3.5)
 
@@ -988,9 +1021,9 @@ entries; ids start with `calendar_` or `board_`). They need `view_calendar` or
 
 - **My Page.** Its widgets are read and kept in the snapshot (`my_page_widgets`), and
   a new widget is reported as drift, but the assistant cannot add, remove or move one:
-  changes are stored per project and My Page has no project. It needs diffs keyed by
-  page (T6.5) first. A test fails once a My Page action exists, as a reminder to
-  cover every widget in the snapshot.
+  no change kind exists for it. Since T6.5 changes to My Page can be stored. A test
+  fails once a My Page action exists, as a reminder to cover every widget in the
+  snapshot.
 - **Opening a named board or calendar** ("open the Kanban board"). Board and calendar
   names are per project; a static fast-path entry would open the wrong one, so this
   needs its own slow-path step.
