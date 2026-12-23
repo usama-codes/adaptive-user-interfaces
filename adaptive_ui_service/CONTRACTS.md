@@ -496,7 +496,7 @@ each must belong to the source:
 
 | Source | Fields | Filters | Sort |
 |---|---|---|---|
-| `work_packages` | id, subject, type, status, priority, assignee, responsible, author, project, version, category, startDate, dueDate, percentageDone, estimatedTime, remainingTime, spentTime, createdAt, updatedAt, `customFieldN` | the standard query-form filters (assignee, status, type, dueDate, …), `customFieldN` | the standard query-form sorts, `customFieldN` |
+| `work_packages` | id, subject, type, status, priority, assignee, responsible, author, project, version, category, startDate, dueDate, percentageDone, estimatedTime, remainingTime, spentTime, laborCosts, materialCosts, overallCosts, createdAt, updatedAt, `customFieldN` | the standard query-form filters (assignee, status, type, dueDate, …), `customFieldN` | the standard query-form sorts, `customFieldN` |
 | `time_entries` | id, spentOn, hours, user, workPackage, activity, project, comment, createdAt, updatedAt | activity, createdAt, ongoing, project, spentOn, updatedAt, user | id, hours, spentOn, createdAt, updatedAt |
 | `meetings` | id, title, location, startTime, endTime, duration, state, author, project, createdAt, updatedAt | attendedUser, author, datesInterval, invitedUser, project, recurring, state, time, title | id, startTime |
 | `versions` | id, name, description, startDate, endDate, status, sharing, definingProject, createdAt, updatedAt | name, sharing, status | id, name |
@@ -507,9 +507,60 @@ each must belong to the source:
 A chart's `group_by` and a board's `column_field` must be a reference, enum or date
 field of the source; a summed field (`measure_field`, `card.field`) must be a number
 or duration. The exact list per source is in `SOURCES` in `component_spec.py`.
-Permissions per source and field are T6.4's job; values in work-package filters
+The three cost fields arrive formatted (`"10.00 €"`), so they can be shown but not
+summed. Permissions per source and field are described below; values in work-package filters
 (status names, "Bug", "me") are resolved by the option gate as for `set_query` once
 T6.2 sends specs through it.
+
+### Data sources and permissions (T6.4)
+
+`DATA_SOURCES` in `app/services/data_sources.py` maps every source to where it is read
+and what the user needs. The rules copy OpenProject's own visibility checks:
+
+| Source | Endpoint | One project | Needs |
+|---|---|---|---|
+| `work_packages` | `/api/v3/work_packages` | `/api/v3/projects/:id/work_packages` | `view_work_packages` |
+| `time_entries` | `/api/v3/time_entries` | `project` filter | `view_time_entries` or `view_own_time_entries` |
+| `meetings` | `/api/v3/meetings` | `project` filter | `view_meetings` |
+| `versions` | `/api/v3/versions` | `/api/v3/projects/:id/versions` | `view_work_packages` or `manage_versions` |
+| `project_members` | `/api/v3/memberships` | `project` filter | `view_members` or `manage_members` |
+| `news` | `/api/v3/news` | `project` filter | `view_news` (OpenProject puts it on every role) |
+| `current_user` | `/api/v3/users/me` | – | nothing |
+
+These work-package names need more than the source does:
+
+| Name | Also needs |
+|---|---|
+| `spentTime` | `view_time_entries` or `view_own_time_entries` |
+| `laborCosts` | as `spentTime`, and `view_hourly_rates` or `view_own_hourly_rate` |
+| `materialCosts` | `view_cost_entries` or `view_own_cost_entries`, and `view_cost_rates` |
+| `overallCosts` | what `laborCosts` needs, or what `materialCosts` needs |
+| `watcher` filter | `view_work_package_watchers`, unless its only value is the user (`me`) |
+
+No field needs `view_budgets`: v1 has no budget field.
+
+**The gate.** `govern(proposal, permission_set, project_access)` checks every
+`add_component`, also inside a composite; without `project_access` it refuses.
+`check_component_permissions(spec, access)` runs the check alone, for re-checking a
+stored spec (T6.3). `permissions_service.resolve_project_access` reads the access.
+
+- Every name the spec reads counts: `fields`, filters, sort, `chart.group_by`,
+  `chart.measure_field`, `card.field` and `board.column_field`.
+- `current_project`: the user must hold everything in the current project.
+- `all_projects`: the user must hold everything in at least one and the same project.
+  OpenProject leaves out what they may not see in the others.
+- A `project` or `subprojectId` filter may only name projects the user is a member of,
+  by id; names are refused, because two projects can share one. With `=`, the user must
+  also hold everything in each named project.
+- The gate refuses, it never trims: the spec is not changed. The reply names the missing
+  permissions, or says that only the user's own projects can be shown, without saying
+  whether the named project exists.
+
+**For the prompt (T6.2).** `available_sources(access, scope)` returns the sources this
+user may read, each with its allowed `fields`, `filters`, `sorts` and `blocks`,
+`custom_fields`, and `own_user_filters` (filters that may only take `me`).
+`access.project_names` maps the ids a project filter may use to their names. Everything
+offered passes the gate.
 
 ### Change kinds
 
