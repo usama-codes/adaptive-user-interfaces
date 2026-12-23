@@ -549,6 +549,9 @@
                         "estimatedTime",
                         "remainingTime",
                         "spentTime",
+                        "laborCosts",
+                        "materialCosts",
+                        "overallCosts",
                         "createdAt",
                         "updatedAt"
                       ]

@@ -161,7 +161,13 @@ function createWidget(
     createElement(tagName) {
       return new FakeElement(tagName);
     },
-    addEventListener() {},
+    listeners: {},
+    addEventListener(name, callback) {
+      this.listeners[name] = callback;
+    },
+    removeEventListener(name, callback) {
+      if (this.listeners[name] === callback) delete this.listeners[name];
+    },
   };
 
   vm.runInNewContext(widgetSource, {
@@ -216,6 +222,8 @@ function createWidget(
     undoButton: root.findByClass("aiw-undo"),
     panel: root.findByClass("aiw-panel"),
     header: root.findByClass("aiw-header"),
+    closeButton: root.findByClass("aiw-close"),
+    document,
   };
 }
 
@@ -470,7 +478,8 @@ test("a slow reply shows that the assistant is working, then removes it", async 
   await submission;
 
   assert.equal(bubble.removed, true);
-  assert.equal(cleared.length, 1);
+  // Timer ids are the fake's push count; the bar's fade timers are cleared too.
+  assert.ok(cleared.includes(scheduled.indexOf(working) + 1));
 });
 
 test("a second 401 does not trigger another session refresh", async () => {
@@ -786,7 +795,7 @@ function approvedIntent(uiChange, name = "Hide the Assignee column") {
   });
 }
 
-function pageFetch({ active = chain(), intent, calls = [], api = {} } = {}) {
+function pageFetch({ active = chain(), intent, calls = [], api = {}, rollbackStatus = 200 } = {}) {
   return async (url, options = {}) => {
     calls.push({ url, method: options.method, body: options.body });
 
@@ -801,7 +810,9 @@ function pageFetch({ active = chain(), intent, calls = [], api = {} } = {}) {
     }
     if (url.endsWith("/intent")) return intent;
     if (url.endsWith("/rollback")) {
-      return createResponse({ rolled_back_version_id: VERSION_2, version_id: null });
+      return rollbackStatus === 200
+        ? createResponse({ rolled_back_version_id: VERSION_2, version_id: null })
+        : createResponse({ error: { code: "INTERNAL_ERROR", message: "" } }, rollbackStatus);
     }
 
     throw new Error(`unexpected request ${url}`);
@@ -953,7 +964,7 @@ test("unknown change types are reported, not applied", async () => {
   const unknown = { action: "teleport", target: "everything" };
   const widget = createWidget(
     pageFetch({
-      active: chain(HIDE_ASSIGNEE, unknown),
+      active: chain(unknown, HIDE_ASSIGNEE),
       intent: approvedIntent(unknown, "Teleport everything"),
     }),
     { projectId: "1" }
@@ -967,7 +978,7 @@ test("unknown change types are reported, not applied", async () => {
 
   assert.ok(
     messageTexts(widget).includes(
-      'Saved "Teleport everything" (version 0d3c7a2e), but I can\'t apply that kind of change yet.'
+      'I can\'t apply "Teleport everything" yet, so I didn\'t save it.'
     )
   );
 });
@@ -979,6 +990,7 @@ test("unsafe targets are rejected instead of injected into the page", async () =
         { action: "set_column_visibility", target: "x} body {display:none", value: false },
         { action: "toggle_visibility", target: "body", value: false }
       ),
+      rollbackStatus: 500,
     }),
     { projectId: "1" }
   );
@@ -1246,9 +1258,41 @@ test("a column the project does not offer is not added", async () => {
   assert.deepEqual(widget.visits, []);
   assert.ok(
     messageTexts(widget).includes(
-      'Saved "Show the Budget column" (version 0d3c7a2e), but that column isn\'t available in this project.'
+      'That column isn\'t available in this project, so I didn\'t save "Show the Budget column".'
     )
   );
+});
+
+test("a stored change the widget cannot draw is rolled back on page load", async () => {
+  const calls = [];
+  const unsafe = { action: "toggle_visibility", target: "body", value: false };
+  const widget = createWidget(
+    pageFetch({ active: chain(HIDE_ASSIGNEE, unsafe), calls }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  const rollbacks = calls.filter((call) => call.url.endsWith("/rollback"));
+  assert.equal(rollbacks.length, 1);
+  assert.ok(rollbacks[0].url.endsWith("/diffs/version-1/rollback"));
+  assert.match(widget.appliedCss(), /assignee/);
+  assert.equal(widget.warnings.length, 0);
+});
+
+test("a change that was not applied is counted apart in the study", async () => {
+  const dispatched = [];
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent({ action: "teleport", target: "everything" }, "Teleport") }),
+    { projectId: "1", dispatched }
+  );
+  await settle();
+
+  await submit(widget, "teleport");
+
+  const results = dispatched
+    .filter((event) => event.type === "aiw:intent-result")
+    .map((event) => event.detail.status);
+  assert.deepEqual(results, ["not_applied"]);
 });
 
 test("showing a column on another page says where it will show", async () => {
@@ -1345,6 +1389,7 @@ test("a move to an unknown position is not applied", async () => {
   const widget = createWidget(
     pageFetch({
       active: chain({ action: "move_widget", target: "news", value: "sidebar" }),
+      rollbackStatus: 500,
     }),
     { projectId: "1" }
   );
@@ -1451,6 +1496,7 @@ test("a query change with unsafe values is not applied", async () => {
         value: { filters: [{ field: "status", operator: "=", values: ['1"}]'] }] },
       }),
       api: QUERY_API,
+      rollbackStatus: 500,
     }),
     { projectId: "1", pathname: LIST_PAGE }
   );
@@ -1625,8 +1671,9 @@ test("a composite with one step the widget cannot apply changes nothing", async 
     target: "view",
     value: [HIDE_ASSIGNEE, { action: "toggle_visibility", target: "body { color: red }", value: false }],
   };
+  const calls = [];
   const widget = createWidget(
-    pageFetch({ intent: compositeIntent(broken, "Tidy up", "Hide the Assignee column; Hide it") }),
+    pageFetch({ intent: compositeIntent(broken, "Tidy up", "Hide the Assignee column; Hide it"), calls }),
     { projectId: "1" }
   );
   await settle();
@@ -1634,9 +1681,52 @@ test("a composite with one step the widget cannot apply changes nothing", async 
   await submit(widget, "tidy up");
 
   assert.equal(widget.appliedCss(), "");
-  assert.ok(
-    messageTexts(widget).some((text) => text.includes("but I can't apply that kind of change yet"))
+  assert.ok(messageTexts(widget).some((text) => text.endsWith("yet, so I didn't save it.")));
+  const rollbacks = calls.filter((call) => call.url.endsWith("/rollback"));
+  assert.equal(rollbacks.length, 1);
+  assert.ok(rollbacks[0].url.endsWith(`/diffs/${VERSION_2}/rollback`));
+});
+
+test("a stored change the widget cannot apply is rolled back", async () => {
+  const calls = [];
+  const widget = createWidget(
+    pageFetch({
+      intent: approvedIntent({ action: "set_calendar_view", target: "calendar", value: "year" }, "Year view"),
+      calls,
+    }),
+    { projectId: "1", pathname: "/projects/demo/calendars/9" }
   );
+  await settle();
+
+  await submit(widget, "show the year");
+
+  const [rollback] = calls.filter((call) => call.url.endsWith("/rollback"));
+  assert.ok(rollback.url.endsWith(`/diffs/${VERSION_2}/rollback`));
+  assert.ok(JSON.parse(rollback.body).session_id);
+  assert.ok(messageTexts(widget).some((text) => text.endsWith("yet, so I didn't save it.")));
+  // Nothing is stored any more, so there is nothing to undo.
+  assert.equal(widget.undoButton.disabled, true);
+});
+
+test("when the rollback fails the user is told to undo it", async () => {
+  const fetchPage = pageFetch({
+    intent: approvedIntent({ action: "set_calendar_view", target: "calendar", value: "year" }, "Year view"),
+  });
+  const widget = createWidget(
+    async (url, options) =>
+      url.endsWith("/rollback") ? createResponse({ error: {} }, 500) : fetchPage(url, options),
+    { projectId: "1", pathname: "/projects/demo/calendars/9" }
+  );
+  await settle();
+
+  await submit(widget, "show the year");
+
+  assert.ok(
+    messageTexts(widget).includes(
+      `Saved "Year view" (version 0d3c7a2e), but I can't apply that kind of change yet. Use Undo to remove it.`
+    )
+  );
+  assert.equal(widget.undoButton.disabled, false);
 });
 
 test("a composite that switches view opens it and undo goes back", async () => {
@@ -2558,6 +2648,7 @@ test("unknown groupings, ranges and targets are not applied", async () => {
         { ...COLLAPSE_ALL, value: true },
         { ...EXPAND_ALL, target: "#main-menu" }
       ),
+      rollbackStatus: 500,
     }),
     { projectId: "1", page: { ...page, [GROUP_HEADER]: table.rows } }
   );
@@ -2715,7 +2806,7 @@ test("the panel is dragged by its header but not by the header's buttons", async
   widget.header.listeners.pointerup(pointer("pointerup", 200, 110));
 
   assert.deepEqual([widget.panel.style.left, widget.panel.style.top], ["100px", "100px"]);
-  assert.deepEqual(JSON.parse(storage.getItem("aiw-position:panel")), { left: 100, top: 100 });
+  assert.deepEqual(JSON.parse(storage.getItem("aiw-position:bar")), { left: 100, top: 100 });
 });
 
 test("the conversation and the open panel survive a reload in the same tab", async () => {
@@ -2978,8 +3069,108 @@ test("the calendar and boards take filters only", async () => {
 
     assert.deepEqual(widget.visits, []);
     assert.ok(
-      messageTexts(widget).some((text) => text.includes("I can't apply that kind of change yet")),
+      messageTexts(widget).some((text) => text.includes("yet, so I didn't save it.")),
       JSON.stringify(change)
     );
   }
+});
+
+// T7.10: the command bar.
+
+function keydown(widget, key, extra = {}) {
+  let prevented = false;
+  widget.document.listeners.keydown({
+    key,
+    target: { tagName: "BODY" },
+    preventDefault: () => {
+      prevented = true;
+    },
+    ...extra,
+  });
+  return prevented;
+}
+
+test("the assistant starts collapsed as a pill", async () => {
+  const widget = createWidget(pageFetch(), { projectId: "1", storage: new FakeStorage() });
+
+  assert.equal(widget.panel.hidden, true);
+  assert.equal(widget.launcher.hidden, false);
+  assert.equal(widget.launcher.attributes["aria-expanded"], "false");
+});
+
+test("opening shows the bar and its replies, and hiding goes back to the pill", async () => {
+  const storage = new FakeStorage();
+  const widget = createWidget(pageFetch(), { projectId: "1", userAssertion: "5.1.sig", storage });
+
+  widget.launcher.listeners.click();
+  assert.equal(widget.panel.hidden, false);
+  assert.equal(widget.launcher.hidden, true);
+  assert.equal(widget.panel.dataset.sheet, "open");
+  assert.equal(storage.getItem("aiw-bar-open:5"), "true");
+
+  widget.closeButton.listeners.click();
+  assert.equal(widget.panel.hidden, true);
+  assert.equal(widget.launcher.hidden, false);
+  assert.equal(storage.getItem("aiw-bar-open:5"), "false");
+});
+
+test("an open bar is remembered for the user across tabs", async () => {
+  const storage = new FakeStorage();
+  const first = createWidget(pageFetch(), { projectId: "1", userAssertion: "5.1.sig", storage });
+  first.launcher.listeners.click();
+
+  const otherTab = createWidget(pageFetch(), {
+    projectId: "1",
+    userAssertion: "5.1.sig",
+    storage,
+    tabStorage: new FakeStorage(),
+  });
+  assert.equal(otherTab.panel.hidden, false);
+
+  const otherUser = createWidget(pageFetch(), { projectId: "1", userAssertion: "6.1.sig", storage });
+  assert.equal(otherUser.panel.hidden, true);
+});
+
+test("slash opens the bar, but not while typing in a field", async () => {
+  const widget = createWidget(pageFetch(), { projectId: "1", storage: new FakeStorage() });
+
+  assert.equal(keydown(widget, "/", { target: { tagName: "TEXTAREA" } }), false);
+  assert.equal(keydown(widget, "/", { target: { tagName: "DIV", isContentEditable: true } }), false);
+  assert.equal(keydown(widget, "/", { ctrlKey: true }), false);
+  assert.equal(widget.panel.hidden, true);
+
+  assert.equal(keydown(widget, "/"), true);
+  assert.equal(widget.panel.hidden, false);
+});
+
+test("escape on the bar collapses it", async () => {
+  const widget = createWidget(pageFetch(), { projectId: "1", storage: new FakeStorage() });
+  widget.launcher.listeners.click();
+
+  keydown(widget, "Escape");
+  assert.equal(widget.panel.hidden, false, "focus elsewhere on the page leaves the bar open");
+
+  widget.panel.contains = () => true;
+  widget.document.activeElement = widget.input;
+  keydown(widget, "Escape");
+  assert.equal(widget.panel.hidden, true);
+});
+
+test("the replies fade after a while, but not while the pointer is on the bar", async () => {
+  const scheduled = [];
+  const widget = createWidget(pageFetch(), {
+    projectId: "1",
+    storage: new FakeStorage(),
+    timers: { setTimeout: (callback, delay) => scheduled.push({ callback, delay }), clearTimeout() {} },
+  });
+  widget.launcher.listeners.click();
+  assert.equal(widget.panel.dataset.sheet, "open");
+
+  scheduled.filter((timer) => timer.delay === 6000).at(-1).callback();
+  assert.equal(widget.panel.dataset.sheet, "closed");
+
+  widget.panel.listeners.pointerenter();
+  assert.equal(widget.panel.dataset.sheet, "open");
+  scheduled.filter((timer) => timer.delay === 6000).at(-1).callback();
+  assert.equal(widget.panel.dataset.sheet, "open", "the pointer is on the bar");
 });

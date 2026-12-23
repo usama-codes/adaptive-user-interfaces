@@ -108,7 +108,7 @@ def test_the_snapshot_keeps_my_page_widgets() -> None:
 
 
 def test_my_page_cannot_be_changed_yet() -> None:
-    """My Page has no project, and changes are stored per project. When this
+    """No change kind moves or adds My Page's own widgets. When this
     fails, a My Page action exists: cover every widget in the snapshot."""
     assert not any("my_page" in action for action in WIDGET_ACTIONS)
 

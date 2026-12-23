@@ -10,6 +10,10 @@ The governance gates accept more actions than the widget applies: the manifest
 still lists capabilities such as reordering overview sections, so retrieval
 recognizes them, but storing one would only make the widget answer "I can't
 apply that kind of change yet". Neither path stores a change outside this list.
+
+The widget also checks each value (a selector it trusts, a calendar view it has),
+which this list cannot. When it still cannot draw a stored change, it rolls that
+version back, so a stored change is always one the user can see.
 """
 
 from __future__ import annotations

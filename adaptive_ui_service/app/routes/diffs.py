@@ -6,7 +6,7 @@
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from loguru import logger
@@ -21,9 +21,12 @@ from adaptive_ui_service.app.core.session import (
     get_session_store,
     require_session,
 )
+from adaptive_ui_service.app.models.component_spec import PAGES, PERSONAL_PAGES
 from adaptive_ui_service.app.services import diff_store_service
 
 router = APIRouter(prefix="/diffs", tags=["diffs"])
+
+Page = Literal[PAGES]
 
 
 class RollbackRequest(BaseModel):
@@ -46,6 +49,7 @@ class AuditEntry(BaseModel):
     action: str
     version_id: uuid.UUID | None
     timestamp: datetime
+    change: dict[str, Any] | None = None
 
 
 class AuditResponse(BaseModel):
@@ -64,6 +68,7 @@ class StoredDiff(BaseModel):
 class ActiveChainResponse(BaseModel):
     version_id: uuid.UUID | None
     diffs: list[StoredDiff]
+    components: list[dict[str, Any]]
 
 
 def _resolve_project_id(session: Session, project_id: int | None) -> int:
@@ -71,6 +76,17 @@ def _resolve_project_id(session: Session, project_id: int | None) -> int:
     if resolved is None:
         raise exceptions.ProjectRequiredError()
     return resolved
+
+
+def _history_project_id(
+    session: Session, project_id: int | None, page: str | None
+) -> int:
+    """The project whose history a page loads; a page may have none."""
+    if page in PERSONAL_PAGES:
+        return diff_store_service.NO_PROJECT
+    if page is not None and project_id is None and session.project_id is None:
+        return diff_store_service.NO_PROJECT
+    return _resolve_project_id(session, project_id)
 
 
 @router.post("/{version_id}/rollback", response_model=RollbackResponse)
@@ -105,6 +121,7 @@ async def read_audit(
     request: Request,
     session_id: str = Query(min_length=1),
     project_id: int | None = Query(default=None, ge=1),
+    page: Page | None = Query(default=None),
     session_store: SessionStore = Depends(get_session_store),
     db: AsyncSession = Depends(get_db_session),
 ) -> AuditResponse:
@@ -113,10 +130,13 @@ async def read_audit(
     entries = await diff_store_service.list_audit(
         db,
         user_id=session.user_id,
-        project_id=_resolve_project_id(session, project_id),
+        project_id=_history_project_id(session, project_id, page),
     )
     return AuditResponse(
-        entries=[AuditEntry.model_validate(entry) for entry in entries]
+        entries=[
+            AuditEntry.model_validate(entry).model_copy(update={"change": change})
+            for entry, change in entries
+        ]
     )
 
 
@@ -125,17 +145,22 @@ async def read_active_chain(
     request: Request,
     session_id: str = Query(min_length=1),
     project_id: int | None = Query(default=None, ge=1),
+    page: Page | None = Query(default=None),
     session_store: SessionStore = Depends(get_session_store),
     db: AsyncSession = Depends(get_db_session),
 ) -> ActiveChainResponse:
+    """The changes to replay, and the components they leave on ``page``."""
     session = require_session(session_store, session_id)
     request.state.session_id = session_id
     version_id, diffs = await diff_store_service.active_chain(
         db,
         user_id=session.user_id,
-        project_id=_resolve_project_id(session, project_id),
+        project_id=_history_project_id(session, project_id, page),
     )
     return ActiveChainResponse(
         version_id=version_id,
         diffs=[StoredDiff.model_validate(diff) for diff in diffs],
+        components=diff_store_service.active_components(
+            (diff.payload for diff in diffs), page
+        ),
     )

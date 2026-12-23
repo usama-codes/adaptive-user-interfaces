@@ -209,7 +209,7 @@ async def test_active_chain_is_empty_without_history(
     response = await client.get("/diffs/active", params={"session_id": session_id})
 
     assert response.status_code == 200
-    assert response.json() == {"version_id": None, "diffs": []}
+    assert response.json() == {"version_id": None, "diffs": [], "components": []}
 
 
 async def test_active_chain_lists_diffs_from_root(
@@ -335,7 +335,11 @@ async def test_rolling_back_the_root_returns_the_default_state(
         "rolled_back_version_id": root["version_id"],
         "version_id": None,
     }
-    assert await active_chain(client, session_id) == {"version_id": None, "diffs": []}
+    assert await active_chain(client, session_id) == {
+        "version_id": None,
+        "diffs": [],
+        "components": [],
+    }
     [version] = await all_rows(db_engine, Version)
     assert not version.is_active
 

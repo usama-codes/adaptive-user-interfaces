@@ -49,6 +49,8 @@ PAGE_SLOTS: dict[str, tuple[str, ...]] = {
     "meetings": ("page_top", "page_bottom"),
 }
 PAGES = tuple(PAGE_SLOTS)
+# These belong to the user, not to a project, so neither do their components.
+PERSONAL_PAGES = frozenset({"my_page", "time_tracking"})
 SLOTS = tuple(dict.fromkeys(slot for slots in PAGE_SLOTS.values() for slot in slots))
 
 BLOCKS = ("table", "list", "card", "chart", "board")
@@ -103,7 +105,7 @@ CUSTOM_FIELD_PATTERN = "^customField[1-9][0-9]{0,5}$"
 class Source:
     """A data source a spec may read. Names are /api/v3 attribute names.
 
-    T6.4 maps each source and field to its endpoint and permissions.
+    ``services/data_sources.py`` (T6.4) maps each to its endpoint and permissions.
     """
 
     fields: dict[str, str]
@@ -141,6 +143,10 @@ SOURCES: dict[str, Source] = {
             "estimatedTime": "duration",
             "remainingTime": "duration",
             "spentTime": "duration",
+            # Formatted by OpenProject ("10.00 €"), so they cannot be summed.
+            "laborCosts": "text",
+            "materialCosts": "text",
+            "overallCosts": "text",
             "createdAt": "datetime",
             "updatedAt": "datetime",
         },

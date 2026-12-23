@@ -496,7 +496,7 @@ each must belong to the source:
 
 | Source | Fields | Filters | Sort |
 |---|---|---|---|
-| `work_packages` | id, subject, type, status, priority, assignee, responsible, author, project, version, category, startDate, dueDate, percentageDone, estimatedTime, remainingTime, spentTime, createdAt, updatedAt, `customFieldN` | the standard query-form filters (assignee, status, type, dueDate, …), `customFieldN` | the standard query-form sorts, `customFieldN` |
+| `work_packages` | id, subject, type, status, priority, assignee, responsible, author, project, version, category, startDate, dueDate, percentageDone, estimatedTime, remainingTime, spentTime, laborCosts, materialCosts, overallCosts, createdAt, updatedAt, `customFieldN` | the standard query-form filters (assignee, status, type, dueDate, …), `customFieldN` | the standard query-form sorts, `customFieldN` |
 | `time_entries` | id, spentOn, hours, user, workPackage, activity, project, comment, createdAt, updatedAt | activity, createdAt, ongoing, project, spentOn, updatedAt, user | id, hours, spentOn, createdAt, updatedAt |
 | `meetings` | id, title, location, startTime, endTime, duration, state, author, project, createdAt, updatedAt | attendedUser, author, datesInterval, invitedUser, project, recurring, state, time, title | id, startTime |
 | `versions` | id, name, description, startDate, endDate, status, sharing, definingProject, createdAt, updatedAt | name, sharing, status | id, name |
@@ -507,9 +507,60 @@ each must belong to the source:
 A chart's `group_by` and a board's `column_field` must be a reference, enum or date
 field of the source; a summed field (`measure_field`, `card.field`) must be a number
 or duration. The exact list per source is in `SOURCES` in `component_spec.py`.
-Permissions per source and field are T6.4's job; values in work-package filters
+The three cost fields arrive formatted (`"10.00 €"`), so they can be shown but not
+summed. Permissions per source and field are described below; values in work-package filters
 (status names, "Bug", "me") are resolved by the option gate as for `set_query` once
 T6.2 sends specs through it.
+
+### Data sources and permissions (T6.4)
+
+`DATA_SOURCES` in `app/services/data_sources.py` maps every source to where it is read
+and what the user needs. The rules copy OpenProject's own visibility checks:
+
+| Source | Endpoint | One project | Needs |
+|---|---|---|---|
+| `work_packages` | `/api/v3/work_packages` | `/api/v3/projects/:id/work_packages` | `view_work_packages` |
+| `time_entries` | `/api/v3/time_entries` | `project` filter | `view_time_entries` or `view_own_time_entries` |
+| `meetings` | `/api/v3/meetings` | `project` filter | `view_meetings` |
+| `versions` | `/api/v3/versions` | `/api/v3/projects/:id/versions` | `view_work_packages` or `manage_versions` |
+| `project_members` | `/api/v3/memberships` | `project` filter | `view_members` or `manage_members` |
+| `news` | `/api/v3/news` | `project` filter | `view_news` (OpenProject puts it on every role) |
+| `current_user` | `/api/v3/users/me` | – | nothing |
+
+These work-package names need more than the source does:
+
+| Name | Also needs |
+|---|---|
+| `spentTime` | `view_time_entries` or `view_own_time_entries` |
+| `laborCosts` | as `spentTime`, and `view_hourly_rates` or `view_own_hourly_rate` |
+| `materialCosts` | `view_cost_entries` or `view_own_cost_entries`, and `view_cost_rates` |
+| `overallCosts` | what `laborCosts` needs, or what `materialCosts` needs |
+| `watcher` filter | `view_work_package_watchers`, unless its only value is the user (`me`) |
+
+No field needs `view_budgets`: v1 has no budget field.
+
+**The gate.** `govern(proposal, permission_set, project_access)` checks every
+`add_component`, also inside a composite; without `project_access` it refuses.
+`check_component_permissions(spec, access)` runs the check alone, for re-checking a
+stored spec (T6.3). `permissions_service.resolve_project_access` reads the access.
+
+- Every name the spec reads counts: `fields`, filters, sort, `chart.group_by`,
+  `chart.measure_field`, `card.field` and `board.column_field`.
+- `current_project`: the user must hold everything in the current project.
+- `all_projects`: the user must hold everything in at least one and the same project.
+  OpenProject leaves out what they may not see in the others.
+- A `project` or `subprojectId` filter may only name projects the user is a member of,
+  by id; names are refused, because two projects can share one. With `=`, the user must
+  also hold everything in each named project.
+- The gate refuses, it never trims: the spec is not changed. The reply names the missing
+  permissions, or says that only the user's own projects can be shown, without saying
+  whether the named project exists.
+
+**For the prompt (T6.2).** `available_sources(access, scope)` returns the sources this
+user may read, each with its allowed `fields`, `filters`, `sorts` and `blocks`,
+`custom_fields`, and `own_user_filters` (filters that may only take `me`).
+`access.project_names` maps the ids a project filter may use to their names. Everything
+offered passes the gate.
 
 ### Change kinds
 
@@ -517,13 +568,82 @@ A spec reaches the diff pipeline as one of two new actions in `schemas/diff.json
 
 ```json
 {"action": "add_component", "target": "my-open-tasks", "value": { …spec… }}
-{"action": "remove_component", "target": "my-open-tasks"}
+{"action": "remove_component", "target": "my-open-tasks", "value": "my_page"}
 ```
 
 `add_component` must carry a valid spec as `value`, and `target` must equal the spec's
-`id`. `remove_component` takes the id only. Both pass the safety gate and may be steps
-of a composite. Neither is in `WIDGET_ACTIONS` yet, so neither path stores one until
-the renderer (T6.7) and the diff-store support (T6.5) are merged.
+`id`. `remove_component` takes the id and, as `value`, the page, because ids are unique
+per page. Both pass the safety gate and may be steps of a composite. Neither is in
+`WIDGET_ACTIONS` yet, so neither path stores one until the widget places components on
+the page (T6.8).
+
+### Storing components (T6.5)
+
+A component is a change like any other: one version, replayed on load and undone with
+`POST /diffs/{version_id}/rollback`. It is identified by user, project, page and id;
+adding an id the page already has replaces that component in place, and Undo brings the
+earlier one back. Rolling back never deletes the stored spec, so the library (T6.3) can
+offer it again.
+
+**Pages without a project.** My Page and time tracking belong to the user. Their
+components are stored with `project_id` 0, wherever the user asked for them, and form
+their own history with its own Undo. `diff_store_service.write_diff` does this itself. It
+refuses a composite that mixes these pages with a project's (`DIFF_REJECTED`), because one
+version belongs to one history. Specs for these pages should read `all_projects`: there
+is no current project when they load.
+
+The widget should draw `components` from `GET /diffs/active?page=` (T6.8) and skip
+`add_component` and `remove_component` in `diffs`, which list every page's changes.
+
+### Renderer (T6.7)
+
+`widget/component-renderer.js` draws any valid spec in the browser; nothing in it is
+written for one component. The OpenProject module loads it (with
+`component-renderer.css`) before the widget, as `window.AdaptiveComponentRenderer`:
+
+```js
+const handle = AdaptiveComponentRenderer.render(container, spec, { projectId });
+handle.refresh();  // reload; handle.state is loading | ready | empty | error
+handle.destroy();  // stop a pending read and empty the container
+```
+
+- **Reads.** One `GET` per render, same origin, in the user's session
+  (`credentials: "same-origin"`, `X-Requested-With: XMLHttpRequest`), to the source's
+  fixed endpoint from the T6.4 table. The spec's `filters` and `sort` become
+  OpenProject's `filters` and `sortBy`; `limit` becomes `pageSize`. A
+  `current_project` source uses the project endpoint (`work_packages`, `versions`)
+  or adds a `project` filter; the project id must be numeric, and outside a project
+  the component says so and reads nothing. `all_projects` adds no project filter.
+- **Blocks.** `table` (one column per field), `list` (first field, then up to three
+  more as a muted line; a field's `label` prefixes its value), `card` (`count` shows
+  the collection's `total`, `sum` adds `card.field`, `list` shows at most 10 rows),
+  `chart` (SVG bar, line or pie over the rows read; at most 8 groups, the rest
+  become "Other"; pie and line list the exact numbers) and `board` (read-only
+  columns by `board.column_field`). Durations show as hours (`PT1H30M` is `1.5 h`);
+  links show their title. When OpenProject has more rows than were read, a note says
+  so.
+- **States.** Loading, empty ("No work packages to show."; a count card shows 0
+  instead) and error. A 403 says the user doesn't have permission in OpenProject; 401,
+  404, other statuses, network failures and replies that are not a collection each
+  have their own message, with Try again. A spec with an unknown block or source, or
+  non-empty `actions`, is refused without reading.
+- **No stale data.** `refresh()` removes the previous rows before it sends the
+  request, and a response that arrives after a newer request (or after `destroy`) is
+  dropped, so an error never sits beside data from an earlier response.
+- **Text only.** Every value, label and title is set with `textContent`; the
+  renderer never uses `innerHTML` or any other HTML sink (a test checks the source).
+- **Theme.** Colours, font and radius come from OpenProject's Primer tokens
+  (`--fgColor-default`, `--bgColor-muted`, `--data-blue-color-emphasis`, …), so the
+  component follows the light and dark themes.
+- **Tests.** `widget/tests/component-renderer.test.js` renders all 10 example specs
+  against a fake `/api/v3` (`widget/tests/fixtures/component-api.js`) and covers the
+  states above. CI runs every widget test (`node --test "widget/tests/*.test.js"`).
+- **Test page.** `widget/test-pages/components.html` shows the 10 examples with the
+  same fake API, with switches for the dark theme, a 403 from OpenProject and a slow
+  network. Serve the repository root (`python3 -m http.server 8765`) and open
+  `http://localhost:8765/widget/test-pages/components.html`.
+
+Placing components in page slots is T6.8; previewing them in the chat is T6.9.
 
 ## Diff store (T3.4)
 
@@ -566,7 +686,8 @@ Returns the user's audit entries for the project, oldest first (ordered by
       "project_id": 10,
       "action": "apply",
       "version_id": "0d3c7a2e-6a51-4b7e-9a39-2f0b6f3f1c55",
-      "timestamp": "2026-12-05T10:15:30.123456Z"
+      "timestamp": "2026-12-05T10:15:30.123456Z",
+      "change": {"action": "set_column_visibility", "target": "assignedTo"}
     }
   ]
 }
@@ -574,9 +695,11 @@ Returns the user's audit entries for the project, oldest first (ordered by
 
 `action` is `"apply"` for a write and `"rollback"` for a rollback, where
 `version_id` is the version that was rolled back. `version_id` is `null` for
-actions that involve no version.
+actions that involve no version. `change` is the change that version made (for a
+component, its whole spec), or `null` without a version. `page` is optional and chooses
+the history as for `GET /diffs/active`.
 
-### `GET /diffs/active?session_id=&project_id=`
+### `GET /diffs/active?session_id=&project_id=&page=`
 
 Returns the active version and every diff on its chain, from the first version
 up to and including the active one. The widget replays `diffs` in order on load
@@ -593,11 +716,22 @@ a rollback) are not included.
       "payload": {"action": "set_column_visibility", "target": "assignedTo"},
       "created_at": "2026-12-05T10:14:02.654321Z"
     }
-  ]
+  ],
+  "components": []
 }
 ```
 
-With no history, the response is `{"version_id": null, "diffs": []}`.
+`components` (T6.5) holds the specs left after replaying `diffs`, in the order they were
+added. `page` is optional and takes a spec's `page` value (anything else is a
+`VALIDATION_ERROR`):
+
+- it limits `components` to that page; without it, all of them are returned;
+- `my_page` and `time_tracking` load the user's own history, whatever project the
+  session has;
+- on any other page without a project (such as the global meetings list), it loads the
+  same history instead of failing with `PROJECT_REQUIRED`.
+
+With no history, the response is `{"version_id": null, "diffs": [], "components": []}`.
 
 ## Rollback (T3.5)
 
@@ -849,9 +983,9 @@ entries; ids start with `calendar_` or `board_`). They need `view_calendar` or
 
 - **My Page.** Its widgets are read and kept in the snapshot (`my_page_widgets`), and
   a new widget is reported as drift, but the assistant cannot add, remove or move one:
-  changes are stored per project and My Page has no project. It needs diffs keyed by
-  page (T6.5) first. A test fails once a My Page action exists, as a reminder to
-  cover every widget in the snapshot.
+  no change kind exists for it. Since T6.5 changes to My Page can be stored. A test
+  fails once a My Page action exists, as a reminder to cover every widget in the
+  snapshot.
 - **Opening a named board or calendar** ("open the Kanban board"). Board and calendar
   names are per project; a static fast-path entry would open the wrong one, so this
   needs its own slow-path step.

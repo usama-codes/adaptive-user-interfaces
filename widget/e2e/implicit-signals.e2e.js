@@ -106,6 +106,9 @@ async function openChat(page) {
   if (await page.locator(".aiw-panel").isHidden()) {
     await page.locator(".aiw-launcher").click();
   }
+  // The replies above the command bar fade after a few seconds unless the
+  // pointer is on the bar (T7.10).
+  await page.locator(".aiw-form").hover();
 }
 
 async function lastMessageAfter(page, action) {

@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 from sqlalchemy import literal, select
@@ -16,10 +16,64 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from adaptive_ui_service.app.core import exceptions
 from adaptive_ui_service.app.db.models import AuditLog, Diff, Version
+from adaptive_ui_service.app.models.component_spec import PERSONAL_PAGES
 
 APPLY_ACTION = "apply"
 ROLLBACK_ACTION = "rollback"
 ONE_ACTIVE_INDEX = "uq_versions_one_active_per_scope"
+
+# The project_id of changes made where there is no project, such as My Page.
+# OpenProject ids start at 1.
+NO_PROJECT = 0
+
+MIXED_SCOPE_MESSAGE = (
+    "Proposed action rejected: My Page and time tracking belong to no project, so "
+    "they can't be changed together with a project's pages."
+)
+
+
+def change_steps(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    return payload["value"] if payload["action"] == "composite" else [payload]
+
+
+def _component_page(step: dict[str, Any]) -> str | None:
+    if step["action"] == "add_component":
+        return step["value"]["page"]
+    if step["action"] == "remove_component":
+        return step["value"]
+    return None
+
+
+def scope_project_id(payload: dict[str, Any], project_id: int) -> int:
+    """The project whose history the change belongs to.
+
+    A component on a personal page is stored without one, wherever the user asked
+    for it, because that page loads its changes without a project.
+    """
+    personal = {
+        _component_page(step) in PERSONAL_PAGES for step in change_steps(payload)
+    }
+    if personal == {True, False}:
+        raise exceptions.DiffRejectedError(MIXED_SCOPE_MESSAGE)
+    return NO_PROJECT if personal == {True} else project_id
+
+
+def active_components(
+    payloads: Iterable[dict[str, Any]], page: str | None = None
+) -> list[dict[str, Any]]:
+    """The specs left after replaying the changes, on one page or on all of them.
+
+    Adding an id the page already has replaces that component in place.
+    """
+    components: dict[tuple[str, str], dict[str, Any]] = {}
+    for payload in payloads:
+        for step in change_steps(payload):
+            key = (_component_page(step), step["target"])
+            if step["action"] == "add_component":
+                components[key] = step["value"]
+            elif step["action"] == "remove_component":
+                components.pop(key, None)
+    return [spec for spec in components.values() if page in (None, spec["page"])]
 
 
 async def write_diff(
@@ -31,8 +85,10 @@ async def write_diff(
 ) -> Version:
     """Store an approved diff as the new active version of its scope.
 
-    The version, its diff and the audit row commit together or not at all.
+    The version, its diff and the audit row commit together or not at all. See
+    ``scope_project_id`` for the project it is stored under.
     """
+    project_id = scope_project_id(payload, project_id)
     try:
         async with db.begin():
             current = await db.scalar(
@@ -126,13 +182,15 @@ async def rollback_version(
 
 async def list_audit(
     db: AsyncSession, *, user_id: int, project_id: int
-) -> Sequence[AuditLog]:
-    result = await db.scalars(
-        select(AuditLog)
+) -> Sequence[tuple[AuditLog, dict[str, Any] | None]]:
+    """The scope's audit rows, each with the change its version made."""
+    result = await db.execute(
+        select(AuditLog, Diff.payload)
+        .outerjoin(Diff, Diff.version_id == AuditLog.version_id)
         .where(AuditLog.user_id == user_id, AuditLog.project_id == project_id)
         .order_by(AuditLog.timestamp, AuditLog.audit_id)
     )
-    return result.all()
+    return result.tuples().all()
 
 
 async def active_chain(
