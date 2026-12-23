@@ -289,8 +289,83 @@ A suggested component should appear the same way as a requested one, with the re
 
 ---
 
+## Added 2026-12-23: widget redesign (T7.10, T7.11)
+
+Not yet on GitHub. The chat widget is a fixed 360×480 box behind a "Chat" button, styled apart from OpenProject (solid blue header, Arial), and the conversation lives in `sessionStorage`, so it is lost when the tab closes. Decisions (2026-12-23):
+
+- A slim **command bar** at the bottom of every page replaces the box. It starts **collapsed** as a small pill; the user opens it with a click or `/`.
+- An **Assistant** button in the **global top bar** opens a full page with every conversation, kept per user on the server.
+
+The study build is tagged at the end of Sprint 8 and the pilot is run again then (see the Sprint 8 outline), so both tasks must be merged before that rerun. The widget's look is part of the adaptive condition: a later change would make the pilot results describe a different UI.
+
+---
+
+## T7.10 — Command bar and restyle of the widget
+
+**Epic:** intent-widget | **Type:** feature | **Priority:** medium
+**Owner:** TBD | **Effort:** Small | **Branch:** feature/T7.10-command-bar
+
+### Description
+
+The box covers a corner of the page and keeps the whole chat on screen, though most requests only need a line to type in and a one-line answer with Undo.
+
+### What to build
+
+- A command bar centred at the bottom of the page: input, send button and a hide button. It starts collapsed as a pill ("✦ Ask") that can be dragged like today's launcher; a click or `/` (when no text field has focus) opens it, Esc collapses it.
+- The last exchange floats above the bar: the request, the answer, and chips for Undo and follow-ups. It fades after a few seconds and comes back on hover or focus. "Open full view" links to T7.11's page (hidden until T7.11 is merged).
+- Collapsed or open is remembered per user (`localStorage`, keyed by the user id as today).
+- Suggestions (T5.3) and component previews (T6.9, T7.9) open in the floating area above the bar, which grows up to 60% of the viewport height and scrolls.
+- Styling uses OpenProject's CSS variables (Primer tokens) for colours, font, radius and shadow, so the widget follows the theme and dark mode. No hard-coded colours.
+- Keep the existing `aiw-*` class names that the widget tests, E2E checks and the study recorder use (`aiw-launcher`, `aiw-messages`, `aiw-message`, `aiw-undo`, `aiw-suggestion-*`, `aiw-signal-*`), or update all of them in the same PR.
+- The bar must not cover the study recorder's bar (bottom-left), OpenProject's toasts or the work-package split view's buttons.
+
+### Definition of Done
+
+- [ ] Widget unit tests and E2E checks pass in CI
+- [ ] Screenshots of the work-package list, a board and My Page, light and dark, in the PR
+- [ ] Recorder events unchanged, or `user-study.md` updated
+
+### Acceptance Criteria
+
+- On first load the widget shows only the pill
+- Every current widget feature (send, Undo, suggestions, implicit-signal settings, previews) still works from the bar
+
+---
+
+## T7.11 — Assistant page and conversations stored per user
+
+**Epic:** intent-widget | **Type:** feature | **Priority:** medium
+**Owner:** TBD | **Effort:** Medium | **Branch:** feature/T7.11-assistant-page
+**Depends on:** T7.10
+
+### Description
+
+Conversations disappear when the tab closes and can't be found again from another tab, project or device. A full view also gives previews and edit results room that the bar does not have.
+
+### What to build
+
+- **Service:** a `conversations` and a `conversation_messages` table (Alembic migration), keyed by the user id from the verified user assertion. Each conversation stores its project and page (URL path) and a title taken from the first request. Endpoints to list conversations, read one, add a message, rename and delete; a user can only ever reach their own.
+- **Widget:** every message is written to the service as well; on page load the current conversation is read from there instead of `sessionStorage`. A new conversation starts after 30 minutes of inactivity or with "New conversation".
+- **OpenProject module:** a route (`/my/assistant`) and an **Assistant** button in the top bar for logged-in users when the widget is on. The page has the conversation list (grouped Today / This week / Older), the open conversation with its applied changes as cards, the composer, and a side column with the changes active on the current page and the implicit-signal settings (moved from the widget).
+- "Go to page" on a conversation opens the project page it belongs to; continuing a conversation from the full view applies changes to that page.
+- Delete a conversation, and delete all of them, from the page. `docs/` notes what is stored and for how long; the study consent text is updated if participants' conversations are stored.
+
+### Definition of Done
+
+- [ ] Service tests for ownership (user A can't read or delete user B's conversations), migration up and down
+- [ ] Module request/feature specs for the route and the top-bar button
+- [ ] Widget tests for writing and restoring through the service; falls back to the current behaviour when the service is unreachable
+
+### Acceptance Criteria
+
+- A conversation started on one page is listed on the Assistant page, with its project and page, after closing and reopening the browser
+- Deleting a conversation removes its messages from the database
+
+---
+
 ## Sprint 8 outline
 
 - Full benchmark: existing pipeline, composites, generation and editing corpus, guardrails including T7.5.
+- Merge T7.10–T7.11 if they slipped, before the pilot rerun.
 - Fixes and performance; whatever slipped from Sprint 7 (suggested components move here first, editing stays in 7).
 - Tag the study build. Add one or two generated-component tasks to the study protocol if they are stable; run the pilot again on those tasks.
