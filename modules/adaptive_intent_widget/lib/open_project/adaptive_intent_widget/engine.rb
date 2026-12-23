@@ -29,6 +29,7 @@ module OpenProject::AdaptiveIntentWidget
         adaptive-intent-widget.css
         component-renderer.js
         component-renderer.css
+        component-slots.js
         study-recorder.js
         study-recorder.css
       )

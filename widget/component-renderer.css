@@ -330,3 +330,23 @@
 .aiw-component__board-card:last-child {
   margin-bottom: 0;
 }
+
+/* Page slots (T6.8). */
+.aiw-slot {
+  box-sizing: border-box;
+}
+
+.aiw-slot > div > .aiw-component {
+  margin: 8px 0;
+}
+
+/* The Angular list pages fill the viewport; a capped slot keeps the table in view. */
+.aiw-slot--capped {
+  flex-shrink: 0;
+  max-height: 40vh;
+  overflow: auto;
+}
+
+.aiw-slot--details_panel {
+  padding: 8px 16px 0;
+}

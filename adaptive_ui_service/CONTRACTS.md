@@ -598,7 +598,7 @@ The LLM writes specs (T6.2); the widget's renderer draws them from fixed blocks
 | `spec_version` | yes | `1`, or `2` for a component with actions |
 | `id` | yes | `^[a-z][a-z0-9_-]{0,47}$`, unique per user and page; the diff's `target` |
 | `page` | yes | `work_packages`, `work_package`, `boards`, `gantt`, `calendar`, `project_overview`, `my_page`, `time_tracking`, `meetings` |
-| `slot` | yes | `page_top` or `page_bottom` on every page; `details_panel` on `work_package` only |
+| `slot` | yes | one of the page's slots in [Page slots (T6.8)](#page-slots-t68) |
 | `title` | yes | plain text, 1–80 characters |
 | `block` | yes | `table`, `list`, `card`, `chart`, `board` |
 | `source` | yes | `{name, scope?, filters?, sort?, limit?}`, below |
@@ -609,8 +609,7 @@ The LLM writes specs (T6.2); the widget's renderer draws them from fixed blocks
 | `actions` | yes | `[]` in v1; in v2 one or more different `{type}`, below |
 
 Plain text means no control characters and none of `<`, `>`, `"`, `` ` `` or `\`.
-No other property is allowed anywhere in the spec. The slots are provisional: T6.8
-surveys the pages and may replace the list.
+No other property is allowed anywhere in the spec.
 
 ### Sources
 
@@ -739,9 +738,8 @@ A spec reaches the diff pipeline as one of two new actions in `schemas/diff.json
 
 `add_component` must carry a valid spec as `value`, and `target` must equal the spec's
 `id`. `remove_component` takes the id and, as `value`, the page, because ids are unique
-per page. Both pass the safety gate and may be steps of a composite. Neither is in
-`WIDGET_ACTIONS` yet, so neither path stores one until the widget places components on
-the page (T6.8).
+per page. Both pass the safety gate and may be steps of a composite. Both are in
+`WIDGET_ACTIONS`: the widget places components on the page (T6.8).
 
 ### Storing components (T6.5)
 
@@ -758,8 +756,11 @@ refuses a composite that mixes these pages with a project's (`DIFF_REJECTED`), b
 version belongs to one history. Specs for these pages should read `all_projects`: there
 is no current project when they load.
 
-The widget should draw `components` from `GET /diffs/active?page=` (T6.8) and skip
-`add_component` and `remove_component` in `diffs`, which list every page's changes.
+`components` in `GET /diffs/active` holds what the history leaves on `page`. The widget
+replays `add_component` and `remove_component` from `diffs` with the same rule (page and
+id), so a component it has just added shows at once, and it mounts only the current
+page's. On My page and time tracking it reads and undoes with `?page=`, so it loads
+their own history.
 
 ### Renderer (T6.7)
 
@@ -809,7 +810,59 @@ handle.destroy();  // stop a pending read and empty the container
   network. Serve the repository root (`python3 -m http.server 8765`) and open
   `http://localhost:8765/widget/test-pages/components.html`.
 
-Placing components in page slots is T6.8; previewing them in the chat is T6.9.
+Previewing components in the chat is T6.9.
+
+### Page slots (T6.8)
+
+A component goes into one named slot on one page. `widget/component-slots.js`
+holds the list below, and `PAGE_SLOTS` in `app/models/component_spec.py` (the spec's
+`slot` enum) must match it; a widget test checks they agree.
+
+| Page | Path | Slot | Where it goes |
+|---|---|---|---|
+| `work_packages` | `/projects/:id/work_packages` | `page_top` | Under the toolbar and filters, above the table |
+| `work_package` | `/projects/:id/work_packages/:wp/…`, or the split view `…/details/:wp/…` | `page_top` | Full view: under the subject header, above both columns |
+| | | `page_bottom` | Full view: under the attributes, in the left column |
+| | | `details_panel` | Top of the right-hand panel: the split view's details pane, or the full view's tab panel |
+| `boards` | `/projects/:id/boards/:board` | `page_top` | Under the toolbar, above the board columns |
+| `gantt` | `/projects/:id/gantt` | `page_top` | Under the toolbar, above the table and chart |
+| `calendar` | `/projects/:id/calendars/:calendar` | `page_top` | Under the toolbar, above the calendar |
+| `project_overview` | `/projects/:id` | `page_top`, `page_bottom` | Above and below the overview's widget grid |
+| `my_page` | `/my/page` | `page_top`, `page_bottom` | Above and below My page's widget grid |
+| `time_tracking` | `/my/work` (every view) | `page_top` | Under the view switcher, above the list or calendar |
+| | | `page_bottom` | After the time entries |
+| `meetings` | `/projects/:id/meetings`, `/meetings` | `page_top`, `page_bottom` | Above and below the meetings list |
+
+The four Angular list pages (work packages, boards, Gantt, calendar) fill the window
+with their own scroll area, so they have no `page_bottom`: below it a component would
+sit off screen. Their slot is capped at 40% of the window height and scrolls inside.
+On the split view both `work_packages` and `work_package` components show.
+
+Each slot is a CSS anchor plus a position (before, after, prepend or append), chosen
+from containers that OpenProject keeps across its own redraws, not generated ids.
+`details_panel` has two anchors, tried in order.
+
+**Mounting.** The widget keeps one `AdaptiveComponentSlots` instance per page visit
+and passes it the components of the current UI state, rebuilt from `/diffs/active`.
+Components whose `page` matches the current path are mounted; the rest wait for their
+page. A `MutationObserver` on `body` checks again (debounced to 50 ms) when the
+Angular pages navigate in place (Gantt, split view, boards) or redraw the anchor, so
+a component is mounted once its slot appears and mounted again if Angular replaces
+it. A Turbo visit stops the previous page's instance first.
+
+**Undo.** Undo and `remove_component` rebuild the state without the component; the
+instance unmounts it and destroys its renderer handle. Nothing else is left on the page.
+
+**A slot that isn't there.** A component whose slot doesn't appear within 15 seconds
+of the page loading (the dev build's Angular pages can take that long), or whose slot
+the page doesn't have, throws nothing. The chat says: *I couldn't place "<title>" on
+this page: <slot> isn't showing right now. It stays saved, so it appears once that part
+of the page is shown.* The reply to the request says so too, prefixed with *Saved
+"<description>" (version …).*, and the later message is not repeated for it.
+
+**E2E.** `widget/e2e/component-slots.e2e.js` places a component in every slot above,
+and the T6.1 examples on their pages, in a live OpenProject; see
+[component-slots-e2e.md](../docs/evaluation/component-slots-e2e.md).
 
 ## Diff store (T3.4)
 

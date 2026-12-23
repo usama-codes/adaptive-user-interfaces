@@ -424,5 +424,15 @@ def test_components_in_a_composite_are_checked() -> None:
     assert run_governance_gates(composite)[0].passed is False
 
 
-def test_the_widget_does_not_apply_components_until_the_renderer_exists() -> None:
-    assert change_applies(add(example())) is False
+def test_the_widget_places_and_removes_components() -> None:
+    assert change_applies(add(example())) is True
+    assert (
+        change_applies(
+            {
+                "action": "remove_component",
+                "target": "my-open-tasks",
+                "value": "my_page",
+            }
+        )
+        is True
+    )

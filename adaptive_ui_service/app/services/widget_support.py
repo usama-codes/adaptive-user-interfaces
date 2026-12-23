@@ -36,6 +36,9 @@ WIDGET_ACTIONS = frozenset(
         "set_calendar_view",
         # Several of the above, applied and undone together (T4.4).
         "composite",
+        # Generated components placed in page slots (T6.8).
+        "add_component",
+        "remove_component",
     }
 )
 

@@ -130,6 +130,7 @@ function createWidget(
     observers = [],
     timers = {},
     viewport,
+    globals = {},
   } = {}
 ) {
   const root = new FakeElement("div");
@@ -204,6 +205,7 @@ function createWidget(
     clearTimeout: timers.clearTimeout ?? (() => {}),
     innerWidth: viewport?.width,
     innerHeight: viewport?.height,
+    ...globals,
   });
 
   return {
@@ -3196,4 +3198,250 @@ test("the replies fade after a while, but not while the pointer is on the bar", 
   assert.equal(widget.panel.dataset.sheet, "open");
   scheduled.filter((timer) => timer.delay === 6000).at(-1).callback();
   assert.equal(widget.panel.dataset.sheet, "open", "the pointer is on the bar");
+});
+
+const OPEN_TASKS = {
+  spec_version: 1,
+  id: "open-tasks",
+  page: "work_packages",
+  slot: "page_top",
+  title: "Open tasks",
+  block: "list",
+  source: { name: "work_packages" },
+  fields: [{ field: "subject" }],
+  actions: [],
+};
+const ADD_OPEN_TASKS = { action: "add_component", target: "open-tasks", value: OPEN_TASKS };
+
+const RealSlots = require("../component-slots.js");
+
+function fakeSlots(placement = { status: "placed", page: "work_packages" }) {
+  const fake = { synced: [], syncedKeys: [], options: null, stopped: 0 };
+  fake.module = {
+    pagesAt: RealSlots.pagesAt,
+    SLOT_NAMES: { page_top: "the top of the page" },
+    PAGE_NAMES: { meetings: "meetings page", work_packages: "work packages table" },
+    create(options) {
+      fake.options = options;
+      return {
+        sync: (specs) => {
+          fake.synced.push(Array.from(specs, (spec) => spec.id));
+          fake.syncedKeys.push(Array.from(specs, (spec) => `${spec.page}:${spec.id}`));
+        },
+        placement: async () => placement,
+        stop: () => fake.stopped++,
+      };
+    },
+  };
+  return fake;
+}
+
+function componentGlobals(fake) {
+  return { AdaptiveComponentSlots: fake.module, AdaptiveComponentRenderer: { render() {} } };
+}
+
+test("an approved component is placed in its slot", async () => {
+  const fake = fakeSlots();
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(ADD_OPEN_TASKS, "Open tasks list") }),
+    { projectId: "1", pathname: "/projects/demo/work_packages", globals: componentGlobals(fake) }
+  );
+  await settle();
+
+  await submit(widget, "show my open tasks above the table");
+
+  assert.deepEqual(fake.synced.at(-1), ["open-tasks"]);
+  assert.equal(fake.options.projectId, 1);
+  assert.ok(messageTexts(widget).includes("Done: Open tasks list (version 0d3c7a2e)."));
+});
+
+test("a component whose slot cannot be found says so in the chat, once", async () => {
+  const fake = fakeSlots({ status: "unplaced", page: "work_packages", reason: "missing_slot" });
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(ADD_OPEN_TASKS, "Open tasks list") }),
+    { projectId: "1", pathname: "/projects/demo/work_packages", globals: componentGlobals(fake) }
+  );
+  await settle();
+
+  await submit(widget, "show my open tasks above the table");
+
+  const texts = messageTexts(widget);
+  assert.ok(
+    texts.some((text) =>
+      text.startsWith('Saved "Open tasks list" (version 0d3c7a2e). I couldn\'t place "Open tasks" on this page: the top of the page isn\'t showing right now.')
+    ),
+    texts.join("\n")
+  );
+  assert.equal(texts.filter((text) => text.includes("couldn't place")).length, 1);
+});
+
+test("a stored component that later cannot be placed is reported by the slots module", async () => {
+  const fake = fakeSlots();
+  const widget = createWidget(pageFetch({ active: chain(ADD_OPEN_TASKS) }), {
+    projectId: "1",
+    pathname: "/projects/demo/work_packages",
+    globals: componentGlobals(fake),
+  });
+  await settle();
+
+  fake.options.onUnplaced(OPEN_TASKS, "missing_slot");
+
+  assert.ok(messageTexts(widget).some((text) => text.startsWith('I couldn\'t place "Open tasks"')));
+});
+
+test("a component for another page says where it will show", async () => {
+  const fake = fakeSlots({ status: "elsewhere", page: "meetings" });
+  const meetingsSpec = { ...OPEN_TASKS, page: "meetings" };
+  const addMeetings = { action: "add_component", target: "open-tasks", value: meetingsSpec };
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(addMeetings, "Open tasks list") }),
+    { projectId: "1", globals: componentGlobals(fake) }
+  );
+  await settle();
+
+  await submit(widget);
+
+  assert.ok(
+    messageTexts(widget).includes(
+      "Done: Open tasks list (version 0d3c7a2e). You'll see it on the meetings page."
+    )
+  );
+});
+
+test("stored components are replayed on load and removed by remove_component", async () => {
+  const fake = fakeSlots();
+  const second = { ...OPEN_TASKS, id: "second" };
+  createWidget(
+    pageFetch({
+      active: chain(
+        ADD_OPEN_TASKS,
+        { action: "add_component", target: "second", value: second },
+        { action: "remove_component", target: "open-tasks", value: "work_packages" }
+      ),
+    }),
+    { projectId: "1", pathname: "/projects/demo/work_packages", globals: componentGlobals(fake) }
+  );
+  await settle();
+
+  assert.deepEqual(fake.synced.at(-1), ["second"]);
+});
+
+test("undo rebuilds the components without the undone one", async () => {
+  const fake = fakeSlots();
+  const calls = [];
+  const rolledBack = () => calls.some((call) => call.url.endsWith("/rollback"));
+  const widget = createWidget(
+    pageFetch({ calls, active: () => (rolledBack() ? chain() : chain(ADD_OPEN_TASKS)) }),
+    { projectId: "1", pathname: "/projects/demo/work_packages", globals: componentGlobals(fake) }
+  );
+  await settle();
+  assert.deepEqual(fake.synced.at(-1), ["open-tasks"]);
+
+  await clickUndo(widget);
+  await settle();
+
+  assert.deepEqual(fake.synced.at(-1), []);
+});
+
+test("a component change with a spec that does not match its target is ignored", async () => {
+  const fake = fakeSlots();
+  createWidget(
+    pageFetch({
+      active: chain({ action: "add_component", target: "other", value: OPEN_TASKS }),
+    }),
+    { projectId: "1", pathname: "/projects/demo/work_packages", globals: componentGlobals(fake) }
+  );
+  await settle();
+
+  assert.deepEqual(fake.synced.at(-1), []);
+});
+
+test("without the slots module the widget still saves the component and says it can't show it", async () => {
+  const widget = createWidget(
+    pageFetch({ intent: approvedIntent(ADD_OPEN_TASKS, "Open tasks list") }),
+    { projectId: "1" }
+  );
+  await settle();
+
+  await submit(widget);
+
+  assert.ok(
+    messageTexts(widget).includes(
+      'Saved "Open tasks list" (version 0d3c7a2e), but this page can\'t show components.'
+    )
+  );
+});
+
+test("the same component id on two pages is kept apart", async () => {
+  const fake = fakeSlots();
+  const onDetails = { ...OPEN_TASKS, page: "work_package", slot: "details_panel" };
+  createWidget(
+    pageFetch({
+      active: chain(
+        ADD_OPEN_TASKS,
+        { action: "add_component", target: "open-tasks", value: onDetails },
+        { action: "remove_component", target: "open-tasks", value: "work_packages" }
+      ),
+    }),
+    { projectId: "1", pathname: "/projects/demo/work_packages", globals: componentGlobals(fake) }
+  );
+  await settle();
+
+  assert.deepEqual(fake.syncedKeys.at(-1), ["work_package:open-tasks"]);
+});
+
+test("a component removal without its page is not applied", async () => {
+  const fake = fakeSlots();
+  createWidget(
+    pageFetch({
+      active: chain(ADD_OPEN_TASKS, { action: "remove_component", target: "open-tasks" }),
+    }),
+    { projectId: "1", pathname: "/projects/demo/work_packages", globals: componentGlobals(fake) }
+  );
+  await settle();
+
+  assert.deepEqual(fake.syncedKeys.at(-1), ["work_packages:open-tasks"]);
+});
+
+test("My page loads and undoes its own history, outside any project", async () => {
+  const fake = fakeSlots({ status: "placed", page: "my_page" });
+  const calls = [];
+  const onMyPage = { ...OPEN_TASKS, page: "my_page", slot: "page_top" };
+  const rolledBack = () => calls.some((call) => call.url.endsWith("/rollback"));
+  const widget = createWidget(
+    pageFetch({
+      calls,
+      active: () =>
+        rolledBack() ? chain() : chain({ action: "add_component", target: "open-tasks", value: onMyPage }),
+    }),
+    { pathname: "/my/page", globals: componentGlobals(fake) }
+  );
+  await settle();
+
+  assert.equal(widget.undoButton.hidden, false);
+  assert.deepEqual(fake.syncedKeys.at(-1), ["my_page:open-tasks"]);
+  const active = calls.filter((call) => call.url.includes("/diffs/active"));
+  assert.ok(active.length > 0);
+  assert.ok(active.every((call) => call.url.endsWith("&page=my_page")), active.map((call) => call.url).join(" "));
+
+  await clickUndo(widget);
+  await settle();
+
+  assert.deepEqual(fake.syncedKeys.at(-1), []);
+  assert.ok(calls.filter((call) => call.url.includes("/diffs/active")).every((call) => call.url.endsWith("&page=my_page")));
+});
+
+test("a project page does not ask for a personal history", async () => {
+  const fake = fakeSlots();
+  const calls = [];
+  createWidget(pageFetch({ calls }), {
+    projectId: "1",
+    pathname: "/projects/demo/work_packages",
+    globals: componentGlobals(fake),
+  });
+  await settle();
+
+  const active = calls.filter((call) => call.url.includes("/diffs/active"));
+  assert.ok(active.length > 0);
+  assert.ok(active.every((call) => !call.url.includes("&page=")));
 });

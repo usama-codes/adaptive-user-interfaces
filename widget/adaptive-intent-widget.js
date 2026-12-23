@@ -12,6 +12,13 @@
   const APPLIED_STYLE_ID = "aiw-applied-changes";
   const SAFE_NAME = /^[A-Za-z][\w-]*$/;
   const SAFE_SELECTOR = /^[#.][A-Za-z][\w-]*$/;
+  const COMPONENT_ID = /^[a-z][a-z0-9_-]{0,47}$/;
+  // Keep in step with PERSONAL_PAGES in adaptive_ui_service/app/models/component_spec.py.
+  const PERSONAL_PAGES = ["my_page", "time_tracking"];
+
+  function componentKey(page, id) {
+    return `${page}:${id}`;
+  }
 
   // Capability targets that differ from OpenProject's own names.
   const COLUMN_IDS = { assignedTo: "assignee" };
@@ -426,6 +433,35 @@
       return { selector: QUERY_PAGES.calendar.selector, page: "calendar", query: true };
     },
 
+    add_component(state, change) {
+      const spec = change.value;
+
+      if (
+        !spec ||
+        typeof spec !== "object" ||
+        !COMPONENT_ID.test(change.target ?? "") ||
+        spec.id !== change.target ||
+        typeof spec.page !== "string" ||
+        typeof spec.slot !== "string"
+      ) {
+        return null;
+      }
+
+      const key = componentKey(spec.page, spec.id);
+      state.components.delete(key);
+      state.components.set(key, spec);
+      return { component: spec, selector: null, page: "" };
+    },
+
+    remove_component(state, change) {
+      if (!COMPONENT_ID.test(change.target ?? "") || typeof change.value !== "string") {
+        return null;
+      }
+
+      state.components.delete(componentKey(change.value, change.target));
+      return { removedComponent: change.target, selector: null, page: "" };
+    },
+
     // Switching view is a navigation, so it happens once and is not replayed.
     select_view(state, change) {
       if (change.target !== "work_packages" || !VIEW_PATHS[change.value]) {
@@ -485,6 +521,7 @@
         page: pages.join(" and "),
         query: results.some((result) => result.query),
         navigateTo: navigation?.navigateTo,
+        component: results.filter((result) => result.component).pop()?.component,
       };
     },
   };
@@ -500,6 +537,7 @@
       calendarView: undefined,
       chart: { grouping: undefined, range: undefined },
       groupsCollapsed: undefined,
+      components: new Map(),
     };
   }
 
@@ -842,6 +880,15 @@
     const bffBaseUrl = (root.dataset.bffBaseUrl || "").replace(/\/+$/, "");
     const projectId = Number.parseInt(root.dataset.projectId || "", 10);
     const hasProject = Number.isInteger(projectId) && projectId > 0;
+    const Slots = typeof AdaptiveComponentSlots === "object" ? AdaptiveComponentSlots : null;
+    // My page and time tracking keep their own history, outside any project.
+    const personalPage = Slots
+      ? [...Slots.pagesAt(typeof location === "undefined" ? "" : location.pathname)].find((page) =>
+          PERSONAL_PAGES.includes(page)
+        )
+      : undefined;
+    const hasHistory = hasProject || personalPage !== undefined;
+    const historyQuery = personalPage ? `&page=${personalPage}` : "";
     // OpenProject's signature of the logged-in user's id; without it the
     // service cannot tell users apart.
     const userAssertion = root.dataset.userAssertion || "";
@@ -979,8 +1026,8 @@
     undoButton.className = "aiw-undo";
     undoButton.textContent = "↶ Undo";
     undoButton.setAttribute("aria-label", "Undo the last change");
-    // Changes are stored per project, so undo is only offered on project pages.
-    undoButton.hidden = !hasProject;
+    // Changes are stored per project, or for My page and time tracking per user.
+    undoButton.hidden = !hasHistory;
 
     const headerActions = document.createElement("div");
     headerActions.className = "aiw-header-actions";
@@ -1371,7 +1418,7 @@
     async function undoLastChange() {
       const activeResponse = await sendWithSession(function (sessionId) {
         return getJson(
-          `/diffs/active?session_id=${encodeURIComponent(sessionId)}`
+          `/diffs/active?session_id=${encodeURIComponent(sessionId)}${historyQuery}`
         );
       });
 
@@ -1502,8 +1549,52 @@
       renderedGroupsCollapsed = collapsed;
     }
 
+    const awaitingPlacement = new Set();
+
+    function unplacedMessage(spec) {
+      const where = Slots?.SLOT_NAMES[spec.slot] ?? "its place";
+      return `I couldn't place "${spec.title}" on this page: ${where} isn't showing right now. It stays saved, so it appears once that part of the page is shown.`;
+    }
+
+    // Turbo runs this again on every visit, so the previous page's slots stop first.
+    document.aiwComponentSlots?.stop();
+    const componentSlots =
+      Slots && typeof AdaptiveComponentRenderer === "object"
+        ? Slots.create({
+            document,
+            projectId: hasProject ? projectId : undefined,
+            onUnplaced(spec) {
+              if (!awaitingPlacement.has(componentKey(spec.page, spec.id))) {
+                appendMessage(unplacedMessage(spec), "assistant");
+              }
+            },
+          })
+        : null;
+    document.aiwComponentSlots = componentSlots;
+
+    async function componentReply(spec, description, version) {
+      if (!componentSlots) {
+        return `Saved "${description}"${version}, but this page can't show components.`;
+      }
+
+      const key = componentKey(spec.page, spec.id);
+      awaitingPlacement.add(key);
+      const placement = await componentSlots.placement(spec).finally(function () {
+        awaitingPlacement.delete(key);
+      });
+
+      if (placement.status === "placed") {
+        return `Done: ${description}${version}.`;
+      }
+      if (placement.status === "elsewhere") {
+        return `Done: ${description}${version}. You'll see it on the ${Slots.PAGE_NAMES[spec.page] ?? "page it was made for"}.`;
+      }
+      return `Saved "${description}"${version}. ${unplacedMessage(spec)}`;
+    }
+
     function renderUiState(changes) {
       const result = buildUiState(changes);
+      componentSlots?.sync([...result.state.components.values()]);
       renderChart(result.state.chart);
       renderGroupState(result.state.groupsCollapsed);
 
@@ -1754,7 +1845,7 @@
     async function restoreActiveChanges(mode = "load") {
       const response = await sendWithSession(function (sessionId) {
         return getJson(
-          `/diffs/active?session_id=${encodeURIComponent(sessionId)}`
+          `/diffs/active?session_id=${encodeURIComponent(sessionId)}${historyQuery}`
         );
       });
 
@@ -1877,6 +1968,14 @@
             ? `Saved "${description}"${version}, but I can't apply that kind of change yet. Use Undo to remove it.`
             : `I can't apply "${description}" yet.`
         );
+      }
+
+      if (latest.component && !latest.query && !latest.navigateTo) {
+        return componentReply(latest.component, description, version);
+      }
+
+      if (latest.removedComponent) {
+        return `Done: ${description}${version}.`;
       }
 
       // A composite that also switches view: the work packages table picks up
@@ -2242,12 +2341,14 @@
     }
     renderSignalSettings();
 
-    if (hasProject) {
+    if (hasHistory) {
       restoreActiveChanges()
         .catch(function (error) {
           console.warn("Adaptive assistant could not restore your changes", error);
         })
-        .then(watchSignals);
+        .then(function () {
+          if (hasProject) watchSignals();
+        });
     } else {
       // Turbo keeps <head> between visits, so drop a previous project's changes.
       document.getElementById(APPLIED_STYLE_ID)?.remove();

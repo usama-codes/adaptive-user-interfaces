@@ -37,14 +37,14 @@ MAX_CARD_ROWS = 10
 MAX_FILTERS = 5
 MAX_SORTS = 3
 
-# Provisional until T6.8 surveys the pages: every page has a slot above and
-# below its main content, and the single work package also has its details panel.
+# Keep in step with SLOTS in widget/component-slots.js. The four Angular list
+# pages fill the viewport with their own scroll area, so they have no bottom slot.
 PAGE_SLOTS: dict[str, tuple[str, ...]] = {
-    "work_packages": ("page_top", "page_bottom"),
+    "work_packages": ("page_top",),
     "work_package": ("page_top", "page_bottom", "details_panel"),
-    "boards": ("page_top", "page_bottom"),
-    "gantt": ("page_top", "page_bottom"),
-    "calendar": ("page_top", "page_bottom"),
+    "boards": ("page_top",),
+    "gantt": ("page_top",),
+    "calendar": ("page_top",),
     "project_overview": ("page_top", "page_bottom"),
     "my_page": ("page_top", "page_bottom"),
     "time_tracking": ("page_top", "page_bottom"),

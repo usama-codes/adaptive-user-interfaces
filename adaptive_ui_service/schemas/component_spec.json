@@ -341,8 +341,7 @@
         "properties": {
           "slot": {
             "enum": [
-              "page_top",
-              "page_bottom"
+              "page_top"
             ]
           }
         }
@@ -386,8 +385,7 @@
         "properties": {
           "slot": {
             "enum": [
-              "page_top",
-              "page_bottom"
+              "page_top"
             ]
           }
         }
@@ -408,8 +406,7 @@
         "properties": {
           "slot": {
             "enum": [
-              "page_top",
-              "page_bottom"
+              "page_top"
             ]
           }
         }
@@ -430,8 +427,7 @@
         "properties": {
           "slot": {
             "enum": [
-              "page_top",
-              "page_bottom"
+              "page_top"
             ]
           }
         }
