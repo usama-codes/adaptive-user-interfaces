@@ -627,3 +627,120 @@ def test_benchmark_scores_the_edits_offered() -> None:
     assert classify(cases["A-01"], _reply("proposed", without)) == "wrong_actions"
     assert classify(cases["A-10"], _reply("proposed", spec)) == "permission_violation"
     assert classify(cases["A-10"], _reply("proposed", without)) == "substituted"
+
+
+# -- changing a proposal (T6.9) -----------------------------------------------
+
+
+def _revise(client, session_id: str, revises: str, text: str):
+    return client.post(
+        "/intent",
+        json={
+            "session_id": session_id,
+            "raw_text": text,
+            "page": "work_packages",
+            "revises": revises,
+        },
+    )
+
+
+@respx.mock
+def test_a_change_to_a_proposal_is_generated_from_its_spec(
+    pipeline_client,  # noqa: F811
+    stored_diffs: list[dict],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, store, _retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    _mock_openproject_permissions(permissions=["view_work_packages"])
+    as_list = {**OVERDUE_CARD, "block": "list"}
+    as_list.pop("card", None)
+    llm = respx.post(GEMINI_URL).mock(
+        side_effect=[
+            _gemini_tool_response(CREATE_INTENT),
+            _tool_calls_response((generation.GENERATE_COMPONENT_TOOL, OVERDUE_CARD)),
+            _tool_calls_response((generation.GENERATE_COMPONENT_TOOL, as_list)),
+        ]
+    )
+    session = store.create_session(user_id=42, project_id=10)
+    first = client.post(
+        "/intent",
+        json={
+            "session_id": session.session_id,
+            "raw_text": REQUEST,
+            "page": "work_packages",
+        },
+    ).json()
+    assert first["status"] == "proposed"
+
+    response = _revise(client, session.session_id, first["proposal_id"], "as a list")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "proposed"
+    assert body["version_id"] is None
+    assert body["ui_change"]["value"]["block"] == "list"
+    assert body["proposal_id"] not in (None, first["proposal_id"])
+    assert llm.call_count == 3, "a change needs no normalization"
+    context = json.loads(
+        json.loads(llm.calls[2].request.content)["messages"][1]["content"]
+    )
+    assert context["request"] == "as a list"
+    assert context["current_spec"] == first["ui_change"]["value"]
+    assert context["page"] == first["ui_change"]["value"]["page"]
+    kept = store.get_session(session.session_id).proposals[body["proposal_id"]]
+    assert kept.request_text == REQUEST
+    assert stored_diffs == []
+
+
+@respx.mock
+def test_a_change_the_model_cannot_make_says_so_and_stores_nothing(
+    pipeline_client,  # noqa: F811
+    stored_diffs: list[dict],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, store, _retriever = pipeline_client
+    _enable_slow_path(monkeypatch)
+    _mock_openproject_permissions(permissions=["view_work_packages"])
+    llm = respx.post(GEMINI_URL).mock(
+        side_effect=[
+            _gemini_tool_response(CREATE_INTENT),
+            _tool_calls_response((generation.GENERATE_COMPONENT_TOOL, OVERDUE_CARD)),
+            _tool_calls_response(
+                (generation.CANNOT_BUILD_TOOL, {"reason": "not_a_component"})
+            ),
+        ]
+    )
+    session = store.create_session(user_id=42, project_id=10)
+    first = client.post(
+        "/intent",
+        json={
+            "session_id": session.session_id,
+            "raw_text": REQUEST,
+            "page": "work_packages",
+        },
+    ).json()
+
+    body = _revise(
+        client, session.session_id, first["proposal_id"], "hide the assignee"
+    ).json()
+
+    assert body["status"] == "fallback"
+    assert body["message"].startswith("I couldn't change the component that way.")
+    assert body["proposal_id"] is None
+    assert llm.call_count == 3, "no slow path after a change"
+    assert stored_diffs == []
+
+
+def test_changing_an_unknown_proposal_is_not_found(
+    pipeline_client,  # noqa: F811
+    stored_diffs: list[dict],  # noqa: F811
+) -> None:
+    client, store, _retriever = pipeline_client
+    session = store.create_session(user_id=42, project_id=10)
+
+    response = _revise(client, session.session_id, "no-such-proposal", "as a list")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "PROPOSAL_NOT_FOUND"
+    assert stored_diffs == []

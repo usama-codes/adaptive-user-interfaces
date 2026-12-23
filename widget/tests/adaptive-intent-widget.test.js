@@ -347,29 +347,6 @@ test("rejected response displays the permission message", async () => {
   );
 });
 
-test("a proposed component is named and nothing is applied or rolled back", async () => {
-  const urls = [];
-  const widget = createWidget(async (url) => {
-    urls.push(url);
-    if (url.endsWith("/session")) return sessionResponse();
-
-    return intentResponse("proposed", {
-      capability: { name: "My overdue tasks", description: "A card for My Page." },
-      ui_change: { action: "add_component", target: "my-overdue-tasks", value: {} },
-      version_id: null,
-    });
-  });
-
-  await submit(widget, "Add a card with my overdue tasks to My Page");
-
-  assert.ok(
-    messageTexts(widget).includes(
-      'I worked out "My overdue tasks", but I can\'t add new components to the page yet.'
-    )
-  );
-  assert.ok(!urls.some((url) => url.includes("/rollback")));
-});
-
 test("expired session is refreshed and intent is retried once", async () => {
   const calls = [];
   let intentAttempts = 0;
@@ -3444,4 +3421,318 @@ test("a project page does not ask for a personal history", async () => {
   const active = calls.filter((call) => call.url.includes("/diffs/active"));
   assert.ok(active.length > 0);
   assert.ok(active.every((call) => !call.url.includes("&page=")));
+});
+
+// -- previewing a proposed component (T6.9) ----------------------------------
+
+const PROPOSAL_1 = "proposal-1";
+const PROPOSAL_2 = "proposal-2";
+
+function proposedIntent(spec = OPEN_TASKS, proposalId = PROPOSAL_1) {
+  return intentResponse("proposed", {
+    capability: { name: spec.title, description: "A list for the work packages table." },
+    message: `I can add "${spec.title}", a list for the work packages table.`,
+    ui_change: { action: "add_component", target: spec.id, value: spec },
+    version_id: null,
+    proposal_id: proposalId,
+  });
+}
+
+function fakeRenderer() {
+  const renderer = { rendered: [], destroyed: [] };
+  renderer.module = {
+    render(container, spec) {
+      renderer.rendered.push({ container, spec });
+      return { destroy: () => renderer.destroyed.push(spec.id) };
+    },
+  };
+  return renderer;
+}
+
+function previewWidget({ intents, accept = [], dispatched, activeAfterAccept = chain(ADD_OPEN_TASKS) }) {
+  const fake = fakeSlots();
+  const renderer = fakeRenderer();
+  const calls = [];
+  const queue = [...intents];
+  const answers = [...accept];
+  let accepted = false;
+  const rolledBack = () => calls.some((call) => call.url.endsWith("/rollback"));
+  const base = pageFetch({
+    calls,
+    active: () => (accepted && !rolledBack() ? activeAfterAccept : chain()),
+  });
+  const fetchMock = async (url, options = {}) => {
+    if (url.endsWith("/intent")) {
+      calls.push({ url, method: options.method, body: options.body });
+      return queue.shift();
+    }
+    if (url.endsWith("/components/accept")) {
+      calls.push({ url, method: options.method, body: options.body });
+      const answer = answers.shift();
+      if (answer.status === 200) accepted = true;
+      return answer;
+    }
+    return base(url, options);
+  };
+  const widget = createWidget(fetchMock, {
+    projectId: "1",
+    pathname: "/projects/demo/work_packages",
+    dispatched,
+    globals: { AdaptiveComponentSlots: fake.module, AdaptiveComponentRenderer: renderer.module },
+  });
+  return { widget, fake, renderer, calls };
+}
+
+function previewCard(widget) {
+  return widget.messages.children.find(
+    (child) => child.className === "aiw-preview" && !child.removed
+  );
+}
+
+function previewButton(widget, name) {
+  return previewCard(widget).findByClass(`aiw-preview-${name}`);
+}
+
+function stored(calls) {
+  return calls.filter(
+    (call) => call.url.endsWith("/components/accept") || call.url.endsWith("/rollback")
+  );
+}
+
+test("a proposed component is previewed in the chat and nothing is stored or placed", async () => {
+  const { widget, fake, renderer, calls } = previewWidget({ intents: [proposedIntent()] });
+  await settle();
+  const syncedBefore = fake.synced.length;
+
+  await submit(widget, "show my open tasks above the table");
+
+  const card = previewCard(widget);
+  assert.ok(card, "the preview is shown");
+  assert.equal(card.getAttribute("aria-label"), "Preview of Open tasks");
+  assert.equal(
+    card.findByClass("aiw-preview-text").textContent,
+    'I can add "Open tasks", a list for the work packages table. Here\'s a preview.'
+  );
+  assert.equal(renderer.rendered.length, 1);
+  assert.equal(renderer.rendered[0].container, card.findByClass("aiw-preview-body"));
+  assert.equal(renderer.rendered[0].spec.id, "open-tasks");
+  assert.deepEqual(
+    ["add", "change", "cancel"].map((name) => previewButton(widget, name).textContent),
+    ["Add", "Change", "Cancel"]
+  );
+  assert.deepEqual(stored(calls), []);
+  assert.equal(fake.synced.length, syncedBefore, "nothing is placed in a slot");
+  assert.ok(widget.undoButton.disabled, "there is nothing to undo");
+});
+
+test("Add stores the component through the service and places it in its slot", async () => {
+  const dispatched = [];
+  const { widget, fake, renderer, calls } = previewWidget({
+    intents: [proposedIntent()],
+    accept: [approvedIntent(ADD_OPEN_TASKS, "Open tasks")],
+    dispatched,
+  });
+  await settle();
+  await submit(widget);
+
+  await previewButton(widget, "add").listeners.click();
+
+  const accept = calls.find((call) => call.url.endsWith("/components/accept"));
+  assert.equal(accept.method, "POST");
+  assert.deepEqual(JSON.parse(accept.body), {
+    session_id: "session-123",
+    proposal_id: PROPOSAL_1,
+  });
+  assert.deepEqual(fake.synced.at(-1), ["open-tasks"]);
+  assert.ok(messageTexts(widget).includes("Done: Open tasks (version 0d3c7a2e)."));
+  assert.equal(previewCard(widget), undefined, "the preview closes");
+  assert.deepEqual(renderer.destroyed, ["open-tasks"]);
+  assert.equal(widget.undoButton.disabled, false);
+  const actions = dispatched
+    .filter((event) => event.type === "aiw:component-preview")
+    .map((event) => event.detail.action);
+  assert.deepEqual(actions, ["shown", "added"]);
+  assert.ok(dispatched.every((event) => event.bubbles));
+});
+
+test("Undo removes a component that was added from a preview", async () => {
+  const { widget, fake, calls } = previewWidget({
+    intents: [proposedIntent()],
+    accept: [approvedIntent(ADD_OPEN_TASKS, "Open tasks")],
+  });
+  await settle();
+  await submit(widget);
+  await previewButton(widget, "add").listeners.click();
+  assert.deepEqual(fake.synced.at(-1), ["open-tasks"]);
+
+  await clickUndo(widget);
+  await settle();
+
+  assert.ok(calls.some((call) => call.url.endsWith("/rollback")));
+  assert.deepEqual(fake.synced.at(-1), []);
+  assert.ok(messageTexts(widget).includes("Undid the last change. Your view is back to the default."));
+});
+
+test("Add keeps the preview when another change was saved at the same time", async () => {
+  const conflict = createResponse({ error: { code: "DIFF_WRITE_CONFLICT", message: "" } }, 409);
+  const { widget, fake } = previewWidget({
+    intents: [proposedIntent()],
+    accept: [conflict, approvedIntent(ADD_OPEN_TASKS, "Open tasks")],
+  });
+  await settle();
+  await submit(widget);
+
+  await previewButton(widget, "add").listeners.click();
+
+  assert.ok(previewCard(widget), "the preview stays");
+  assert.equal(previewButton(widget, "add").disabled, false);
+  assert.ok(messageTexts(widget).includes("Another change was saved at the same time. Press Add again."));
+  assert.notDeepEqual(fake.synced.at(-1), ["open-tasks"]);
+
+  await previewButton(widget, "add").listeners.click();
+
+  assert.deepEqual(fake.synced.at(-1), ["open-tasks"]);
+});
+
+test("Add on an expired preview closes it and asks again", async () => {
+  const gone = createResponse({ error: { code: "PROPOSAL_NOT_FOUND", message: "" } }, 404);
+  const { widget, fake } = previewWidget({ intents: [proposedIntent()], accept: [gone] });
+  await settle();
+  await submit(widget);
+  const syncedBefore = fake.synced.length;
+
+  await previewButton(widget, "add").listeners.click();
+
+  assert.equal(previewCard(widget), undefined);
+  assert.ok(messageTexts(widget).includes("That preview has expired. Ask for the component again."));
+  assert.equal(fake.synced.length, syncedBefore);
+});
+
+test("Change sends the follow-up with the proposal it changes and shows the new preview", async () => {
+  const dispatched = [];
+  const asList = { ...OPEN_TASKS, title: "Open tasks, newest first" };
+  const { widget, renderer, calls } = previewWidget({
+    intents: [proposedIntent(), proposedIntent(asList, PROPOSAL_2)],
+    dispatched,
+  });
+  await settle();
+  await submit(widget, "show my open tasks above the table");
+  const first = previewCard(widget);
+
+  previewButton(widget, "change").listeners.click();
+
+  assert.equal(widget.input.placeholder, 'What should change in "Open tasks"?');
+  assert.ok(
+    messageTexts(widget).includes(
+      'What should I change in "Open tasks"? For example: "show it as a chart" or "only my tasks".'
+    )
+  );
+
+  await submit(widget, "newest first");
+
+  const intents = calls.filter((call) => call.url.endsWith("/intent"));
+  assert.deepEqual(JSON.parse(intents[1].body), {
+    session_id: "session-123",
+    raw_text: "newest first",
+    revises: PROPOSAL_1,
+  });
+  assert.ok(first.removed, "the old preview is replaced");
+  assert.deepEqual(renderer.destroyed, ["open-tasks"]);
+  assert.equal(previewCard(widget).getAttribute("aria-label"), "Preview of Open tasks, newest first");
+  assert.equal(widget.input.placeholder, "Ask or change this page…");
+  assert.deepEqual(stored(calls), []);
+
+  await submit(widget, "hide the assignee column");
+  assert.equal(JSON.parse(calls.filter((c) => c.url.endsWith("/intent"))[2].body).revises, undefined);
+  const actions = dispatched
+    .filter((event) => event.type === "aiw:component-preview")
+    .map((event) => event.detail.action);
+  assert.deepEqual(actions.slice(0, 3), ["shown", "change", "shown"]);
+});
+
+test("a change the service cannot make keeps the preview", async () => {
+  const { widget } = previewWidget({
+    intents: [
+      proposedIntent(),
+      intentResponse("fallback", { message: "I couldn't change the component that way." }),
+    ],
+  });
+  await settle();
+  await submit(widget);
+  previewButton(widget, "change").listeners.click();
+
+  await submit(widget, "make it purple");
+
+  assert.ok(previewCard(widget), "the preview stays for Add or another change");
+  assert.ok(messageTexts(widget).includes("I couldn't change the component that way."));
+  assert.equal(widget.input.placeholder, "Ask or change this page…");
+});
+
+test("a change to an expired preview closes it", async () => {
+  const gone = createResponse({ error: { code: "PROPOSAL_NOT_FOUND", message: "" } }, 404);
+  const { widget } = previewWidget({ intents: [proposedIntent(), gone] });
+  await settle();
+  await submit(widget);
+  previewButton(widget, "change").listeners.click();
+
+  await submit(widget, "as a chart");
+
+  assert.equal(previewCard(widget), undefined);
+  assert.ok(messageTexts(widget).includes("That preview has expired. Ask for the component again."));
+});
+
+test("Cancel discards the preview without storing anything", async () => {
+  const dispatched = [];
+  const { widget, fake, renderer, calls } = previewWidget({
+    intents: [proposedIntent()],
+    dispatched,
+  });
+  await settle();
+  await submit(widget);
+  const syncedBefore = fake.synced.length;
+  const requestsBefore = calls.length;
+
+  previewButton(widget, "cancel").listeners.click();
+
+  assert.equal(previewCard(widget), undefined);
+  assert.deepEqual(renderer.destroyed, ["open-tasks"]);
+  assert.ok(messageTexts(widget).includes('OK, I won\'t add "Open tasks".'));
+  assert.equal(calls.length, requestsBefore, "Cancel sends nothing");
+  assert.equal(fake.synced.length, syncedBefore);
+  assert.equal(
+    dispatched.filter((event) => event.type === "aiw:component-preview").at(-1).detail.action,
+    "cancelled"
+  );
+});
+
+test("Cancel during a change sends the next message as a new request", async () => {
+  const { widget, calls } = previewWidget({
+    intents: [proposedIntent(), intentResponse("fallback", { message: "Try rephrasing." })],
+  });
+  await settle();
+  await submit(widget);
+  previewButton(widget, "change").listeners.click();
+
+  previewButton(widget, "cancel").listeners.click();
+  await submit(widget, "as a chart");
+
+  const intents = calls.filter((call) => call.url.endsWith("/intent"));
+  assert.equal(JSON.parse(intents[1].body).revises, undefined);
+  assert.equal(widget.input.placeholder, "Ask or change this page…");
+});
+
+test("without the renderer a proposed component is named and not stored", async () => {
+  const calls = [];
+  const widget = createWidget(
+    pageFetch({ calls, intent: proposedIntent() }),
+    { projectId: "1", pathname: "/projects/demo/work_packages" }
+  );
+  await settle();
+
+  await submit(widget);
+
+  assert.ok(
+    messageTexts(widget).includes('I worked out "Open tasks", but this page can\'t preview components.')
+  );
+  assert.deepEqual(stored(calls), []);
 });

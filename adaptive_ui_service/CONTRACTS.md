@@ -242,6 +242,9 @@ Request body:
 `page` is optional: the page the user is on, one of the nine pages of the component spec.
 Only requests for new components use it (see "Requests for new components").
 
+`revises` is optional: the `proposal_id` of a proposed component the user is changing
+(see "Changing a proposal").
+
 Permissions are read with the service account token (`OPENPROJECT_API_TOKEN`),
 filtered to the session's `user_id`. A Bearer token given to `POST /session` is
 only used there, to identify the user: non-admin users cannot read their own
@@ -450,9 +453,23 @@ model, up to `SLOW_PATH_MAX_RETRIES` times. A permission error ends it at once.
 
 **`proposed`** carries `capability` and `ui_change` (an `add_component` change) like `ok`,
 but `version_id` is `null`: nothing is stored or placed until the user accepts it. The
-widget names the component and says it can't add it yet; T6.9 shows the preview.
-`proposal_id` names the proposal for `POST /components/accept`; it is `null` in every
-other reply.
+widget shows it as a preview (see "Previewing a component"). `proposal_id` names the
+proposal for `POST /components/accept` and for `revises`; it is `null` in every other
+reply.
+
+### Changing a proposal (T6.9)
+
+A `POST /intent` with `revises` set is a change to that proposal: `raw_text` says what to
+change ("show it as a chart"). The service reads the spec it kept, so a client can't send
+its own, and asks the model for a new spec with it as `current_spec`. The page stays the
+proposal's unless the request moves it.
+
+- No library lookup, normalization, or capability slow path: the request goes straight
+  to component generation.
+- A new spec is `proposed` with a new `proposal_id`; the old proposal is still kept. Its
+  library entry later uses the original request's words.
+- When the model can't make the change, the reply is `fallback` and nothing is kept.
+- `404 PROPOSAL_NOT_FOUND`: the same cases as for `POST /components/accept`.
 
 ### `POST /components/accept` (T6.3)
 
@@ -810,7 +827,21 @@ handle.destroy();  // stop a pending read and empty the container
   network. Serve the repository root (`python3 -m http.server 8765`) and open
   `http://localhost:8765/widget/test-pages/components.html`.
 
-Previewing components in the chat is T6.9.
+### Previewing a component (T6.9)
+
+A `proposed` reply is drawn in the chat panel with the renderer, in a card with Add,
+Change and Cancel. The preview reads its data from `/api/v3` like a placed component,
+but nothing is stored or placed in a slot until Add.
+
+- **Add** sends `POST /components/accept`. An `ok` reply is applied like any approved
+  change: the component goes into its slot and Undo removes it. On `409` the preview
+  stays and Add can be pressed again; on `404` or `422` it closes with a message.
+- **Change** asks what to change; the next message is sent with `revises`, and the new
+  proposal replaces the preview. A `fallback` keeps the preview.
+- **Cancel** closes the preview and sends nothing.
+- The widget dispatches `aiw:component-preview` with `detail.action` (`shown`, `change`,
+  `added`, `not_added`, `cancelled`). The study recorder counts them per task in
+  `components`, beside the `results` of `aiw:intent-result`.
 
 ### Page slots (T6.8)
 

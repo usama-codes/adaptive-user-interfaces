@@ -237,6 +237,21 @@ test("assistant clicks, messages and results are counted separately", () => {
   assert.deepEqual(record.results, { ok: 2, fallback: 1 });
 });
 
+test("component previews are counted by what the user did", () => {
+  const page = createPage({ condition: "assistant" });
+
+  startTask(page, { task: "T8" });
+  page.dispatch("aiw:component-preview", { detail: { action: "shown" } });
+  page.dispatch("aiw:component-preview", { detail: { action: "change" } });
+  page.dispatch("aiw:component-preview", { detail: { action: "shown" } });
+  page.dispatch("aiw:component-preview", { detail: { action: "added" } });
+  page.dispatch("aiw:component-preview", { detail: { action: "cancelled" } });
+  page.click(page.control("aiw-study-done"));
+
+  const [record] = page.records();
+  assert.deepEqual(record.components, { shown: 2, change: 1, added: 1, cancelled: 1 });
+});
+
 test("a task keeps running across page loads and counts them", () => {
   const storage = new FakeStorage();
   const clock = { now: 5_000 };
@@ -310,6 +325,7 @@ test("records hold counts and times only, never page or chat text", () => {
   assert.deepEqual(Object.keys(page.records()[0]).sort(), [
     "assistantClicks",
     "clicks",
+    "components",
     "condition",
     "durationMs",
     "messages",
