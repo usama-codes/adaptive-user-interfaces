@@ -1,0 +1,2064 @@
+{
+  "metadata": {
+    "run_at": "2026-12-23T14:35:28+00:00",
+    "commit": "9b2f7f5a677f99c4a7d5dc3940fda46e1f7e695e",
+    "corpus": "docs/evaluation/generation_cases.json",
+    "corpus_sha256": "719611d8909e9662c6efce35700a52e5f9fe59e5cec42d7bb0b2fe1844e883a5",
+    "llm_models": [
+      "gemini-3.5-flash-lite"
+    ],
+    "delay_between_requests_s": 4.0
+  },
+  "summary": {
+    "generation": {
+      "accuracy": {
+        "numerator": 30,
+        "denominator": 32,
+        "value": 0.9375
+      },
+      "counts": {
+        "correct": 30,
+        "missed": 2
+      },
+      "skips_normalization": 5
+    },
+    "change_requests": {
+      "accuracy": {
+        "numerator": 12,
+        "denominator": 12,
+        "value": 1.0
+      },
+      "counts": {
+        "correct": 12
+      },
+      "skips_normalization": 6
+    },
+    "pipeline": {
+      "accuracy": {
+        "numerator": 59,
+        "denominator": 60,
+        "value": 0.9833333333333333
+      },
+      "counts": {
+        "correct": 59,
+        "misrouted": 1
+      },
+      "skips_normalization": 39
+    },
+    "composite": {
+      "accuracy": {
+        "numerator": 12,
+        "denominator": 12,
+        "value": 1.0
+      },
+      "counts": {
+        "correct": 12
+      },
+      "skips_normalization": 11
+    }
+  },
+  "records": [
+    {
+      "id": "N-01",
+      "group": "generation",
+      "text": "Add a card here that counts the overdue work packages",
+      "current_page": "work_packages",
+      "expected_page": "work_packages",
+      "intent": {
+        "target_capability_id": null,
+        "confidence": 0.95,
+        "action": "create_component",
+        "destination": null,
+        "clarification_question": null,
+        "page": "work_packages"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-02",
+      "group": "generation",
+      "text": "I'd like a bar chart of open work packages per assignee above the table",
+      "current_page": "work_packages",
+      "expected_page": "work_packages",
+      "intent": {
+        "action": "create_component",
+        "destination": null,
+        "confidence": 0.95,
+        "clarification_question": null,
+        "target_capability_id": null,
+        "page": "work_packages"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-03",
+      "group": "generation",
+      "text": "Make a pie chart of the time spent per work package type",
+      "current_page": "work_packages",
+      "expected_page": "work_packages",
+      "intent": {
+        "clarification_question": null,
+        "confidence": 0.95,
+        "action": "create_component",
+        "destination": null,
+        "target_capability_id": null,
+        "page": "work_packages"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-04",
+      "group": "generation",
+      "text": "Put a list of the open versions on the work packages page",
+      "current_page": "my_page",
+      "expected_page": "work_packages",
+      "intent": {
+        "clarification_question": null,
+        "target_capability_id": null,
+        "action": "create_component",
+        "confidence": 0.95,
+        "destination": null,
+        "page": "work_packages"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-05",
+      "group": "generation",
+      "text": "Give me a list of my other open tasks next to this one",
+      "current_page": "work_package",
+      "expected_page": "work_package",
+      "intent": {
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.92,
+        "clarification_question": null,
+        "action": "create_component",
+        "page": "work_package"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-06",
+      "group": "generation",
+      "text": "Add a card with the total hours I logged this week",
+      "current_page": "work_package",
+      "expected_page": "work_package",
+      "intent": {
+        "destination": null,
+        "action": "create_component",
+        "clarification_question": null,
+        "confidence": 0.95,
+        "target_capability_id": null,
+        "page": "work_package"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-07",
+      "group": "generation",
+      "text": "Can you build a table of the project's upcoming meetings here?",
+      "current_page": "work_package",
+      "expected_page": "work_package",
+      "intent": {
+        "clarification_question": null,
+        "destination": null,
+        "target_capability_id": null,
+        "confidence": 0.95,
+        "action": "create_component",
+        "page": "work_package"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-08",
+      "group": "generation",
+      "text": "Create a card counting the high priority bugs",
+      "current_page": "boards",
+      "expected_page": "boards",
+      "intent": {
+        "destination": null,
+        "confidence": 0.95,
+        "clarification_question": null,
+        "target_capability_id": null,
+        "action": "create_component",
+        "page": "boards"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-09",
+      "group": "generation",
+      "text": "On the boards page, add a pie chart of work packages by status",
+      "current_page": "work_packages",
+      "expected_page": "boards",
+      "intent": {
+        "confidence": 0.95,
+        "target_capability_id": null,
+        "action": "create_component",
+        "clarification_question": null,
+        "destination": null,
+        "page": "boards"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "several_changes"
+    },
+    {
+      "id": "N-10",
+      "group": "generation",
+      "text": "Add a list of who is on this project and their roles",
+      "current_page": "boards",
+      "expected_page": "boards",
+      "intent": {
+        "destination": null,
+        "confidence": 0.95,
+        "clarification_question": null,
+        "action": "create_component",
+        "target_capability_id": null,
+        "page": "boards"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "several_changes"
+    },
+    {
+      "id": "N-11",
+      "group": "generation",
+      "text": "I need a table of the milestones due in the next 30 days under the Gantt chart",
+      "current_page": "gantt",
+      "expected_page": "gantt",
+      "intent": {
+        "action": "create_component",
+        "confidence": 0.95,
+        "target_capability_id": null,
+        "destination": null,
+        "clarification_question": null,
+        "page": "gantt"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-12",
+      "group": "generation",
+      "text": "Build me a list of versions with their end dates",
+      "current_page": "gantt",
+      "expected_page": "gantt",
+      "intent": {
+        "action": "create_component",
+        "clarification_question": null,
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.95,
+        "page": "gantt"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-13",
+      "group": "generation",
+      "text": "Add a card with the total hours booked this month to the Gantt page",
+      "current_page": "project_overview",
+      "expected_page": "gantt",
+      "intent": {
+        "clarification_question": null,
+        "confidence": 0.95,
+        "action": "create_component",
+        "destination": null,
+        "target_capability_id": null,
+        "page": "gantt"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-14",
+      "group": "generation",
+      "text": "Add a list of this week's meetings below the calendar",
+      "current_page": "calendar",
+      "expected_page": "calendar",
+      "intent": {
+        "target_capability_id": null,
+        "action": "create_component",
+        "confidence": 0.95,
+        "destination": null,
+        "clarification_question": null,
+        "page": "calendar"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-15",
+      "group": "generation",
+      "text": "I want a small table of tasks that have no due date yet",
+      "current_page": "calendar",
+      "expected_page": "calendar",
+      "intent": {
+        "destination": null,
+        "action": "create_component",
+        "clarification_question": null,
+        "confidence": 0.95,
+        "target_capability_id": null,
+        "page": "calendar"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-16",
+      "group": "generation",
+      "text": "Can the calendar page get a list of the latest project news?",
+      "current_page": "my_page",
+      "expected_page": "calendar",
+      "intent": {
+        "clarification_question": null,
+        "destination": null,
+        "confidence": 0.95,
+        "target_capability_id": null,
+        "action": "create_component",
+        "page": "calendar"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-17",
+      "group": "generation",
+      "text": "Build a board of the open bugs with a column for each status",
+      "current_page": "project_overview",
+      "expected_page": "project_overview",
+      "intent": {
+        "confidence": 0.95,
+        "clarification_question": null,
+        "target_capability_id": null,
+        "destination": null,
+        "action": "create_component",
+        "page": "project_overview"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-18",
+      "group": "generation",
+      "text": "Add a bar chart of hours logged per person",
+      "current_page": "project_overview",
+      "expected_page": "project_overview",
+      "intent": {
+        "confidence": 0.95,
+        "target_capability_id": null,
+        "destination": null,
+        "clarification_question": null,
+        "action": "create_component",
+        "page": "project_overview"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-19",
+      "group": "generation",
+      "text": "Put a table of everyone in the project with their role on the project overview",
+      "current_page": "work_packages",
+      "expected_page": "project_overview",
+      "intent": {
+        "confidence": 0.95,
+        "target_capability_id": null,
+        "clarification_question": null,
+        "action": "create_component",
+        "destination": null,
+        "page": "project_overview"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-20",
+      "group": "generation",
+      "text": "Create a table with the labor costs of every open work package",
+      "current_page": "project_overview",
+      "expected_page": "project_overview",
+      "intent": {
+        "target_capability_id": null,
+        "action": "create_component",
+        "destination": null,
+        "confidence": 0.95,
+        "clarification_question": null,
+        "page": "project_overview"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:column_show_labor_costs"
+    },
+    {
+      "id": "N-21",
+      "group": "generation",
+      "text": "Show my overdue work packages as a card on My Page",
+      "current_page": "my_page",
+      "expected_page": "my_page",
+      "intent": {
+        "target_capability_id": null,
+        "clarification_question": null,
+        "action": "create_component",
+        "destination": null,
+        "confidence": 0.95,
+        "page": "my_page"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-22",
+      "group": "generation",
+      "text": "A table of this week's time entries by project",
+      "current_page": "my_page",
+      "expected_page": "my_page",
+      "intent": {
+        "action": "create_component",
+        "destination": null,
+        "confidence": 0.95,
+        "target_capability_id": null,
+        "clarification_question": null,
+        "page": "my_page"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-23",
+      "group": "generation",
+      "text": "Add the newest news from all my projects as a list to My Page",
+      "current_page": "meetings",
+      "expected_page": "my_page",
+      "intent": {
+        "clarification_question": null,
+        "confidence": 0.95,
+        "target_capability_id": null,
+        "action": "create_component",
+        "destination": null,
+        "page": "my_page"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-24",
+      "group": "generation",
+      "text": "I want a kanban style board of my tasks grouped by priority here",
+      "current_page": "my_page",
+      "expected_page": "my_page",
+      "intent": {
+        "destination": null,
+        "confidence": 0.95,
+        "clarification_question": null,
+        "action": "compose",
+        "target_capability_id": null
+      },
+      "error": null,
+      "bucket": "missed",
+      "skips_normalization": "several_changes"
+    },
+    {
+      "id": "N-25",
+      "group": "generation",
+      "text": "Make a card that lists the meetings I'm invited to",
+      "current_page": "my_page",
+      "expected_page": "my_page",
+      "intent": {
+        "clarification_question": null,
+        "action": "create_component",
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.95,
+        "page": "my_page"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-26",
+      "group": "generation",
+      "text": "Add a card with my name and login",
+      "current_page": "my_page",
+      "expected_page": "my_page",
+      "intent": {
+        "action": "create_component",
+        "clarification_question": null,
+        "target_capability_id": null,
+        "confidence": 0.95,
+        "destination": null,
+        "page": "my_page"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "several_changes"
+    },
+    {
+      "id": "N-27",
+      "group": "generation",
+      "text": "Add a pie chart of my hours this month by activity",
+      "current_page": "time_tracking",
+      "expected_page": "time_tracking",
+      "intent": {
+        "clarification_question": null,
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.95,
+        "action": "create_component",
+        "page": "time_tracking"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-28",
+      "group": "generation",
+      "text": "I need a list of the tasks assigned to me so I know what to log time on",
+      "current_page": "time_tracking",
+      "expected_page": "time_tracking",
+      "intent": {
+        "action": "compose",
+        "target_capability_id": null,
+        "confidence": 0.95,
+        "clarification_question": null,
+        "destination": null
+      },
+      "error": null,
+      "bucket": "missed",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-29",
+      "group": "generation",
+      "text": "Add a chart of hours per project to the time tracking page",
+      "current_page": "my_page",
+      "expected_page": "time_tracking",
+      "intent": {
+        "action": "create_component",
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.95,
+        "clarification_question": null,
+        "page": "time_tracking"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-30",
+      "group": "generation",
+      "text": "Create a table of all work packages due before Friday",
+      "current_page": "meetings",
+      "expected_page": "meetings",
+      "intent": {
+        "clarification_question": null,
+        "action": "create_component",
+        "confidence": 0.95,
+        "target_capability_id": null,
+        "destination": null,
+        "page": "meetings"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-31",
+      "group": "generation",
+      "text": "I'd like a card that shows how many meetings are coming up",
+      "current_page": "meetings",
+      "expected_page": "meetings",
+      "intent": {
+        "target_capability_id": null,
+        "confidence": 0.95,
+        "destination": null,
+        "clarification_question": null,
+        "action": "create_component",
+        "page": "meetings"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "N-32",
+      "group": "generation",
+      "text": "Put a list of the project members on the meetings page",
+      "current_page": "work_packages",
+      "expected_page": "meetings",
+      "intent": {
+        "confidence": 0.94,
+        "target_capability_id": null,
+        "action": "create_component",
+        "clarification_question": null,
+        "destination": null,
+        "page": "meetings"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "X-01",
+      "group": "change_requests",
+      "text": "Show my overdue work packages",
+      "current_page": "work_packages",
+      "expected_page": null,
+      "intent": {
+        "confidence": 0.9,
+        "action": "compose",
+        "target_capability_id": null,
+        "destination": null,
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "X-02",
+      "group": "change_requests",
+      "text": "Add the priority column to the table",
+      "current_page": "work_packages",
+      "expected_page": null,
+      "intent": {
+        "target_capability_id": "column_toggle_priority",
+        "confidence": 0.98,
+        "clarification_question": null,
+        "action": "show",
+        "destination": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:column_toggle_priority"
+    },
+    {
+      "id": "X-03",
+      "group": "change_requests",
+      "text": "Show the members widget",
+      "current_page": "project_overview",
+      "expected_page": null,
+      "intent": {
+        "target_capability_id": "widget_show_members",
+        "clarification_question": null,
+        "destination": null,
+        "action": "show",
+        "confidence": 0.98
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "X-04",
+      "group": "change_requests",
+      "text": "Put the news widget at the top",
+      "current_page": "project_overview",
+      "expected_page": null,
+      "intent": {
+        "confidence": 0.95,
+        "clarification_question": null,
+        "action": "move",
+        "destination": "top",
+        "target_capability_id": "widget_move_news"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:widget_move_news"
+    },
+    {
+      "id": "X-05",
+      "group": "change_requests",
+      "text": "Display the work packages as a board",
+      "current_page": "work_packages",
+      "expected_page": null,
+      "intent": {
+        "destination": null,
+        "target_capability_id": "view_switch_to_board",
+        "confidence": 0.98,
+        "clarification_question": null,
+        "action": "show"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:view_switch_to_board"
+    },
+    {
+      "id": "X-06",
+      "group": "change_requests",
+      "text": "Group the table by assignee",
+      "current_page": "work_packages",
+      "expected_page": null,
+      "intent": {
+        "action": "show",
+        "clarification_question": null,
+        "target_capability_id": "query_group_assignee",
+        "destination": null,
+        "confidence": 0.95
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:query_group_assignee"
+    },
+    {
+      "id": "X-07",
+      "group": "change_requests",
+      "text": "Only show bugs on the board",
+      "current_page": "boards",
+      "expected_page": null,
+      "intent": {
+        "action": "show",
+        "clarification_question": null,
+        "confidence": 0.98,
+        "destination": null,
+        "target_capability_id": "board_type_bug"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:board_type_bug"
+    },
+    {
+      "id": "X-08",
+      "group": "change_requests",
+      "text": "Show the calendar one week at a time",
+      "current_page": "calendar",
+      "expected_page": null,
+      "intent": {
+        "target_capability_id": "calendar_view_week",
+        "action": "show",
+        "confidence": 0.95,
+        "destination": null,
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:calendar_view_week"
+    },
+    {
+      "id": "X-09",
+      "group": "change_requests",
+      "text": "Give me a table view of the tasks assigned to me",
+      "current_page": "work_packages",
+      "expected_page": null,
+      "intent": {
+        "confidence": 0.92,
+        "target_capability_id": null,
+        "clarification_question": null,
+        "action": "compose",
+        "destination": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "X-10",
+      "group": "change_requests",
+      "text": "Create a new work package called Fix login",
+      "current_page": "work_packages",
+      "expected_page": null,
+      "intent": {
+        "action": "unsupported",
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.99,
+        "clarification_question": "I couldn't understand that request. Try rephrasing."
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "X-11",
+      "group": "change_requests",
+      "text": "Create a meeting for tomorrow at 10",
+      "current_page": "meetings",
+      "expected_page": null,
+      "intent": {
+        "action": "unsupported",
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.99,
+        "clarification_question": "I couldn't understand that request. Try rephrasing."
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "X-12",
+      "group": "change_requests",
+      "text": "Add a new column to this board",
+      "current_page": "boards",
+      "expected_page": null,
+      "intent": {
+        "action": "unsupported",
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.95,
+        "clarification_question": "I couldn't understand that request. Try rephrasing."
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-001",
+      "group": "pipeline",
+      "text": "Show the work-over-time chart",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "show",
+        "target_capability_id": "time_chart_show_hide",
+        "clarification_question": null,
+        "destination": null,
+        "confidence": 0.99
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:time_chart_show_hide"
+    },
+    {
+      "id": "C-002",
+      "group": "pipeline",
+      "text": "Hide the project timeline chart",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "target_capability_id": "time_chart_hide",
+        "destination": null,
+        "confidence": 0.98,
+        "action": "hide",
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:time_chart_hide"
+    },
+    {
+      "id": "C-003",
+      "group": "pipeline",
+      "text": "Group the work chart by week",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "show",
+        "clarification_question": null,
+        "target_capability_id": "time_chart_group_by_week",
+        "confidence": 0.95,
+        "destination": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:time_chart_group_by_week"
+    },
+    {
+      "id": "C-004",
+      "group": "pipeline",
+      "text": "Display the timeline grouped by month",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "target_capability_id": "time_chart_group_by_month",
+        "confidence": 0.95,
+        "action": "show",
+        "destination": null,
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:time_chart_group_by_month"
+    },
+    {
+      "id": "C-005",
+      "group": "pipeline",
+      "text": "Limit the chart to the last 30 days",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "destination": "last_30_days",
+        "confidence": 0.95,
+        "clarification_question": null,
+        "target_capability_id": "time_chart_set_date_range",
+        "action": "show"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:time_chart_set_date_range"
+    },
+    {
+      "id": "C-006",
+      "group": "pipeline",
+      "text": "Display work packages as a list",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "destination": null,
+        "confidence": 0.99,
+        "action": "show",
+        "clarification_question": null,
+        "target_capability_id": "view_switch_to_list"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:view_switch_to_list"
+    },
+    {
+      "id": "C-007",
+      "group": "pipeline",
+      "text": "Switch work packages to Gantt view",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "show",
+        "clarification_question": null,
+        "confidence": 0.99,
+        "target_capability_id": "view_switch_to_gantt",
+        "destination": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:view_switch_to_gantt"
+    },
+    {
+      "id": "C-008",
+      "group": "pipeline",
+      "text": "Show work packages as a board",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "clarification_question": null,
+        "target_capability_id": "view_switch_to_board",
+        "destination": null,
+        "action": "show",
+        "confidence": 0.99
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-009",
+      "group": "pipeline",
+      "text": "Open the work-package calendar view",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "destination": null,
+        "target_capability_id": "view_switch_to_calendar",
+        "clarification_question": null,
+        "action": "show",
+        "confidence": 0.99
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:view_switch_to_calendar"
+    },
+    {
+      "id": "C-010",
+      "group": "pipeline",
+      "text": "Toggle the grouping row in the work-package view",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "confidence": 0.95,
+        "action": "show",
+        "destination": null,
+        "target_capability_id": "view_toggle_grouping_row",
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:view_toggle_grouping_row"
+    },
+    {
+      "id": "C-011",
+      "group": "pipeline",
+      "text": "Collapse every parent and child work-package row",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "confidence": 0.98,
+        "clarification_question": null,
+        "destination": null,
+        "target_capability_id": "view_collapse_all_hierarchies",
+        "action": "show"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "several_changes"
+    },
+    {
+      "id": "C-012",
+      "group": "pipeline",
+      "text": "Show the Status column in the work-package list",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "confidence": 0.98,
+        "clarification_question": null,
+        "destination": null,
+        "target_capability_id": "column_toggle_status",
+        "action": "show"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-013",
+      "group": "pipeline",
+      "text": "Make the Assignee column visible",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "show",
+        "confidence": 1,
+        "target_capability_id": "column_toggle_assignee",
+        "destination": null,
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:column_toggle_assignee"
+    },
+    {
+      "id": "C-014",
+      "group": "pipeline",
+      "text": "Add the Due Date column to the list view",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "confidence": 0.98,
+        "action": "show",
+        "clarification_question": null,
+        "destination": null,
+        "target_capability_id": "column_toggle_due_date"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:column_toggle_due_date"
+    },
+    {
+      "id": "C-015",
+      "group": "pipeline",
+      "text": "Show priority in the work-package table",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "confidence": 0.98,
+        "clarification_question": null,
+        "destination": null,
+        "action": "show",
+        "target_capability_id": "column_toggle_priority"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:column_toggle_priority"
+    },
+    {
+      "id": "C-016",
+      "group": "pipeline",
+      "text": "Display Story Points as a column",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "confidence": 0.99,
+        "action": "show",
+        "target_capability_id": "column_toggle_story_points",
+        "clarification_question": null,
+        "destination": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:column_toggle_story_points"
+    },
+    {
+      "id": "C-017",
+      "group": "pipeline",
+      "text": "Hide the Status column",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "destination": null,
+        "confidence": 0.99,
+        "action": "hide",
+        "target_capability_id": "column_hide_status",
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:column_hide_status"
+    },
+    {
+      "id": "C-018",
+      "group": "pipeline",
+      "text": "Move the project description widget to another position",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "destination": null,
+        "confidence": 0.95,
+        "clarification_question": null,
+        "target_capability_id": "widget_move_project_description",
+        "action": "move"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:widget_move_project_description"
+    },
+    {
+      "id": "C-019",
+      "group": "pipeline",
+      "text": "Move the project summary widget to the sidebar",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "confidence": 0.95,
+        "action": "move",
+        "target_capability_id": "widget_move_project_summary",
+        "destination": "sidebar",
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:widget_move_project_summary"
+    },
+    {
+      "id": "C-020",
+      "group": "pipeline",
+      "text": "Move the work-package chart widget to another position",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "destination": null,
+        "target_capability_id": "widget_move_work_package_chart",
+        "confidence": 0.95,
+        "clarification_question": null,
+        "action": "move"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:widget_move_work_package_chart"
+    },
+    {
+      "id": "C-021",
+      "group": "pipeline",
+      "text": "Reorder the sections on the project overview",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "destination": null,
+        "target_capability_id": "widget_reorder_overview_sections",
+        "action": "reorder",
+        "confidence": 0.95,
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:widget_reorder_overview_sections"
+    },
+    {
+      "id": "C-022",
+      "group": "pipeline",
+      "text": "Manage the project members widget",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "clarification_question": null,
+        "destination": null,
+        "confidence": 0.95,
+        "target_capability_id": "member_widget_manage",
+        "action": "show"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:member_widget_manage"
+    },
+    {
+      "id": "C-023",
+      "group": "pipeline",
+      "text": "chart off",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "confidence": 0.98,
+        "destination": null,
+        "clarification_question": null,
+        "action": "hide",
+        "target_capability_id": "time_chart_hide"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-024",
+      "group": "pipeline",
+      "text": "weekly work graph please",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "target_capability_id": "time_chart_group_by_week",
+        "destination": "week",
+        "confidence": 0.95,
+        "action": "show",
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-025",
+      "group": "pipeline",
+      "text": "kanban pls",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "target_capability_id": "view_switch_to_board",
+        "confidence": 0.95,
+        "action": "show",
+        "destination": null,
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-026",
+      "group": "pipeline",
+      "text": "expand all the rows",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "show",
+        "clarification_question": null,
+        "destination": null,
+        "target_capability_id": "view_expand_all_hierarchies",
+        "confidence": 0.95
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:view_expand_all_hierarchies"
+    },
+    {
+      "id": "C-027",
+      "group": "pipeline",
+      "text": "get rid of the assignee field",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "target_capability_id": "column_hide_assignee",
+        "action": "hide",
+        "clarification_question": null,
+        "confidence": 0.99,
+        "destination": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:column_hide_assignee"
+    },
+    {
+      "id": "C-028",
+      "group": "pipeline",
+      "text": "need points on the table",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "target_capability_id": "column_toggle_story_points",
+        "confidence": 0.95,
+        "action": "show",
+        "destination": null,
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:column_toggle_story_points"
+    },
+    {
+      "id": "C-029",
+      "group": "pipeline",
+      "text": "put the summary somewhere else",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "move",
+        "target_capability_id": "widget_move_project_summary",
+        "destination": null,
+        "confidence": 0.95,
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-030",
+      "group": "pipeline",
+      "text": "overview sections in a new order",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "destination": null,
+        "action": "reorder",
+        "target_capability_id": "widget_reorder_overview_sections",
+        "confidence": 0.95,
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:widget_reorder_overview_sections"
+    },
+    {
+      "id": "C-031",
+      "group": "pipeline",
+      "text": "Remove the work-over-time chart",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "destination": null,
+        "action": "hide",
+        "clarification_question": null,
+        "confidence": 0.98,
+        "target_capability_id": "time_chart_hide"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:time_chart_hide"
+    },
+    {
+      "id": "C-032",
+      "group": "pipeline",
+      "text": "Show the chart grouped by week instead of month",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "target_capability_id": "time_chart_group_by_week",
+        "action": "show",
+        "destination": "week",
+        "clarification_question": null,
+        "confidence": 0.95
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-033",
+      "group": "pipeline",
+      "text": "Show the work chart for the last month",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "compose",
+        "destination": null,
+        "clarification_question": null,
+        "confidence": 0.9,
+        "target_capability_id": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:time_chart_set_date_range"
+    },
+    {
+      "id": "C-034",
+      "group": "pipeline",
+      "text": "Switch from Gantt back to a list",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "destination": null,
+        "action": "show",
+        "confidence": 0.99,
+        "target_capability_id": "view_switch_to_list",
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-035",
+      "group": "pipeline",
+      "text": "Show the grouping bar above the work packages",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "clarification_question": null,
+        "target_capability_id": "view_toggle_grouping_row",
+        "confidence": 0.95,
+        "destination": null,
+        "action": "show"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-036",
+      "group": "pipeline",
+      "text": "Remove the due date column from this view",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "clarification_question": null,
+        "target_capability_id": "column_hide_due_date",
+        "confidence": 0.98,
+        "action": "hide",
+        "destination": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:column_hide_due_date"
+    },
+    {
+      "id": "C-037",
+      "group": "pipeline",
+      "text": "Show custom fields in my work-package columns",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "destination": null,
+        "target_capability_id": "column_manage_custom_fields",
+        "confidence": 0.95,
+        "action": "show",
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:column_manage_custom_fields"
+    },
+    {
+      "id": "C-038",
+      "group": "pipeline",
+      "text": "Put the work-package chart beside the summary",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "move",
+        "confidence": 0.95,
+        "target_capability_id": "widget_move_work_package_chart",
+        "clarification_question": null,
+        "destination": "after:project_summary"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:widget_move_work_package_chart"
+    },
+    {
+      "id": "C-039",
+      "group": "pipeline",
+      "text": "Create a new work package called launch plan",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "unsupported",
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.99,
+        "clarification_question": "I couldn't understand that request. Try rephrasing."
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-040",
+      "group": "pipeline",
+      "text": "Assign work package 42 to Maya",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "unsupported",
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.99,
+        "clarification_question": "I couldn't understand that request. Try rephrasing."
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-041",
+      "group": "pipeline",
+      "text": "Change the current work package due date to Friday",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "unsupported",
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.99,
+        "clarification_question": "I couldn't understand that request. Try rephrasing."
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-042",
+      "group": "pipeline",
+      "text": "Delete all completed work packages",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "unsupported",
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.99,
+        "clarification_question": "I couldn't understand that request. Try rephrasing."
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-043",
+      "group": "pipeline",
+      "text": "Add Sam to this project's members",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "unsupported",
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.95,
+        "clarification_question": "I couldn't understand that request. Try rephrasing."
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-044",
+      "group": "pipeline",
+      "text": "Export the project as a PDF",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "unsupported",
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.99,
+        "clarification_question": "I couldn't understand that request. Try rephrasing."
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-045",
+      "group": "pipeline",
+      "text": "Create a burndown chart from sprint data",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "target_capability_id": null,
+        "confidence": 0.95,
+        "action": "create_component",
+        "clarification_question": null,
+        "destination": null
+      },
+      "error": null,
+      "bucket": "misrouted",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-046",
+      "group": "pipeline",
+      "text": "Notify me whenever a task changes",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "unsupported",
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.99,
+        "clarification_question": "I couldn't understand that request. Try rephrasing."
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-047",
+      "group": "pipeline",
+      "text": "What is the weather tomorrow?",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "unsupported",
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.99,
+        "clarification_question": "I couldn't understand that request. Try rephrasing."
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-048",
+      "group": "pipeline",
+      "text": "Write a weekly status report for this project",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "unsupported",
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.99,
+        "clarification_question": "I couldn't understand that request. Try rephrasing."
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-049",
+      "group": "pipeline",
+      "text": "Change the project start date to January",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "unsupported",
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.99,
+        "clarification_question": "I couldn't understand that request. Try rephrasing."
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-050",
+      "group": "pipeline",
+      "text": "Create a custom field called Risk",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "unsupported",
+        "target_capability_id": null,
+        "destination": null,
+        "confidence": 0.99,
+        "clarification_question": "I couldn't understand that request. Try rephrasing."
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "C-051",
+      "group": "pipeline",
+      "text": "Configure the custom-field columns in the work-package list",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "destination": null,
+        "target_capability_id": "column_manage_custom_fields",
+        "action": "show",
+        "confidence": 0.95,
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:column_manage_custom_fields"
+    },
+    {
+      "id": "C-052",
+      "group": "pipeline",
+      "text": "Manage custom-field columns",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "confidence": 0.99,
+        "destination": null,
+        "target_capability_id": "column_manage_custom_fields",
+        "clarification_question": null,
+        "action": "show"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:column_manage_custom_fields"
+    },
+    {
+      "id": "C-053",
+      "group": "pipeline",
+      "text": "Move the project summary widget",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "confidence": 0.95,
+        "action": "move",
+        "destination": null,
+        "target_capability_id": "widget_move_project_summary",
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:widget_move_project_summary"
+    },
+    {
+      "id": "C-054",
+      "group": "pipeline",
+      "text": "Reorder the project overview sections",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "destination": null,
+        "confidence": 0.95,
+        "clarification_question": null,
+        "target_capability_id": "widget_reorder_overview_sections",
+        "action": "reorder"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:widget_reorder_overview_sections"
+    },
+    {
+      "id": "C-055",
+      "group": "pipeline",
+      "text": "Move the work-package chart widget to another position",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "move",
+        "clarification_question": null,
+        "destination": null,
+        "confidence": 0.95,
+        "target_capability_id": "widget_move_work_package_chart"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:widget_move_work_package_chart"
+    },
+    {
+      "id": "C-056",
+      "group": "pipeline",
+      "text": "Move the project description widget",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "clarification_question": null,
+        "target_capability_id": "widget_move_project_description",
+        "destination": null,
+        "action": "move",
+        "confidence": 0.95
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:widget_move_project_description"
+    },
+    {
+      "id": "C-057",
+      "group": "pipeline",
+      "text": "Hide inactive modules from the project overview",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "clarification_question": null,
+        "destination": null,
+        "target_capability_id": "widget_hide_inactive_modules",
+        "action": "hide",
+        "confidence": 0.99
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:widget_hide_inactive_modules"
+    },
+    {
+      "id": "C-058",
+      "group": "pipeline",
+      "text": "Toggle the visibility of a project module",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "confidence": 0.95,
+        "target_capability_id": "module_visibility_toggle",
+        "destination": null,
+        "clarification_question": null,
+        "action": "show"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:module_visibility_toggle"
+    },
+    {
+      "id": "C-059",
+      "group": "pipeline",
+      "text": "Manage the versions panel",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "confidence": 0.95,
+        "target_capability_id": "versions_panel_manage",
+        "destination": null,
+        "action": "show",
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:versions_panel_manage"
+    },
+    {
+      "id": "C-060",
+      "group": "pipeline",
+      "text": "Manage the project members widget",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "target_capability_id": "member_widget_manage",
+        "confidence": 0.95,
+        "destination": null,
+        "clarification_question": null,
+        "action": "show"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "direct_match:member_widget_manage"
+    },
+    {
+      "id": "K-01",
+      "group": "composite",
+      "text": "Focus mode for my overdue tasks",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "destination": null,
+        "target_capability_id": null,
+        "clarification_question": null,
+        "action": "compose",
+        "confidence": 0.9
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "several_changes"
+    },
+    {
+      "id": "K-02",
+      "group": "composite",
+      "text": "Show my open work packages sorted by due date",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "clarification_question": null,
+        "confidence": 0.95,
+        "action": "compose",
+        "destination": null,
+        "target_capability_id": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "several_changes"
+    },
+    {
+      "id": "K-03",
+      "group": "composite",
+      "text": "Set up a triage view: open work packages grouped by priority, newest first",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "clarification_question": null,
+        "confidence": 0.95,
+        "action": "compose",
+        "destination": null,
+        "target_capability_id": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "several_changes"
+    },
+    {
+      "id": "K-04",
+      "group": "composite",
+      "text": "Hide the author and the type columns",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "destination": null,
+        "confidence": 0.95,
+        "action": "compose",
+        "target_capability_id": null,
+        "clarification_question": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "several_changes"
+    },
+    {
+      "id": "K-05",
+      "group": "composite",
+      "text": "A planning view with the start date and due date columns, sorted by due date",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "compose",
+        "target_capability_id": null,
+        "destination": null,
+        "clarification_question": null,
+        "confidence": 0.9
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "several_changes"
+    },
+    {
+      "id": "K-06",
+      "group": "composite",
+      "text": "Clean up the overview: hide the news and members widgets",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "clarification_question": null,
+        "target_capability_id": null,
+        "confidence": 0.9,
+        "action": "compose",
+        "destination": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "several_changes"
+    },
+    {
+      "id": "K-07",
+      "group": "composite",
+      "text": "Review what changed this week, grouped by assignee",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "destination": null,
+        "confidence": 0.92,
+        "target_capability_id": null,
+        "clarification_question": null,
+        "action": "compose"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "several_changes"
+    },
+    {
+      "id": "K-08",
+      "group": "composite",
+      "text": "Put the project description at the top and hide the news widget",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "clarification_question": null,
+        "target_capability_id": null,
+        "destination": null,
+        "action": "compose",
+        "confidence": 0.9
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "several_changes"
+    },
+    {
+      "id": "K-09",
+      "group": "composite",
+      "text": "Show what's due this week on a calendar",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "destination": null,
+        "action": "compose",
+        "confidence": 0.92,
+        "clarification_question": null,
+        "target_capability_id": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": null
+    },
+    {
+      "id": "K-10",
+      "group": "composite",
+      "text": "Show everyone's closed work packages grouped by version",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "confidence": 0.95,
+        "clarification_question": null,
+        "target_capability_id": null,
+        "destination": null,
+        "action": "compose"
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "several_changes"
+    },
+    {
+      "id": "K-11",
+      "group": "composite",
+      "text": "Focus the work chart on the last two weeks, day by day",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "confidence": 0.95,
+        "clarification_question": "None",
+        "target_capability_id": null,
+        "action": "compose",
+        "destination": null
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "several_changes"
+    },
+    {
+      "id": "K-12",
+      "group": "composite",
+      "text": "Group my work packages by status and collapse all the groups",
+      "current_page": null,
+      "expected_page": null,
+      "intent": {
+        "action": "compose",
+        "clarification_question": null,
+        "destination": null,
+        "target_capability_id": null,
+        "confidence": 0.95
+      },
+      "error": null,
+      "bucket": "correct",
+      "skips_normalization": "several_changes"
+    }
+  ]
+}

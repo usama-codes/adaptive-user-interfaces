@@ -23,6 +23,7 @@ from adaptive_ui_service.app.core.session import (
     require_session,
 )
 from adaptive_ui_service.app.models.capability import Capability
+from adaptive_ui_service.app.models.component_spec import PAGES
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
 from adaptive_ui_service.app.services import (
     chart_values,
@@ -62,6 +63,7 @@ class IntentRequest(BaseModel):
     session_id: str = Field(min_length=1)
     raw_text: str = Field(min_length=1, max_length=2000)
     project_id: int | None = Field(default=None, ge=1)
+    page: Literal[PAGES] | None = None
 
 
 class IntentResponse(BaseModel):
@@ -245,7 +247,7 @@ async def receive_intent(
         user_context = _build_user_context(capabilities)
         try:
             intent = await normalization_service.normalize_intent(
-                body.raw_text, user_context
+                body.raw_text, user_context, body.page
             )
         except llm_providers.LlmUnavailableError:
             return _assistant_busy(body, session.user_id, llm_usage, "normalization")

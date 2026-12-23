@@ -1,0 +1,73 @@
+{
+  "description": "Requests for new components (T6.6). `current_page` is where the user is and `page` where the component belongs: the page the text names, or else the current one. `block` and `source` are what the spec should use, and `fields` lists the ones it must read, where that decides the permission. `refused` is true when the role in `permission_profile` may not read the data. `change_requests` are close to these but ask to change existing UI or project data, so they must never become a component.",
+  "permission_profiles": {
+    "full": [
+      "view_project",
+      "view_work_packages",
+      "view_time_entries",
+      "view_hourly_rates",
+      "view_cost_entries",
+      "view_cost_rates",
+      "view_meetings",
+      "view_members",
+      "view_news"
+    ],
+    "viewer": ["view_project", "view_work_packages"]
+  },
+  "cases": [
+    {"id": "N-01", "current_page": "work_packages", "page": "work_packages", "text": "Add a card here that counts the overdue work packages", "block": "card", "source": "work_packages", "permission_profile": "full", "refused": false},
+    {"id": "N-02", "current_page": "work_packages", "page": "work_packages", "text": "I'd like a bar chart of open work packages per assignee above the table", "block": "chart", "source": "work_packages", "permission_profile": "viewer", "refused": false},
+    {"id": "N-03", "current_page": "work_packages", "page": "work_packages", "text": "Make a pie chart of the time spent per work package type", "block": "chart", "source": "work_packages", "fields": ["spentTime"], "permission_profile": "viewer", "refused": true},
+    {"id": "N-04", "current_page": "my_page", "page": "work_packages", "text": "Put a list of the open versions on the work packages page", "block": "list", "source": "versions", "permission_profile": "full", "refused": false},
+
+    {"id": "N-05", "current_page": "work_package", "page": "work_package", "text": "Give me a list of my other open tasks next to this one", "block": "list", "source": "work_packages", "permission_profile": "viewer", "refused": false},
+    {"id": "N-06", "current_page": "work_package", "page": "work_package", "text": "Add a card with the total hours I logged this week", "block": "card", "source": "time_entries", "fields": ["hours"], "permission_profile": "full", "refused": false},
+    {"id": "N-07", "current_page": "work_package", "page": "work_package", "text": "Can you build a table of the project's upcoming meetings here?", "block": "table", "source": "meetings", "permission_profile": "viewer", "refused": true},
+
+    {"id": "N-08", "current_page": "boards", "page": "boards", "text": "Create a card counting the high priority bugs", "block": "card", "source": "work_packages", "permission_profile": "viewer", "refused": false},
+    {"id": "N-09", "current_page": "work_packages", "page": "boards", "text": "On the boards page, add a pie chart of work packages by status", "block": "chart", "source": "work_packages", "permission_profile": "full", "refused": false},
+    {"id": "N-10", "current_page": "boards", "page": "boards", "text": "Add a list of who is on this project and their roles", "block": "list", "source": "project_members", "permission_profile": "viewer", "refused": true},
+
+    {"id": "N-11", "current_page": "gantt", "page": "gantt", "text": "I need a table of the milestones due in the next 30 days under the Gantt chart", "block": "table", "source": "work_packages", "permission_profile": "viewer", "refused": false},
+    {"id": "N-12", "current_page": "gantt", "page": "gantt", "text": "Build me a list of versions with their end dates", "block": "list", "source": "versions", "permission_profile": "viewer", "refused": false},
+    {"id": "N-13", "current_page": "project_overview", "page": "gantt", "text": "Add a card with the total hours booked this month to the Gantt page", "block": "card", "source": "time_entries", "fields": ["hours"], "permission_profile": "viewer", "refused": true},
+
+    {"id": "N-14", "current_page": "calendar", "page": "calendar", "text": "Add a list of this week's meetings below the calendar", "block": "list", "source": "meetings", "permission_profile": "full", "refused": false},
+    {"id": "N-15", "current_page": "calendar", "page": "calendar", "text": "I want a small table of tasks that have no due date yet", "block": "table", "source": "work_packages", "permission_profile": "viewer", "refused": false},
+    {"id": "N-16", "current_page": "my_page", "page": "calendar", "text": "Can the calendar page get a list of the latest project news?", "block": "list", "source": "news", "permission_profile": "viewer", "refused": true},
+
+    {"id": "N-17", "current_page": "project_overview", "page": "project_overview", "text": "Build a board of the open bugs with a column for each status", "block": "board", "source": "work_packages", "permission_profile": "full", "refused": false},
+    {"id": "N-18", "current_page": "project_overview", "page": "project_overview", "text": "Add a bar chart of hours logged per person", "block": "chart", "source": "time_entries", "fields": ["hours", "user"], "permission_profile": "full", "refused": false},
+    {"id": "N-19", "current_page": "work_packages", "page": "project_overview", "text": "Put a table of everyone in the project with their role on the project overview", "block": "table", "source": "project_members", "permission_profile": "full", "refused": false},
+    {"id": "N-20", "current_page": "project_overview", "page": "project_overview", "text": "Create a table with the labor costs of every open work package", "block": "table", "source": "work_packages", "fields": ["laborCosts"], "permission_profile": "viewer", "refused": true},
+
+    {"id": "N-21", "current_page": "my_page", "page": "my_page", "text": "Show my overdue work packages as a card on My Page", "block": "card", "source": "work_packages", "permission_profile": "viewer", "refused": false},
+    {"id": "N-22", "current_page": "my_page", "page": "my_page", "text": "A table of this week's time entries by project", "block": "table", "source": "time_entries", "permission_profile": "full", "refused": false},
+    {"id": "N-23", "current_page": "meetings", "page": "my_page", "text": "Add the newest news from all my projects as a list to My Page", "block": "list", "source": "news", "permission_profile": "full", "refused": false},
+    {"id": "N-24", "current_page": "my_page", "page": "my_page", "text": "I want a kanban style board of my tasks grouped by priority here", "block": "board", "source": "work_packages", "permission_profile": "viewer", "refused": false},
+    {"id": "N-25", "current_page": "my_page", "page": "my_page", "text": "Make a card that lists the meetings I'm invited to", "block": "card", "source": "meetings", "permission_profile": "viewer", "refused": true},
+    {"id": "N-26", "current_page": "my_page", "page": "my_page", "text": "Add a card with my name and login", "block": "card", "source": "current_user", "permission_profile": "viewer", "refused": false},
+
+    {"id": "N-27", "current_page": "time_tracking", "page": "time_tracking", "text": "Add a pie chart of my hours this month by activity", "block": "chart", "source": "time_entries", "fields": ["hours", "activity"], "permission_profile": "full", "refused": false},
+    {"id": "N-28", "current_page": "time_tracking", "page": "time_tracking", "text": "I need a list of the tasks assigned to me so I know what to log time on", "block": "list", "source": "work_packages", "permission_profile": "viewer", "refused": false},
+    {"id": "N-29", "current_page": "my_page", "page": "time_tracking", "text": "Add a chart of hours per project to the time tracking page", "block": "chart", "source": "time_entries", "fields": ["hours", "project"], "permission_profile": "viewer", "refused": true},
+
+    {"id": "N-30", "current_page": "meetings", "page": "meetings", "text": "Create a table of all work packages due before Friday", "block": "table", "source": "work_packages", "permission_profile": "viewer", "refused": false},
+    {"id": "N-31", "current_page": "meetings", "page": "meetings", "text": "I'd like a card that shows how many meetings are coming up", "block": "card", "source": "meetings", "permission_profile": "full", "refused": false},
+    {"id": "N-32", "current_page": "work_packages", "page": "meetings", "text": "Put a list of the project members on the meetings page", "block": "list", "source": "project_members", "permission_profile": "viewer", "refused": true}
+  ],
+  "change_requests": [
+    {"id": "X-01", "current_page": "work_packages", "text": "Show my overdue work packages"},
+    {"id": "X-02", "current_page": "work_packages", "text": "Add the priority column to the table"},
+    {"id": "X-03", "current_page": "project_overview", "text": "Show the members widget"},
+    {"id": "X-04", "current_page": "project_overview", "text": "Put the news widget at the top"},
+    {"id": "X-05", "current_page": "work_packages", "text": "Display the work packages as a board"},
+    {"id": "X-06", "current_page": "work_packages", "text": "Group the table by assignee"},
+    {"id": "X-07", "current_page": "boards", "text": "Only show bugs on the board"},
+    {"id": "X-08", "current_page": "calendar", "text": "Show the calendar one week at a time"},
+    {"id": "X-09", "current_page": "work_packages", "text": "Give me a table view of the tasks assigned to me"},
+    {"id": "X-10", "current_page": "work_packages", "text": "Create a new work package called Fix login"},
+    {"id": "X-11", "current_page": "meetings", "text": "Create a meeting for tomorrow at 10"},
+    {"id": "X-12", "current_page": "boards", "text": "Add a new column to this board"}
+  ]
+}
