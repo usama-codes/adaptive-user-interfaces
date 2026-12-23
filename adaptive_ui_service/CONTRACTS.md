@@ -443,6 +443,11 @@ model, up to `SLOW_PATH_MAX_RETRIES` times. A permission error ends it at once.
 | A status, field, … this instance lacks | `fallback` | the option gate's message |
 | No source has the data | `fallback` | says which data components can show |
 
+**Edits (T7.1).** The prompt also lists the actions this user may offer in this scope
+(`available_actions`); the others are listed by name only, and a request for one is
+`rejected`. The model adds an action only when the request asks for it. The service sets
+`spec_version` and adds the edited field to a table or list that lacks it.
+
 **`proposed`** carries `capability` and `ui_change` (an `add_component` change) like `ok`,
 but `version_id` is `null`: nothing is stored or placed until the user accepts it. The
 widget names the component and says it can't add it yet; T6.9 shows the preview.
@@ -568,7 +573,7 @@ Per-stage latencies (`session_ms`, `normalize_ms`, `governance_ms`,
 the retries they took (`llm_retries`) are logged via `loguru` in
 `intent_pipeline_completed`, or in `intent_assistant_busy` when no provider answered.
 
-## Component spec (T6.1)
+## Component spec (T6.1, T7.1)
 
 A generated component is described by a **component spec**: JSON that says where the
 component goes, what it reads from OpenProject and which building block lays it out.
@@ -580,16 +585,17 @@ The LLM writes specs (T6.2); the widget's renderer draws them from fixed blocks
   `.venv/bin/python -m adaptive_ui_service.app.models.component_spec` (a test fails
   when the committed file is out of date).
 - `upcoming` and `past` are operators of the meetings `time` filter only.
-- Examples: 10 specs in [`schemas/component_examples/`](schemas/component_examples/),
-  covering every block and seven pages. T6.2, T6.4 and T6.7 use them as fixtures.
+- Examples: 16 specs in [`schemas/component_examples/`](schemas/component_examples/): 10
+  read-only ones covering every block and seven pages, and 6 with actions covering every
+  action. T6.2, T6.4, T6.7 and T7.7 use them as fixtures.
 - Validation: `validate_component_spec(spec)` in `governance_service.py` checks a spec
   on its own; inside a diff it is checked by the schema gate.
 
-### Fields (v1)
+### Fields
 
 | Field | Required | Value |
 |---|---|---|
-| `spec_version` | yes | `1` |
+| `spec_version` | yes | `1`, or `2` for a component with actions |
 | `id` | yes | `^[a-z][a-z0-9_-]{0,47}$`, unique per user and page; the diff's `target` |
 | `page` | yes | `work_packages`, `work_package`, `boards`, `gantt`, `calendar`, `project_overview`, `my_page`, `time_tracking`, `meetings` |
 | `slot` | yes | `page_top` or `page_bottom` on every page; `details_panel` on `work_package` only |
@@ -599,8 +605,8 @@ The LLM writes specs (T6.2); the widget's renderer draws them from fixed blocks
 | `fields` | yes | 1–8 `{field, label?}` (a `list` shows at most 4); labels are plain text, 1–40 characters |
 | `chart` | `chart` only | `{type: bar\|line\|pie, group_by, measure: count\|sum, measure_field?}`; `measure_field` is required for `sum` and not allowed for `count` |
 | `card` | `card` only | `{mode: count\|sum\|list, field?}`; `field` is required for `sum`; a `list` card shows at most 10 rows |
-| `board` | `board` only | `{column_field}` (read-only columns in v1) |
-| `actions` | yes | must be `[]` in v1; Sprint 7 (T7.1) fills it |
+| `board` | `board` only | `{column_field}`; cards move only with an action below |
+| `actions` | yes | `[]` in v1; in v2 one or more different `{type}`, below |
 
 Plain text means no control characters and none of `<`, `>`, `"`, `` ` `` or `\`.
 No other property is allowed anywhere in the spec. The slots are provisional: T6.8
@@ -631,6 +637,46 @@ or duration. The exact list per source is in `SOURCES` in `component_spec.py`.
 The three cost fields arrive formatted (`"10.00 €"`), so they can be shown but not
 summed. Permissions per source and field are described below; filter values
 (status names, "Bug", "me") are resolved by the option gate before a spec is proposed.
+
+### Actions (v2, T7.1)
+
+A v2 spec names the edits it offers, for example `"actions": [{"type": "change_status"}]`.
+The type decides everything else, so a spec can't point an edit at another field or
+address. Types, blocks and fields are in `ACTIONS` (`component_spec.py`); requests and
+permissions are in `ACTION_RULES` (`services/data_sources.py`), which T7.4 shares.
+
+| Type | Blocks | Writes | Request | Needs |
+|---|---|---|---|---|
+| `change_status` | `table`, `list` (cell); `board` (card move) | `status` | `PATCH /api/v3/work_packages/{id}` | `edit_work_packages` or `change_work_package_status` |
+| `change_assignee` | `table`, `list` (cell); `board` (card move) | `assignee` | same | `edit_work_packages` |
+| `change_start_date` | `table`, `list` (cell) | `startDate` | same | `edit_work_packages` |
+| `change_finish_date` | `table`, `list` (cell) | `dueDate` | same | `edit_work_packages` |
+| `change_progress` | `table`, `list` (cell) | `percentageDone` | same | `edit_work_packages` |
+| `log_time` | `card` (form) | a time entry | `POST /api/v3/time_entries` | `log_time` or `log_own_time` |
+| `add_comment` | `card` (form) | a comment | `POST /api/v3/work_packages/{id}/activities` | `add_work_package_comments` |
+
+A v2 spec fails the schema when:
+
+- it has no action, an unknown or repeated one, or one its block can't carry (a chart
+  carries none);
+- its source is not `work_packages`;
+- a table or list doesn't show the field it edits;
+- a board's `column_field` isn't the field its action changes;
+- a card with a form isn't in `list` mode, since the form belongs to a row.
+
+v1 specs are unchanged and stay valid. The permission gate below refuses a spec with an
+action the user may not use, and never drops the action.
+
+For T7.4 and T7.7:
+
+- `add_comment` needs exactly `add_work_package_comments`: this endpoint doesn't accept
+  `edit_work_packages` instead.
+- The gate checks the project, not each row. Whether one work package can be changed is
+  in its form: milestones have one `date` instead of two, and progress is read-only when
+  OpenProject derives it from the status.
+- In an `all_projects` spec, one project where the user may do it is enough. OpenProject
+  refuses the edit in the others.
+- `component-renderer.js` still refuses every v2 spec, until T7.7.
 
 ### Data sources and permissions (T6.4)
 

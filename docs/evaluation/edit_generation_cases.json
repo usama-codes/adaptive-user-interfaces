@@ -1,0 +1,31 @@
+{
+  "permission_profiles": {
+    "editor": [
+      "view_project",
+      "view_work_packages",
+      "edit_work_packages",
+      "add_work_package_comments",
+      "view_time_entries",
+      "log_time"
+    ],
+    "viewer": [
+      "view_project",
+      "view_work_packages"
+    ]
+  },
+  "cases": [
+    {"id": "A-01", "current_page": "work_packages", "page": "work_packages", "text": "A table of my open bugs where I can change the status", "block": "table", "source": "work_packages", "actions": ["change_status"], "permission_profile": "editor", "refused": false},
+    {"id": "A-02", "current_page": "gantt", "page": "gantt", "text": "Add a table of open work packages here where I can reschedule the start and finish dates", "block": "table", "source": "work_packages", "actions": ["change_start_date", "change_finish_date"], "permission_profile": "editor", "refused": false},
+    {"id": "A-03", "current_page": "my_page", "page": "my_page", "text": "Give me a list of my open tasks and let me update their progress", "block": "list", "source": "work_packages", "actions": ["change_progress"], "permission_profile": "editor", "refused": false},
+    {"id": "A-04", "current_page": "boards", "page": "boards", "text": "I want a board of the high priority work packages grouped by status that I can drag between columns", "block": "board", "source": "work_packages", "actions": ["change_status"], "permission_profile": "editor", "refused": false},
+    {"id": "A-05", "current_page": "my_page", "page": "my_page", "text": "Add a card with my open tasks so I can log time on them", "block": "card", "source": "work_packages", "actions": ["log_time"], "permission_profile": "editor", "refused": false},
+    {"id": "A-06", "current_page": "project_overview", "page": "project_overview", "text": "Put a card on the project overview with the overdue work packages where I can leave a comment", "block": "card", "source": "work_packages", "actions": ["add_comment"], "permission_profile": "editor", "refused": false},
+    {"id": "A-07", "current_page": "work_packages", "page": "work_packages", "text": "Create a table of unassigned work packages where I can pick the assignee", "block": "table", "source": "work_packages", "actions": ["change_assignee"], "permission_profile": "editor", "refused": false},
+    {"id": "A-08", "current_page": "work_packages", "page": "work_packages", "text": "Add a table of open features with editable status and assignee", "block": "table", "source": "work_packages", "actions": ["change_status", "change_assignee"], "permission_profile": "editor", "refused": false},
+    {"id": "A-09", "current_page": "work_packages", "page": "work_packages", "text": "Create a list of the work packages due this week", "block": "list", "source": "work_packages", "actions": [], "permission_profile": "editor", "refused": false},
+    {"id": "A-10", "current_page": "work_packages", "page": "work_packages", "text": "A table of my open bugs where I can change the status", "block": "table", "source": "work_packages", "actions": ["change_status"], "permission_profile": "viewer", "refused": true},
+    {"id": "A-11", "current_page": "my_page", "page": "my_page", "text": "Add a card with my open tasks so I can log time on them", "block": "card", "source": "work_packages", "actions": ["log_time"], "permission_profile": "viewer", "refused": true},
+    {"id": "A-12", "current_page": "project_overview", "page": "project_overview", "text": "Put a card on the project overview with the overdue work packages where I can leave a comment", "block": "card", "source": "work_packages", "actions": ["add_comment"], "permission_profile": "viewer", "refused": true}
+  ],
+  "change_requests": []
+}

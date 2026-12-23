@@ -24,12 +24,15 @@ from loguru import logger
 from adaptive_ui_service.app.core.config import Settings
 from adaptive_ui_service.app.models.capability import Capability
 from adaptive_ui_service.app.models.component_spec import (
+    ACTIONS,
+    EDITABLE_VERSION,
+    MAX_CARD_ROWS,
     MAX_ROWS,
     PAGE_NAMES,
     PAGE_SLOTS,
     PERSONAL_PAGES,
+    READ_ONLY_VERSION,
     SOURCES,
-    SPEC_VERSION,
 )
 from adaptive_ui_service.app.prompts.component_generation import (
     CANNOT_BUILD_REASONS,
@@ -48,6 +51,7 @@ from adaptive_ui_service.app.services.component_options import (
 from adaptive_ui_service.app.services.data_sources import (
     ALL_PROJECTS,
     CURRENT_PROJECT,
+    available_actions,
     available_sources,
     missing_for,
     spec_violation,
@@ -146,10 +150,11 @@ def _assemble(arguments: dict[str, Any], page: str | None) -> dict[str, Any]:
         raise ProposalError(f"source must be one of: {', '.join(SOURCES)}.")
     title = arguments.get("title")
     block = arguments.get("block")
+    actions = _action_names(arguments)
     spec = {
-        "spec_version": SPEC_VERSION,
+        "spec_version": EDITABLE_VERSION if actions else READ_ONLY_VERSION,
         "id": _component_id(title if isinstance(title, str) else ""),
-        "actions": [],
+        "actions": [{"type": name} for name in actions],
         **{
             key: arguments[key]
             for key in ("page", "slot", "title", "block", "fields")
@@ -173,8 +178,30 @@ def _assemble(arguments: dict[str, Any], page: str | None) -> dict[str, Any]:
         if not isinstance(arguments.get(block), dict):
             raise ProposalError(f"A {block} needs its {block} settings.")
         spec[block] = arguments[block]
+    _show_edited_fields(spec, actions)
     _complete_source(spec)
     return spec
+
+
+def _action_names(arguments: dict[str, Any]) -> list[str]:
+    names = arguments.get("actions") or []
+    if not isinstance(names, list) or any(name not in list(ACTIONS) for name in names):
+        raise ProposalError(f"actions must be from: {', '.join(ACTIONS)}.")
+    return list(dict.fromkeys(names))
+
+
+def _show_edited_fields(spec: dict[str, Any], actions: list[str]) -> None:
+    """Add the columns that the edits happen in."""
+    fields = spec.get("fields")
+    if not isinstance(fields, list):
+        return
+    shown = {item.get("field") for item in fields if isinstance(item, dict)}
+    spec["fields"] = fields + [
+        {"field": ACTIONS[name].field}
+        for name in actions
+        if ACTIONS[name].controls.get(spec.get("block", "")) == "cell"
+        and ACTIONS[name].field not in shown
+    ]
 
 
 def _complete_source(spec: dict[str, Any]) -> None:
@@ -183,6 +210,8 @@ def _complete_source(spec: dict[str, Any]) -> None:
     # These are worked out from the rows read, so a short page gives wrong totals.
     if block in ("chart", "board") or spec.get("card", {}).get("mode") == "sum":
         source["limit"] = MAX_ROWS
+    elif block == "card" and isinstance(source.get("limit"), int):
+        source["limit"] = min(source["limit"], MAX_CARD_ROWS)
     # Without any filter, OpenProject returns only open work packages.
     if source["name"] == "work_packages" and not source.get("filters"):
         source["filters"] = [{"field": "status", "operator": "*", "values": []}]
@@ -244,12 +273,15 @@ def _refusal(
 
     source = arguments.get("source")
     fields = arguments.get("fields") or []
+    actions = _action_names(arguments)
     if source not in SOURCES or not isinstance(fields, list):
-        raise ProposalError("not_permitted needs the source, and the fields if any.")
-    missing = missing_for(source, fields, access, default_scope(page, access))
+        raise ProposalError(
+            "not_permitted needs the source, and the fields and actions if any."
+        )
+    missing = missing_for(source, fields, access, default_scope(page, access), actions)
     if not missing:
         raise ProposalError(
-            f"The user may read {source} and those fields; call "
+            f"The user may read {source} and use those fields and actions; call "
             f"{GENERATE_COMPONENT_TOOL} instead."
         )
     return GenerationOutcome(
@@ -288,7 +320,16 @@ def _sources_for_prompt(
     return described
 
 
-def _not_permitted(available: dict[str, dict[str, Any]]) -> dict[str, Any]:
+def _actions_for_prompt(names: Iterable[str]) -> dict[str, Any]:
+    return {
+        name: {"blocks": list(ACTIONS[name].controls), "field": ACTIONS[name].field}
+        for name in names
+    }
+
+
+def _not_permitted(
+    available: dict[str, dict[str, Any]], actions: Iterable[str]
+) -> dict[str, Any]:
     fields = {
         name: missing
         for name, names in available.items()
@@ -297,6 +338,7 @@ def _not_permitted(available: dict[str, dict[str, Any]]) -> dict[str, Any]:
     return {
         "sources": [name for name in SOURCES if name not in available],
         "fields": fields,
+        "actions": [name for name in ACTIONS if name not in actions],
     }
 
 
@@ -310,6 +352,7 @@ def _user_message(
 ) -> str:
     scope = default_scope(page or current_page, access)
     available = available_sources(access, scope)
+    actions = available_actions(access, scope)
     pages: Iterable[str] = PAGE_SLOTS if page is None else (page,)
     return json.dumps(
         {
@@ -320,7 +363,8 @@ def _user_message(
             "slots": {name: PAGE_SLOTS[name] for name in pages},
             "default_scope": scope,
             "sources": _sources_for_prompt(available, catalogue, access),
-            "not_permitted": _not_permitted(available),
+            "actions": _actions_for_prompt(actions),
+            "not_permitted": _not_permitted(available, actions),
         },
         ensure_ascii=False,
     )
