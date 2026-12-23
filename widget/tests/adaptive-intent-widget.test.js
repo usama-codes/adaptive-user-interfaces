@@ -161,7 +161,13 @@ function createWidget(
     createElement(tagName) {
       return new FakeElement(tagName);
     },
-    addEventListener() {},
+    listeners: {},
+    addEventListener(name, callback) {
+      this.listeners[name] = callback;
+    },
+    removeEventListener(name, callback) {
+      if (this.listeners[name] === callback) delete this.listeners[name];
+    },
   };
 
   vm.runInNewContext(widgetSource, {
@@ -216,6 +222,8 @@ function createWidget(
     undoButton: root.findByClass("aiw-undo"),
     panel: root.findByClass("aiw-panel"),
     header: root.findByClass("aiw-header"),
+    closeButton: root.findByClass("aiw-close"),
+    document,
   };
 }
 
@@ -470,7 +478,8 @@ test("a slow reply shows that the assistant is working, then removes it", async 
   await submission;
 
   assert.equal(bubble.removed, true);
-  assert.equal(cleared.length, 1);
+  // Timer ids are the fake's push count; the bar's fade timers are cleared too.
+  assert.ok(cleared.includes(scheduled.indexOf(working) + 1));
 });
 
 test("a second 401 does not trigger another session refresh", async () => {
@@ -2715,7 +2724,7 @@ test("the panel is dragged by its header but not by the header's buttons", async
   widget.header.listeners.pointerup(pointer("pointerup", 200, 110));
 
   assert.deepEqual([widget.panel.style.left, widget.panel.style.top], ["100px", "100px"]);
-  assert.deepEqual(JSON.parse(storage.getItem("aiw-position:panel")), { left: 100, top: 100 });
+  assert.deepEqual(JSON.parse(storage.getItem("aiw-position:bar")), { left: 100, top: 100 });
 });
 
 test("the conversation and the open panel survive a reload in the same tab", async () => {
@@ -2982,4 +2991,104 @@ test("the calendar and boards take filters only", async () => {
       JSON.stringify(change)
     );
   }
+});
+
+// T7.10: the command bar.
+
+function keydown(widget, key, extra = {}) {
+  let prevented = false;
+  widget.document.listeners.keydown({
+    key,
+    target: { tagName: "BODY" },
+    preventDefault: () => {
+      prevented = true;
+    },
+    ...extra,
+  });
+  return prevented;
+}
+
+test("the assistant starts collapsed as a pill", async () => {
+  const widget = createWidget(pageFetch(), { projectId: "1", storage: new FakeStorage() });
+
+  assert.equal(widget.panel.hidden, true);
+  assert.equal(widget.launcher.hidden, false);
+  assert.equal(widget.launcher.attributes["aria-expanded"], "false");
+});
+
+test("opening shows the bar and its replies, and hiding goes back to the pill", async () => {
+  const storage = new FakeStorage();
+  const widget = createWidget(pageFetch(), { projectId: "1", userAssertion: "5.1.sig", storage });
+
+  widget.launcher.listeners.click();
+  assert.equal(widget.panel.hidden, false);
+  assert.equal(widget.launcher.hidden, true);
+  assert.equal(widget.panel.dataset.sheet, "open");
+  assert.equal(storage.getItem("aiw-bar-open:5"), "true");
+
+  widget.closeButton.listeners.click();
+  assert.equal(widget.panel.hidden, true);
+  assert.equal(widget.launcher.hidden, false);
+  assert.equal(storage.getItem("aiw-bar-open:5"), "false");
+});
+
+test("an open bar is remembered for the user across tabs", async () => {
+  const storage = new FakeStorage();
+  const first = createWidget(pageFetch(), { projectId: "1", userAssertion: "5.1.sig", storage });
+  first.launcher.listeners.click();
+
+  const otherTab = createWidget(pageFetch(), {
+    projectId: "1",
+    userAssertion: "5.1.sig",
+    storage,
+    tabStorage: new FakeStorage(),
+  });
+  assert.equal(otherTab.panel.hidden, false);
+
+  const otherUser = createWidget(pageFetch(), { projectId: "1", userAssertion: "6.1.sig", storage });
+  assert.equal(otherUser.panel.hidden, true);
+});
+
+test("slash opens the bar, but not while typing in a field", async () => {
+  const widget = createWidget(pageFetch(), { projectId: "1", storage: new FakeStorage() });
+
+  assert.equal(keydown(widget, "/", { target: { tagName: "TEXTAREA" } }), false);
+  assert.equal(keydown(widget, "/", { target: { tagName: "DIV", isContentEditable: true } }), false);
+  assert.equal(keydown(widget, "/", { ctrlKey: true }), false);
+  assert.equal(widget.panel.hidden, true);
+
+  assert.equal(keydown(widget, "/"), true);
+  assert.equal(widget.panel.hidden, false);
+});
+
+test("escape on the bar collapses it", async () => {
+  const widget = createWidget(pageFetch(), { projectId: "1", storage: new FakeStorage() });
+  widget.launcher.listeners.click();
+
+  keydown(widget, "Escape");
+  assert.equal(widget.panel.hidden, false, "focus elsewhere on the page leaves the bar open");
+
+  widget.panel.contains = () => true;
+  widget.document.activeElement = widget.input;
+  keydown(widget, "Escape");
+  assert.equal(widget.panel.hidden, true);
+});
+
+test("the replies fade after a while, but not while the pointer is on the bar", async () => {
+  const scheduled = [];
+  const widget = createWidget(pageFetch(), {
+    projectId: "1",
+    storage: new FakeStorage(),
+    timers: { setTimeout: (callback, delay) => scheduled.push({ callback, delay }), clearTimeout() {} },
+  });
+  widget.launcher.listeners.click();
+  assert.equal(widget.panel.dataset.sheet, "open");
+
+  scheduled.filter((timer) => timer.delay === 6000).at(-1).callback();
+  assert.equal(widget.panel.dataset.sheet, "closed");
+
+  widget.panel.listeners.pointerenter();
+  assert.equal(widget.panel.dataset.sheet, "open");
+  scheduled.filter((timer) => timer.delay === 6000).at(-1).callback();
+  assert.equal(widget.panel.dataset.sheet, "open", "the pointer is on the bar");
 });

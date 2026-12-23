@@ -222,10 +222,15 @@
   const WORKING_MESSAGE = "Working on it…";
   const DRAG_THRESHOLD_PX = 4;
   const LAUNCHER_POSITION_KEY = "aiw-position:launcher";
-  const PANEL_POSITION_KEY = "aiw-position:panel";
-  // The conversation and whether the panel is open are kept for the browser
-  // tab, so a change that reloads the page does not lose the reply.
+  // The command bar replaced the 360×480 panel (T7.10); a place saved for the
+  // old panel would put the bar somewhere odd, so it has its own key.
+  const PANEL_POSITION_KEY = "aiw-position:bar";
+  // The conversation is kept for the browser tab, so a change that reloads the
+  // page does not lose the reply. Whether the bar is open is kept per user.
   const MAX_STORED_MESSAGES = 50;
+  // The replies above the bar fade this long after the last activity, unless
+  // the pointer or focus is on the bar.
+  const SHEET_FADE_MS = 6000;
 
   function isoDate(date) {
     return date.toISOString().slice(0, 10);
@@ -840,7 +845,7 @@
       ? userAssertion.split(".")[0]
       : "anonymous";
     const conversationKey = `aiw-conversation:${conversationUser}:${hasProject ? projectId : "none"}`;
-    const panelOpenKey = `aiw-panel-open:${conversationUser}`;
+    const panelOpenKey = `aiw-bar-open:${conversationUser}`;
 
     function readTabState(key, fallback) {
       try {
@@ -928,41 +933,54 @@
       }
     }
 
+    // Collapsed, the assistant is a small pill; opened, a command bar at the
+    // bottom of the page with the replies in a sheet above it (T7.10).
     const launcher = document.createElement("button");
     launcher.type = "button";
     launcher.className = "aiw-launcher";
-    launcher.textContent = "Chat";
     launcher.setAttribute("aria-label", "Open adaptive assistant");
     launcher.setAttribute("aria-expanded", "false");
+    launcher.title = "Ask the assistant (/)";
+
+    const launcherIcon = document.createElement("span");
+    launcherIcon.className = "aiw-spark";
+    launcherIcon.setAttribute("aria-hidden", "true");
+    launcherIcon.textContent = "✦";
+    const launcherText = document.createElement("span");
+    launcherText.className = "aiw-launcher-text";
+    launcherText.textContent = "Ask";
+    const launcherKey = document.createElement("kbd");
+    launcherKey.className = "aiw-key";
+    launcherKey.setAttribute("aria-hidden", "true");
+    launcherKey.textContent = "/";
+    launcher.append(launcherIcon, launcherText, launcherKey);
 
     const panel = document.createElement("section");
     panel.className = "aiw-panel";
     panel.hidden = true;
+    panel.dataset.sheet = "closed";
     panel.setAttribute("aria-label", "Adaptive assistant");
+
+    const sheet = document.createElement("div");
+    sheet.className = "aiw-sheet";
 
     const header = document.createElement("header");
     header.className = "aiw-header";
 
     const heading = document.createElement("h2");
-    heading.textContent = "Adaptive Assistant";
-
-    const closeButton = document.createElement("button");
-    closeButton.type = "button";
-    closeButton.className = "aiw-close";
-    closeButton.textContent = "×";
-    closeButton.setAttribute("aria-label", "Close assistant");
+    heading.textContent = "Assistant";
 
     const undoButton = document.createElement("button");
     undoButton.type = "button";
     undoButton.className = "aiw-undo";
-    undoButton.textContent = "Undo";
+    undoButton.textContent = "↶ Undo";
     undoButton.setAttribute("aria-label", "Undo the last change");
     // Changes are stored per project, so undo is only offered on project pages.
     undoButton.hidden = !hasProject;
 
     const headerActions = document.createElement("div");
     headerActions.className = "aiw-header-actions";
-    headerActions.append(undoButton, closeButton);
+    headerActions.append(undoButton);
 
     header.append(heading, headerActions);
 
@@ -974,7 +992,7 @@
     const welcomeMessage = document.createElement("p");
     welcomeMessage.className = "aiw-message aiw-assistant-message";
     welcomeMessage.textContent =
-      "Hello! I'm your OpenProject assistant. How can I help?";
+      "Hello! I'm your OpenProject assistant. Ask me to change this page.";
 
     messages.appendChild(welcomeMessage);
 
@@ -997,14 +1015,20 @@
     signalClear.textContent = "Delete what you noted";
 
     signalSettings.append(signalSwitchLabel, signalClear);
+    sheet.append(header, messages, signalSettings);
 
     const form = document.createElement("form");
     form.className = "aiw-form";
 
+    const formIcon = document.createElement("span");
+    formIcon.className = "aiw-spark";
+    formIcon.setAttribute("aria-hidden", "true");
+    formIcon.textContent = "✦";
+
     const input = document.createElement("input");
     input.type = "text";
     input.className = "aiw-input";
-    input.placeholder = "Type your message...";
+    input.placeholder = "Ask or change this page…";
     input.autocomplete = "off";
     input.setAttribute("aria-label", "Your message");
     input.required = true;
@@ -1014,18 +1038,104 @@
     sendButton.className = "aiw-send";
     sendButton.textContent = "Send";
 
-    form.append(input, sendButton);
-    panel.append(header, messages, signalSettings, form);
+    // Hides the bar again, back to the pill.
+    const closeButton = document.createElement("button");
+    closeButton.type = "button";
+    closeButton.className = "aiw-close";
+    closeButton.textContent = "⌄";
+    closeButton.title = "Hide (Esc)";
+    closeButton.setAttribute("aria-label", "Hide assistant");
+
+    form.append(formIcon, input, sendButton, closeButton);
+    panel.append(sheet, form);
     root.append(launcher, panel);
+
+    let sheetTimer = null;
+    let pointerOnPanel = false;
+    let suggestionWaiting = false;
+
+    function focusInPanel() {
+      const active = document.activeElement;
+      return Boolean(active && typeof panel.contains === "function" && panel.contains(active));
+    }
+
+    function fadeSheet() {
+      sheetTimer = null;
+      if (
+        pointerOnPanel ||
+        focusInPanel() ||
+        suggestionWaiting ||
+        form.getAttribute("aria-busy") === "true"
+      ) {
+        return;
+      }
+      panel.dataset.sheet = "closed";
+    }
+
+    function scheduleSheetFade() {
+      if (sheetTimer !== null) clearTimeout(sheetTimer);
+      sheetTimer = setTimeout(fadeSheet, SHEET_FADE_MS);
+    }
+
+    function showSheet() {
+      panel.dataset.sheet = "open";
+      scheduleSheetFade();
+    }
+
+    panel.addEventListener("pointerenter", function () {
+      pointerOnPanel = true;
+      showSheet();
+    });
+    panel.addEventListener("pointerleave", function () {
+      pointerOnPanel = false;
+      scheduleSheetFade();
+    });
+    input.addEventListener("focus", showSheet);
+    panel.addEventListener("focusout", scheduleSheetFade);
+
+    function openStorage() {
+      try {
+        return typeof localStorage !== "undefined" && localStorage ? localStorage : null;
+      } catch {
+        return null;
+      }
+    }
+
+    // Open or collapsed is remembered for the user in this browser; without
+    // localStorage it lasts for the tab.
+    function readPanelOpen() {
+      try {
+        const stored = openStorage()?.getItem(panelOpenKey);
+        if (stored !== null && stored !== undefined) return stored === "true";
+      } catch {
+        // Fall back to the tab below.
+      }
+      return readTabState(panelOpenKey, false) === true;
+    }
+
+    function writePanelOpen(isOpen) {
+      try {
+        const storage = openStorage();
+        if (storage) {
+          storage.setItem(panelOpenKey, String(isOpen));
+          return;
+        }
+      } catch {
+        // Fall back to the tab below.
+      }
+      writeTabState(panelOpenKey, isOpen);
+    }
 
     function setPanelOpen(isOpen, { focus = true } = {}) {
       panel.hidden = !isOpen;
+      launcher.hidden = isOpen;
       launcher.setAttribute("aria-expanded", String(isOpen));
-      writeTabState(panelOpenKey, isOpen);
+      writePanelOpen(isOpen);
 
       if (isOpen) {
         // A hidden panel has no size, so its saved place is checked on opening.
         restorePosition(panel, PANEL_POSITION_KEY);
+        showSheet();
         if (focus) input.focus();
       } else if (focus) {
         launcher.focus();
@@ -1164,8 +1274,10 @@
 
       if (isBusy) {
         form.setAttribute("aria-busy", "true");
+        showSheet();
       } else {
         form.removeAttribute("aria-busy");
+        scheduleSheetFade();
       }
     }
 
@@ -1181,6 +1293,7 @@
       message.textContent = text;
       messages.appendChild(message);
       messages.scrollTop = messages.scrollHeight;
+      if (!panel.hidden) showSheet();
 
       if (keep) {
         const stored = readTabState(conversationKey, []);
@@ -1203,7 +1316,7 @@
     }
 
     restoreConversation();
-    if (readTabState(panelOpenKey, false) === true) {
+    if (readPanelOpen()) {
       setPanelOpen(true, { focus: false });
     }
 
@@ -1876,6 +1989,7 @@
       suggestionCard?.remove();
       suggestionCard = null;
       shownSuggestion = null;
+      suggestionWaiting = false;
       delete launcher.dataset.suggestion;
       launcher.setAttribute("aria-label", "Open adaptive assistant");
     }
@@ -1974,6 +2088,8 @@
       suggestionCard = card;
       shownSuggestion = suggestion;
       messages.appendChild(card);
+      suggestionWaiting = true;
+      if (!panel.hidden) showSheet();
       recordSuggestionEvent(suggestion, "shown");
       launcher.dataset.suggestion = "true";
       launcher.setAttribute("aria-label", "Open adaptive assistant (1 suggestion)");
@@ -2219,6 +2335,40 @@
     closeButton.addEventListener("click", function () {
       setPanelOpen(false);
     });
+
+    function typingInField(target) {
+      return Boolean(
+        target?.isContentEditable ||
+          /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? "")
+      );
+    }
+
+    // "/" opens the bar from anywhere on the page except a text field; Esc on
+    // the bar collapses it. Turbo runs this again on every visit, so the
+    // previous page's handler is removed first.
+    function onKeydown(event) {
+      if (root.isConnected === false) return;
+
+      if (
+        event.key === "/" &&
+        panel.hidden &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !typingInField(event.target)
+      ) {
+        event.preventDefault?.();
+        setPanelOpen(true);
+      } else if (event.key === "Escape" && !panel.hidden && focusInPanel()) {
+        setPanelOpen(false);
+      }
+    }
+
+    if (document.aiwKeydown) {
+      document.removeEventListener?.("keydown", document.aiwKeydown);
+    }
+    document.aiwKeydown = onKeydown;
+    document.addEventListener?.("keydown", onKeydown);
 
     form.addEventListener("submit", async function (event) {
       event.preventDefault();
