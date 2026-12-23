@@ -576,6 +576,56 @@ A spec reaches the diff pipeline as one of two new actions in `schemas/diff.json
 of a composite. Neither is in `WIDGET_ACTIONS` yet, so neither path stores one until
 the renderer (T6.7) and the diff-store support (T6.5) are merged.
 
+### Renderer (T6.7)
+
+`widget/component-renderer.js` draws any valid spec in the browser; nothing in it is
+written for one component. The OpenProject module loads it (with
+`component-renderer.css`) before the widget, as `window.AdaptiveComponentRenderer`:
+
+```js
+const handle = AdaptiveComponentRenderer.render(container, spec, { projectId });
+handle.refresh();  // reload; handle.state is loading | ready | empty | error
+handle.destroy();  // stop a pending read and empty the container
+```
+
+- **Reads.** One `GET` per render, same origin, in the user's session
+  (`credentials: "same-origin"`, `X-Requested-With: XMLHttpRequest`), to the source's
+  fixed endpoint from the T6.4 table. The spec's `filters` and `sort` become
+  OpenProject's `filters` and `sortBy`; `limit` becomes `pageSize`. A
+  `current_project` source uses the project endpoint (`work_packages`, `versions`)
+  or adds a `project` filter; the project id must be numeric, and outside a project
+  the component says so and reads nothing. `all_projects` adds no project filter.
+- **Blocks.** `table` (one column per field), `list` (first field, then up to three
+  more as a muted line; a field's `label` prefixes its value), `card` (`count` shows
+  the collection's `total`, `sum` adds `card.field`, `list` shows at most 10 rows),
+  `chart` (SVG bar, line or pie over the rows read; at most 8 groups, the rest
+  become "Other"; pie and line list the exact numbers) and `board` (read-only
+  columns by `board.column_field`). Durations show as hours (`PT1H30M` is `1.5 h`);
+  links show their title. When OpenProject has more rows than were read, a note says
+  so.
+- **States.** Loading, empty ("No work packages to show."; a count card shows 0
+  instead) and error. A 403 says the user doesn't have permission in OpenProject; 401,
+  404, other statuses, network failures and replies that are not a collection each
+  have their own message, with Try again. A spec with an unknown block or source, or
+  non-empty `actions`, is refused without reading.
+- **No stale data.** `refresh()` removes the previous rows before it sends the
+  request, and a response that arrives after a newer request (or after `destroy`) is
+  dropped, so an error never sits beside data from an earlier response.
+- **Text only.** Every value, label and title is set with `textContent`; the
+  renderer never uses `innerHTML` or any other HTML sink (a test checks the source).
+- **Theme.** Colours, font and radius come from OpenProject's Primer tokens
+  (`--fgColor-default`, `--bgColor-muted`, `--data-blue-color-emphasis`, …), so the
+  component follows the light and dark themes.
+- **Tests.** `widget/tests/component-renderer.test.js` renders all 10 example specs
+  against a fake `/api/v3` (`widget/tests/fixtures/component-api.js`) and covers the
+  states above. CI runs every widget test (`node --test "widget/tests/*.test.js"`).
+- **Test page.** `widget/test-pages/components.html` shows the 10 examples with the
+  same fake API, with switches for the dark theme, a 403 from OpenProject and a slow
+  network. Serve the repository root (`python3 -m http.server 8765`) and open
+  `http://localhost:8765/widget/test-pages/components.html`.
+
+Placing components in page slots is T6.8; previewing them in the chat is T6.9.
+
 ## Diff store (T3.4)
 
 Persists approved diffs as versions and exposes the history. Every endpoint

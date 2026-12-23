@@ -277,7 +277,7 @@ The widget needs to draw any valid spec without code written for that component.
 
 ### Definition of Done
 
-- [ ] All 10 example specs render in the test page
+- [x] All 10 example specs render in the test page
 - [ ] Widget tests pass in CI
 
 ### Acceptance Criteria

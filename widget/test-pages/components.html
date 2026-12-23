@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<!--
+  Adaptive UI for OpenProject
+  Copyright (C) 2026 the Adaptive UI Team
+
+  This program is free software; you can redistribute it and/or modify it under
+  the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
+-->
+<html lang="en" data-color-mode="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Component renderer test page (T6.7)</title>
+  <link rel="stylesheet" href="../component-renderer.css">
+  <style>
+    /* A subset of the Primer tokens OpenProject defines, so the page shows the
+     * components as they look in OpenProject's light and dark themes. */
+    [data-color-mode="light"] {
+      --bgColor-default: #ffffff;
+      --bgColor-muted: #f6f8fa;
+      --fgColor-default: #1f2328;
+      --fgColor-muted: #59636e;
+      --fgColor-accent: #0969da;
+      --fgColor-danger: #d1242f;
+      --bgColor-danger-muted: #ffebe9;
+      --borderColor-default: #d1d9e0;
+      --borderColor-muted: #d1d9e0b3;
+      --borderColor-danger-muted: #ff818266;
+      --data-blue-color-emphasis: #006edb;
+      --data-green-color-emphasis: #30a147;
+      --data-orange-color-emphasis: #eb670f;
+      --data-purple-color-emphasis: #894ceb;
+    }
+
+    [data-color-mode="dark"] {
+      --bgColor-default: #0d1117;
+      --bgColor-muted: #151b23;
+      --fgColor-default: #f0f6fc;
+      --fgColor-muted: #9198a1;
+      --fgColor-accent: #4493f8;
+      --fgColor-danger: #f85149;
+      --bgColor-danger-muted: #f851491a;
+      --borderColor-default: #3d444d;
+      --borderColor-muted: #3d444db3;
+      --borderColor-danger-muted: #f8514966;
+      --button-default-bgColor-rest: #212830;
+      --button-default-fgColor-rest: #f0f6fc;
+      --button-default-borderColor-rest: #3d444d;
+      --data-blue-color-emphasis: #0576ff;
+      --data-green-color-emphasis: #2f6f37;
+      --data-orange-color-emphasis: #984b10;
+      --data-purple-color-emphasis: #975bf1;
+      color-scheme: dark;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      background: var(--bgColor-muted);
+      color: var(--fgColor-default);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+      font-size: 14px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: 20px;
+    }
+
+    .summary {
+      margin: 0 0 16px;
+      color: var(--fgColor-muted);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+
+    .spec-label {
+      margin: 0 0 4px;
+      color: var(--fgColor-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Component renderer test page</h1>
+  <p class="summary" id="summary">Loading the example specs…</p>
+  <div class="controls">
+    <label><input type="checkbox" id="dark"> Dark theme</label>
+    <label><input type="checkbox" id="forbidden"> OpenProject answers 403</label>
+    <label><input type="checkbox" id="slow"> Slow network</label>
+    <button type="button" id="reload">Reload all</button>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <script src="../tests/fixtures/component-api.js"></script>
+  <script src="../component-renderer.js"></script>
+  <script>
+    "use strict";
+
+    // T6.1's 10 example specs; serve the repository root to load them, e.g.
+    //   python3 -m http.server 8765   then open
+    //   http://localhost:8765/widget/test-pages/components.html
+    const EXAMPLES = [
+      "hours-by-project",
+      "milestones-due",
+      "my-open-tasks",
+      "open-bugs-board",
+      "open-versions",
+      "overdue-card",
+      "project-team",
+      "status-pie",
+      "upcoming-meetings",
+      "week-time-entries",
+    ];
+    const EXAMPLES_URL = "../../adaptive_ui_service/schemas/component_examples/";
+
+    const grid = document.getElementById("grid");
+    const summary = document.getElementById("summary");
+    const handles = [];
+
+    function currentFetch() {
+      return AdaptiveComponentFixtures.fakeFetch({
+        status: document.getElementById("forbidden").checked ? 403 : null,
+        delay: document.getElementById("slow").checked ? 1500 : 0,
+      });
+    }
+
+    // Each component reads through this, so a switch applies on the next refresh.
+    function fetchViaSwitches(url, init) {
+      return currentFetch()(url, init);
+    }
+
+    async function reportStates() {
+      await Promise.all(handles.map((handle) => handle.ready));
+      const counts = {};
+      handles.forEach((handle) => {
+        counts[handle.state] = (counts[handle.state] ?? 0) + 1;
+      });
+      summary.textContent = `${handles.length} example specs: ` +
+        Object.entries(counts).map(([state, count]) => `${count} ${state}`).join(", ") + ".";
+      document.body.dataset.states = JSON.stringify(counts);
+    }
+
+    async function start() {
+      const specs = await Promise.all(
+        EXAMPLES.map((name) => fetch(`${EXAMPLES_URL}${name}.json`).then((response) => response.json()))
+      );
+      specs.forEach((spec) => {
+        const cell = document.createElement("div");
+        const label = document.createElement("p");
+        label.className = "spec-label";
+        label.textContent = `${spec.id} · ${spec.block} · ${spec.page}/${spec.slot}`;
+        const mount = document.createElement("div");
+        cell.append(label, mount);
+        grid.append(cell);
+        handles.push(AdaptiveComponentRenderer.render(mount, spec, { projectId: 7, fetch: fetchViaSwitches }));
+      });
+      await reportStates();
+    }
+
+    function reloadAll() {
+      handles.forEach((handle) => {
+        handle.ready = handle.refresh();
+      });
+      reportStates();
+    }
+
+    document.getElementById("dark").addEventListener("change", (event) => {
+      document.documentElement.dataset.colorMode = event.target.checked ? "dark" : "light";
+    });
+    document.getElementById("forbidden").addEventListener("change", reloadAll);
+    document.getElementById("reload").addEventListener("click", reloadAll);
+
+    start().catch((error) => {
+      summary.textContent = `Could not load the example specs (${error.message}). Serve the repository root over HTTP.`;
+    });
+  </script>
+</body>
+</html>
