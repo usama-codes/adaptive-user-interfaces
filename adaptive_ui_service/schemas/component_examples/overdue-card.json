@@ -28,7 +28,7 @@
         "field": "dueDate",
         "operator": "<t-",
         "values": [
-          "0"
+          "1"
         ]
       }
     ],
