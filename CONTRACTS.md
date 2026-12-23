@@ -85,7 +85,8 @@ logged.
   "status": "ok | proposed | fallback | rejected",
   "intent": {},
   "capability": null,
-  "message": "..."
+  "message": "...",
+  "proposal_id": null
 }
 ```
 

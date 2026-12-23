@@ -9,9 +9,11 @@ from collections.abc import AsyncIterator
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from adaptive_ui_service.app.core.config import settings
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.models.capability import Capability
 from adaptive_ui_service.app.services import fast_path_service, option_catalogue
+from adaptive_ui_service.app.services.component_library_service import ComponentLibrary
 
 
 def get_retrieval_service(request: Request) -> fast_path_service.Retriever:
@@ -32,6 +34,15 @@ def get_option_catalogue(request: Request) -> option_catalogue.CatalogueService:
         service = option_catalogue.CatalogueService(option_catalogue.load_snapshot())
         request.app.state.option_catalogue = service
     return service
+
+
+def get_component_library(request: Request) -> ComponentLibrary:
+    retrieval_service = getattr(request.app.state, "retrieval_service", None)
+    return ComponentLibrary(
+        retrieval_service if hasattr(retrieval_service, "embed") else None,
+        settings.embedding_model_name,
+        settings.fast_path_threshold,
+    )
 
 
 def get_openproject_client(request: Request) -> OpenProjectClient:

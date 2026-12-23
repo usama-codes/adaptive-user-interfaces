@@ -446,6 +446,53 @@ model, up to `SLOW_PATH_MAX_RETRIES` times. A permission error ends it at once.
 **`proposed`** carries `capability` and `ui_change` (an `add_component` change) like `ok`,
 but `version_id` is `null`: nothing is stored or placed until the user accepts it. The
 widget names the component and says it can't add it yet; T6.9 shows the preview.
+`proposal_id` names the proposal for `POST /components/accept`; it is `null` in every
+other reply.
+
+### `POST /components/accept` (T6.3)
+
+Adds a proposed component. The body is `{"session_id": "...", "proposal_id": "..."}`; the
+spec is the one the service kept, so a client can't send its own.
+
+- The permission gate runs again, then the component is stored like any other change
+  (T6.5) and goes into the user's library.
+- The response has the same shape as `POST /intent`: `ok` with the `version_id`, or
+  `rejected` with the missing permissions and nothing stored.
+- `404 PROPOSAL_NOT_FOUND`: another session's proposal, one already accepted, or one no
+  longer kept. A session keeps its newest 20 in memory, so they end with the session or
+  a restart.
+- `409 DIFF_WRITE_CONFLICT`: the proposal is kept, so the same call can be sent again.
+- `422 PROJECT_REQUIRED`: a component for the project overview without a project.
+
+### Component library (T6.3)
+
+`library_components` holds, per user, each accepted spec with its request text, the page
+the user was on and the text's embedding (same model as the manifest index). Accepting
+the same request from the same page again replaces the entry. Undo keeps it.
+
+`POST /intent` searches the user's own entries, the newest 200, before any language-model
+call. **No query reads another user's entries.** An entry is a hit when:
+
+1. **The words that matter are the same** (`component_library_service.meaning`): filler,
+   plurals and word order are ignored; numbers, "my", "all" and "not" are not. The
+   threshold can't do this alone: "the 5 newest bugs" and "the 10 newest bugs" score
+   0.96, and "assigned to me" and "not assigned to me" 0.91.
+2. **The text is identical, or scores at least `FAST_PATH_THRESHOLD`.**
+3. **It still means the same here and now.** Not when it was placed on the page the user
+   was on and they are now on another; not when it needs a project and there is none; and
+   a spec with fixed dates ("before Friday") only on the day it was accepted.
+
+A direct match with a higher score wins. A hit is checked again:
+
+| Check on reuse | Result |
+|---|---|
+| Passes | `ok`: stored at once, since the user accepted it before |
+| The user may no longer read the data | `rejected`, naming the missing permissions |
+| This project lacks a value it uses | generated again |
+
+A `current_project` spec reads the project the user is in now. A database error is logged
+as `library_unavailable` and counts as no hit. `library_hit` and `library_ms` are in the
+`intent_pipeline_completed` log.
 
 ### Slow path (T3.8)
 
@@ -515,7 +562,7 @@ when no provider is configured), `DIFF_WRITE_CONFLICT`
 (`409`, another change for the same project was stored at the same time; retry),
 and `INTERNAL_ERROR` (`500`).
 Per-stage latencies (`session_ms`, `normalize_ms`, `governance_ms`,
-`permissions_ms`, `route_ms`, `slow_path_ms`, `generation_ms`, `catalogue_ms`, `store_ms`,
+`permissions_ms`, `route_ms`, `slow_path_ms`, `generation_ms`, `library_ms`, `catalogue_ms`, `store_ms`,
 `total_ms`), the stored
 `version_id`, the providers that answered (`llm_providers`, one per model call) and
 the retries they took (`llm_retries`) are logged via `loguru` in

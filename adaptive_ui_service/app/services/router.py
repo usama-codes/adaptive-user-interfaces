@@ -48,6 +48,7 @@ if TYPE_CHECKING:
     )
 
 COMPONENT_PROPOSED = 'I can add "{title}", a {block} for {page}.'
+COMPONENT_ADDED = 'Added "{title}", a {block} for {page}.'
 # Below this retrieval score a suggestion is more likely to confuse than help.
 SUGGESTION_MIN_SCORE = 0.6
 # "compose": the request needs several changes, which only the slow path builds.
@@ -205,6 +206,8 @@ def route_component(
     outcome: GenerationOutcome,
     permission_set: PermissionSet,
     access: ProjectAccess,
+    *,
+    accepted: bool = False,
 ) -> RouteDecision:
     """Turn a generation outcome into a reply. A spec goes through every governance
     gate again, so none reaches the widget without passing them."""
@@ -217,15 +220,42 @@ def route_component(
             message=outcome.message or FALLBACK_MESSAGE,
             slow_path_allowed=False,
         )
-    verdict = govern(outcome.capability, permission_set, access)
+    return approve_component(
+        intent, outcome.capability, permission_set, access, accepted=accepted
+    )
+
+
+def component_intent(page: str, confidence: float) -> dict:
+    """The intent of a component that needed no normalization."""
+    return {
+        "action": CREATE_COMPONENT,
+        "target_capability_id": None,
+        "destination": None,
+        "confidence": round(min(max(confidence, 0.0), 1.0), 4),
+        "clarification_question": None,
+        "page": page,
+    }
+
+
+def approve_component(
+    intent: dict,
+    capability: Capability,
+    permission_set: PermissionSet,
+    access: ProjectAccess,
+    *,
+    accepted: bool,
+) -> RouteDecision:
+    """Check a component and offer it, or apply it once the user has accepted it."""
+    verdict = govern(capability, permission_set, access)
     if not verdict.approved:
         return _rejected(intent, verdict.message)
-    spec = outcome.capability.ui_change["value"]
+    spec = capability.ui_change["value"]
+    message = COMPONENT_ADDED if accepted else COMPONENT_PROPOSED
     return RouteDecision(
-        status="proposed",
-        intent={**intent, "action": "create_component", "page": spec["page"]},
-        capability=outcome.capability,
-        message=COMPONENT_PROPOSED.format(
+        status="ok" if accepted else "proposed",
+        intent={**intent, "action": CREATE_COMPONENT, "page": spec["page"]},
+        capability=capability,
+        message=message.format(
             title=spec["title"], block=spec["block"], page=PAGE_NAMES[spec["page"]]
         ),
     )
