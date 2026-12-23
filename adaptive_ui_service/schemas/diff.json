@@ -323,13 +323,25 @@
             "properties": {
               "target": {
                 "$ref": "#/$defs/component_id"
+              },
+              "value": {
+                "description": "The page the component is on; ids are unique per page.",
+                "enum": [
+                  "work_packages",
+                  "work_package",
+                  "boards",
+                  "gantt",
+                  "calendar",
+                  "project_overview",
+                  "my_page",
+                  "time_tracking",
+                  "meetings"
+                ]
               }
             },
-            "not": {
-              "required": [
-                "value"
-              ]
-            }
+            "required": [
+              "value"
+            ]
           }
         },
         {
