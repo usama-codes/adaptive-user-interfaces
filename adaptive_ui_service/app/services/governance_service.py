@@ -20,12 +20,20 @@ from referencing import Registry, Resource
 from adaptive_ui_service.app.models import component_spec
 from adaptive_ui_service.app.models.capability import Capability
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
-from adaptive_ui_service.app.services.permissions_service import PermissionSet
+from adaptive_ui_service.app.services.data_sources import Violation, spec_violation
+from adaptive_ui_service.app.services.permissions_service import (
+    PermissionSet,
+    ProjectAccess,
+)
 
 SCHEMA_PATH = Path(__file__).parents[2] / "schemas" / "diff.json"
 
 APPROVED_MESSAGE = "Proposed action approved."
 PERMISSION_REJECTED_MESSAGE = "You do not have permission to perform this action."
+PROJECT_REJECTED_MESSAGE = (
+    "You can only show data from projects you are a member of, so I didn't make this "
+    "component."
+)
 
 SUPPORTED_ACTIONS = frozenset(
     {
@@ -139,9 +147,12 @@ def validate_component_spec(spec: Any) -> GateResult:
     return GateResult(passed=True, reason="Spec matches the component schema.")
 
 
+def _steps(diff: dict) -> list[dict]:
+    return diff["value"] if diff.get("action") == COMPOSITE_ACTION else [diff]
+
+
 def _component_id_mismatch(diff: dict) -> str | None:
-    steps = diff["value"] if diff.get("action") == COMPOSITE_ACTION else [diff]
-    for step in steps:
+    for step in _steps(diff):
         if (
             step.get("action") == "add_component"
             and step["target"] != step["value"]["id"]
@@ -290,10 +301,44 @@ def check_permissions(
     return GateResult(passed=True, reason="User holds the required permissions.")
 
 
-def govern(proposal: Capability, permission_set: PermissionSet) -> GovernanceDecision:
+def check_component_permissions(spec: dict, access: ProjectAccess) -> GateResult:
+    """Gate 3 for a schema-valid spec: the user may read everything it asks for.
+
+    The spec is refused as a whole and never changed.
+    """
+    violation = spec_violation(spec, access)
+    if violation:
+        return GateResult(passed=False, reason=violation.reason)
+    return GateResult(passed=True, reason="User may read everything the spec asks for.")
+
+
+def _violation_message(violation: Violation) -> str:
+    if violation.missing:
+        return permission_rejected_message(violation.missing)
+    return PROJECT_REJECTED_MESSAGE
+
+
+def _component_violation(diff: dict, access: ProjectAccess | None) -> Violation | None:
+    for step in _steps(diff):
+        if step["action"] != "add_component":
+            continue
+        if access is None:
+            return Violation("Component refused: project access was not provided.")
+        violation = spec_violation(step["value"], access)
+        if violation:
+            return violation
+    return None
+
+
+def govern(
+    proposal: Capability,
+    permission_set: PermissionSet,
+    project_access: ProjectAccess | None = None,
+) -> GovernanceDecision:
     """Run the schema, safety and permission gates, stopping at the first failure.
 
-    A rejection is logged and has no other side effect.
+    A change that adds a component needs ``project_access`` and is refused without
+    it. A rejection is logged and has no other side effect.
     """
     project_scope = (
         {permission_set.project_id} if permission_set.project_id > 0 else None
@@ -324,6 +369,15 @@ def govern(proposal: Capability, permission_set: PermissionSet) -> GovernanceDec
             message=permission_rejected_message(
                 missing_permissions(proposal.required_permissions, permission_set)
             ),
+        )
+
+    violation = _component_violation(proposal.ui_change, project_access)
+    if violation:
+        return _reject(
+            proposal,
+            permission_set,
+            reason=violation.reason,
+            message=_violation_message(violation),
         )
 
     return GovernanceDecision(

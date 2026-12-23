@@ -6,7 +6,7 @@
 
 import asyncio
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 
@@ -23,6 +23,19 @@ class PermissionSet:
     user_id: int
     project_id: int
     permissions: list[str]
+
+
+@dataclass(frozen=True)
+class ProjectAccess:
+    """The user's permissions in every project they are a member of (T6.4).
+
+    ``project_id`` is the project the request is made in, if any.
+    """
+
+    user_id: int
+    project_id: int | None
+    permissions_by_project: dict[int, frozenset[str]]
+    project_names: dict[int, str] = field(default_factory=dict)
 
 
 def _extract_project_id(href: str) -> int:
@@ -42,7 +55,10 @@ async def get_user_memberships(
     user_id: int, client: OpenProjectClient
 ) -> list[Membership]:
     filters = json.dumps([{"principal": {"operator": "=", "values": [str(user_id)]}}])
-    data = await client.get("/api/v3/memberships", params={"filters": filters})
+    # Without a page size, projects past the first page look like non-memberships.
+    data = await client.get(
+        "/api/v3/memberships", params={"filters": filters, "pageSize": "-1"}
+    )
 
     elements = data.get("_embedded", {}).get("elements", [])
     memberships = []
@@ -123,3 +139,35 @@ async def resolve_permissions(
         return PermissionSet(user_id=user_id, project_id=0, permissions=[])
 
     return await _permission_set_for(user_id, memberships[0], client)
+
+
+async def resolve_project_access(
+    user_id: int,
+    project_id: int | None,
+    client: OpenProjectClient,
+) -> ProjectAccess:
+    """Resolve the user's permissions in all their projects."""
+    memberships = await get_user_memberships(user_id, client)
+    role_ids = sorted({role for item in memberships for role in item.role_ids})
+    role_permissions = dict(
+        zip(
+            role_ids,
+            await asyncio.gather(
+                *[get_role_permissions(role_id, client) for role_id in role_ids]
+            ),
+            strict=True,
+        )
+    )
+    return ProjectAccess(
+        user_id=user_id,
+        project_id=project_id,
+        permissions_by_project={
+            item.project_id: frozenset(
+                permission
+                for role_id in item.role_ids
+                for permission in role_permissions[role_id]
+            )
+            for item in memberships
+        },
+        project_names={item.project_id: item.project_name for item in memberships},
+    )

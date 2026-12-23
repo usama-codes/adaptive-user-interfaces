@@ -103,7 +103,7 @@ CUSTOM_FIELD_PATTERN = "^customField[1-9][0-9]{0,5}$"
 class Source:
     """A data source a spec may read. Names are /api/v3 attribute names.
 
-    T6.4 maps each source and field to its endpoint and permissions.
+    ``services/data_sources.py`` (T6.4) maps each to its endpoint and permissions.
     """
 
     fields: dict[str, str]
@@ -141,6 +141,10 @@ SOURCES: dict[str, Source] = {
             "estimatedTime": "duration",
             "remainingTime": "duration",
             "spentTime": "duration",
+            # Formatted by OpenProject ("10.00 €"), so they cannot be summed.
+            "laborCosts": "text",
+            "materialCosts": "text",
+            "overallCosts": "text",
             "createdAt": "datetime",
             "updatedAt": "datetime",
         },
