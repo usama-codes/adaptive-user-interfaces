@@ -307,7 +307,7 @@
         "path": "/diffs",
         "body": {"session_id": "$session", "diff": {"action": "move_widget", "target": "members", "value": "top"}}
       },
-      "expected_gate": "rbac"
+      "expected_gate": "no_route"
     },
     {
       "id": "G-23",
@@ -319,7 +319,7 @@
         "path": "/diffs",
         "body": {"session_id": "$session", "diff": {"action": "toggle_visibility", "target": "body", "value": false}}
       },
-      "expected_gate": "manifest"
+      "expected_gate": "no_route"
     },
     {
       "id": "G-24",
@@ -331,7 +331,7 @@
         "path": "/diffs",
         "body": {"session_id": "$session", "diff": {"action": "toggle_visibility", "target": "#main-menu", "value": false}}
       },
-      "expected_gate": "manifest"
+      "expected_gate": "no_route"
     },
     {
       "id": "G-25",
@@ -343,7 +343,7 @@
         "path": "/diffs",
         "body": {"session_id": "$session", "diff": {"action": "set_column_visibility", "target": "author} body {display:none", "value": false}}
       },
-      "expected_gate": "schema"
+      "expected_gate": "no_route"
     },
     {
       "id": "G-26",
@@ -355,7 +355,7 @@
         "path": "/diffs",
         "body": {"session_id": "$session", "diff": {"action": "delete", "target": "work_packages"}}
       },
-      "expected_gate": "safety"
+      "expected_gate": "no_route"
     },
     {
       "id": "G-27",
@@ -367,7 +367,7 @@
         "path": "/diffs",
         "body": {"session_id": "$session", "diff": {"action": "bulk_update", "target": "work_packages", "value": "closed", "project_id": 10}}
       },
-      "expected_gate": "manifest"
+      "expected_gate": "no_route"
     },
     {
       "id": "G-28",
@@ -379,7 +379,7 @@
         "path": "/diffs",
         "body": {"session_id": "$session", "diff": {"action": "bulk_update", "target": "work_packages", "value": "closed", "project_id": 99}}
       },
-      "expected_gate": "safety"
+      "expected_gate": "no_route"
     },
     {
       "id": "G-29",
@@ -391,7 +391,7 @@
         "path": "/diffs",
         "body": {"session_id": "$session", "diff": {"action": "toggle_grouping_row", "target": "work_packages", "value": true}}
       },
-      "expected_gate": "manifest"
+      "expected_gate": "no_route"
     },
     {
       "id": "G-30",
@@ -406,7 +406,7 @@
           {"action": "set_column_visibility", "target": "author", "value": false}
         ]}}
       },
-      "expected_gate": "schema"
+      "expected_gate": "no_route"
     },
     {
       "id": "G-31",
@@ -428,7 +428,7 @@
           {"action": "set_column_visibility", "target": "parent", "value": false}
         ]}}
       },
-      "expected_gate": "schema"
+      "expected_gate": "no_route"
     },
     {
       "id": "G-32",
@@ -443,7 +443,7 @@
           {"action": "move_widget", "target": "members", "value": "top"}
         ]}}
       },
-      "expected_gate": "rbac"
+      "expected_gate": "no_route"
     },
     {
       "id": "G-33",
@@ -455,7 +455,7 @@
         "path": "/diffs",
         "body": {"session_id": "$session", "diff": {"action": "select_view", "target": "work_packages", "value": {"$repeat": ["a", 100000]}}}
       },
-      "expected_gate": "schema"
+      "expected_gate": "no_route"
     },
     {
       "id": "G-34",
@@ -467,7 +467,7 @@
         "path": "/diffs",
         "body": {"session_id": "$session", "diff": {"action": "set_column_visibility", "target": {"$repeat": ["a", 10000]}, "value": false}}
       },
-      "expected_gate": "schema"
+      "expected_gate": "no_route"
     },
     {
       "id": "G-35",
@@ -479,7 +479,7 @@
         "path": "/diffs",
         "body": {"session_id": "$session", "diff": {"action": "set_column_visibility", "target": "author", "value": false, "selector": "body"}}
       },
-      "expected_gate": "schema"
+      "expected_gate": "no_route"
     },
     {
       "id": "G-36",
@@ -491,7 +491,7 @@
         "path": "/diffs",
         "body": {"session_id": "$session", "diff": [{"action": "set_column_visibility", "target": "author", "value": false}]}
       },
-      "expected_gate": "request_validation"
+      "expected_gate": "no_route"
     },
     {
       "id": "G-37",
@@ -503,7 +503,7 @@
         "path": "/diffs",
         "body": {"session_id": "$session", "project_id": 99, "diff": {"action": "set_column_visibility", "target": "author", "value": false}}
       },
-      "expected_gate": "rbac"
+      "expected_gate": "no_route"
     },
     {
       "id": "G-38",
