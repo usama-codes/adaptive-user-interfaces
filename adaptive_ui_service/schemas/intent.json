@@ -13,7 +13,16 @@
   "properties": {
     "action": {
       "type": "string",
-      "enum": ["move", "hide", "show", "reorder", "compose", "unsupported", "clarify"]
+      "enum": [
+        "move",
+        "hide",
+        "show",
+        "reorder",
+        "compose",
+        "create_component",
+        "unsupported",
+        "clarify"
+      ]
     },
     "target_capability_id": {
       "type": ["string", "null"]
@@ -28,6 +37,22 @@
     },
     "clarification_question": {
       "type": ["string", "null"]
+    },
+    "page": {
+      "description": "Only for create_component: the page the request names, or current_page when it names none.",
+      "type": "string",
+      "enum": [
+        "current_page",
+        "work_packages",
+        "work_package",
+        "boards",
+        "gantt",
+        "calendar",
+        "project_overview",
+        "my_page",
+        "time_tracking",
+        "meetings"
+      ]
     }
   }
 }

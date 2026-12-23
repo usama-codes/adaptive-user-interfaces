@@ -231,12 +231,16 @@ Request body:
 {
   "session_id": "2c8d1b5c-44c0-4a8e-9b7a-7d1c6a0d3f12",
   "raw_text": "Hide the assignee column",
-  "project_id": 10
+  "project_id": 10,
+  "page": "work_packages"
 }
 ```
 
 `project_id` is optional; when omitted, the endpoint falls back to the session's
 `project_id` or the user's first OpenProject project membership.
+
+`page` is optional: the page the user is on, one of the nine pages of the component spec.
+Only requests for new components use it (see "Requests for new components").
 
 Permissions are read with the service account token (`OPENPROJECT_API_TOKEN`),
 filtered to the session's `user_id`. A Bearer token given to `POST /session` is
@@ -373,6 +377,35 @@ It goes through the three gates like any proposal, so one step that fails the sc
 safety or RBAC gate rejects the whole change and nothing is stored. An approved
 composite is stored as **one** version, so one Undo reverts all of it. The response's
 `intent.action` is `"compose"`.
+
+### Requests for new components (T6.6)
+
+When the user asks for something new that shows data ("a card with my overdue tasks on
+My Page"), the normalized intent is:
+
+```json
+{
+  "action": "create_component",
+  "target_capability_id": null,
+  "destination": null,
+  "confidence": 0.95,
+  "clarification_question": null,
+  "page": "my_page"
+}
+```
+
+- `page` is the page the request names, or else the request body's `page`. When neither
+  is known the key is left out. No other intent has it.
+- A page the model inferred from the data ("the meetings I'm invited to") is ignored: it
+  counts only when the request also mentions a place, such as "page", "overview" or "under
+  the calendar" (`normalization_service.names_a_place`).
+- Changes to existing UI, and creating project data, are never `create_component`.
+- Until T6.2 generates components, the request then goes to the slow path like one no
+  capability covers.
+- A confident direct match, and a request that names several changes, skip
+  normalization, so they never get this intent. T6.2 has to recognise those itself;
+  `skips_normalization` in `docs/evaluation/normalization-results.json` lists the ones in
+  the generation corpus.
 
 ### Slow path (T3.8)
 

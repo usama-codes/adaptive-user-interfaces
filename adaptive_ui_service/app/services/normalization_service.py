@@ -5,6 +5,7 @@
 # the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
 
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -16,6 +17,7 @@ from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field
 
 from adaptive_ui_service.app.core import config, exceptions
+from adaptive_ui_service.app.models.component_spec import PAGES
 from adaptive_ui_service.app.prompts.intent_extraction import SYSTEM_PROMPT
 from adaptive_ui_service.app.services import llm_providers
 
@@ -24,18 +26,38 @@ TOOL_NAME = "normalize_intent"
 FALLBACK_MESSAGE = "I couldn't understand that request. Try rephrasing."
 BUSY_MESSAGE = "The assistant is busy right now. Try again in a moment."
 EXECUTABLE_ACTIONS = frozenset({"move", "hide", "show", "reorder"})
+CREATE_COMPONENT = "create_component"
+# What the model answers when the request names no page.
+CURRENT_PAGE = "current_page"
+# The model tends to infer a page from the data ("the meetings I'm invited to"), so
+# its page counts only when the request also mentions a place.
+_NAMES_A_PLACE = re.compile(
+    r"\b(pages?|overview|dashboard|home|homepage|screen)\b"
+    r"|\b(on|onto|to|in|under|below|beneath|above|beside|next to)"
+    r" ((the|my|our|this) )?(project )?"
+    r"(boards?|gantt|calendar|meetings?|time tracking|work packages?)\b",
+    re.IGNORECASE,
+)
 
 
 class Intent(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     action: Literal[
-        "move", "hide", "show", "reorder", "compose", "unsupported", "clarify"
+        "move",
+        "hide",
+        "show",
+        "reorder",
+        "compose",
+        "create_component",
+        "unsupported",
+        "clarify",
     ]
     target_capability_id: str | None
     destination: str | None
     confidence: float = Field(ge=0, le=1)
     clarification_question: str | None
+    page: str | None = None
 
 
 @lru_cache(maxsize=1)
@@ -68,6 +90,12 @@ def _reject_invalid_json_constant(value: str) -> None:
 NULLABLE_FIELDS = ("target_capability_id", "destination", "clarification_question")
 
 
+def _is_blank(value: object) -> bool:
+    return value is None or (
+        isinstance(value, str) and value.strip().lower() in ("", "null")
+    )
+
+
 def _parse_and_validate_arguments(
     arguments: str,
     validator: Draft202012Validator,
@@ -77,8 +105,10 @@ def _parse_and_validate_arguments(
         # Models sometimes write a null field as the string "null".
         for field in NULLABLE_FIELDS:
             value = parsed.get(field)
-            if isinstance(value, str) and value.strip().lower() in ("", "null"):
+            if field in parsed and _is_blank(value):
                 parsed[field] = None
+        if "page" in parsed and _is_blank(parsed["page"]):
+            del parsed["page"]
     validator.validate(parsed)
     return parsed
 
@@ -207,13 +237,20 @@ def _has_text(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+def names_a_place(text: str) -> bool:
+    return _NAMES_A_PLACE.search(text) is not None
+
+
 def _resolve_intent(
     intent: dict,
+    raw_text: str,
     capability_ids: set[str],
     destinations: set[str],
     confidence_threshold: float,
+    current_page: str | None,
 ) -> dict:
     action = intent["action"]
+    named_page = intent.pop("page", None)
 
     if float(intent["confidence"]) < confidence_threshold:
         return _fallback_intent(
@@ -227,6 +264,17 @@ def _resolve_intent(
             intent, "intent_unresolvable_fallback", action="unsupported"
         )
 
+    if action == CREATE_COMPONENT:
+        component_intent = {
+            **intent,
+            "target_capability_id": None,
+            "destination": None,
+            "clarification_question": None,
+        }
+        named = named_page not in (None, CURRENT_PAGE) and names_a_place(raw_text)
+        page = named_page if named else current_page
+        return {**component_intent, "page": page} if page else component_intent
+
     if action == "clarify" and not _has_text(intent.get("clarification_question")):
         return _fallback_intent(intent, "intent_unresolvable_fallback")
 
@@ -239,11 +287,20 @@ def _resolve_intent(
     return intent
 
 
-async def normalize_intent(raw_text: str, user_context: dict) -> dict:
+async def normalize_intent(
+    raw_text: str, user_context: dict, current_page: str | None = None
+) -> dict:
+    """The canonical intent of a request.
+
+    A `create_component` intent has the `page` the component is for: the one the
+    request names, or else `current_page`. Without either it has no `page`.
+    """
     if not raw_text.strip():
         raise exceptions.IntentValidationError("raw_text must not be empty")
     if not isinstance(user_context, dict):
         raise exceptions.IntentValidationError("user_context must be an object")
+    if current_page is not None and current_page not in PAGES:
+        raise exceptions.IntentValidationError("current_page is not a known page")
 
     capability_ids = _context_values(user_context, "capabilities")
     destinations = _context_values(user_context, "destinations")
@@ -296,9 +353,11 @@ async def normalize_intent(raw_text: str, user_context: dict) -> dict:
 
         return _resolve_intent(
             intent=intent,
+            raw_text=raw_text,
             capability_ids=capability_ids,
             destinations=destinations,
             confidence_threshold=settings.intent_confidence_threshold,
+            current_page=current_page,
         )
 
     raise llm_providers.LlmUnavailableError(

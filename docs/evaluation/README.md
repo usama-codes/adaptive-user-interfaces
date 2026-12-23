@@ -544,6 +544,46 @@ needs; it was turned on for the check and off again. Without it every calendar
 request is refused for the missing "View calendar" permission. Not yet checked
 on the VM.
 
+## Requests for new components (T6.6)
+
+[`generation_cases.json`](generation_cases.json) holds 32 requests for new components,
+for T6.2's evaluation. Each has the user's page, the page the component belongs on, the
+expected block and source, and whether the role is refused. Every page has an allowed
+and a refused case, and a test checks each `refused` label against the T6.4 gate. The
+file also holds 12 `change_requests`: near misses that must not become a component.
+
+`scripts.benchmark_normalization` sends these, the 60 pipeline cases and the 12
+composites to the language model and checks the intent. Run on 2026-12-23,
+`gemini-3.5-flash-lite` only, `GEMINI_REASONING_EFFORT=low`, 4 s between requests; full
+output in [`normalization-results.json`](normalization-results.json).
+
+| Requests | Expected | Result |
+|---|---|---:|
+| 32 new components | `create_component` with the right page | **30 / 32** |
+| 12 near misses | anything else | **12 / 12** |
+| 60 pipeline cases | anything else | 59 / 60 |
+| 12 composites | anything else | **12 / 12** |
+
+- **Missed:** N-24 (a board "grouped by priority") and N-28 ("a list of the tasks
+  assigned to me") came back as `compose`.
+- **C-045**, "Create a burndown chart from sprint data", came back as
+  `create_component`. It does ask for something new, but no source has sprint data, so
+  T6.2 must still refuse it. No request to change existing UI was misrouted.
+- The prompt was tuned on this corpus. On 18 other requests, written before the final
+  wording and not used to tune it, 17 were right; "Make me a board of features by
+  assignee" came back as `compose`.
+
+**For T6.2:** five of the 32 never reach normalization in the pipeline. N-09, N-10, N-24
+and N-26 look like several changes (a comma or "and"), and N-20 matches
+`column_show_labor_costs` directly. Generation has to catch these before those two
+shortcuts.
+
+**Full pipeline:** 58 / 60, with no permission violations. The two misses, C-016 and
+C-028, ask for the Story Points column, which this OpenProject instance does not have;
+`develop` gives the same reply. The instance has no Reader user either, so the 10
+restricted cases ran as a stand-in viewer with the corpus's two permissions.
+`pipeline-results.json` still holds the earlier 60 / 60 run.
+
 ## How to run
 
 ### 1. Start the stack
@@ -634,3 +674,13 @@ DATABASE_URL=postgresql+asyncpg://adaptive_ui:adaptive_ui@localhost:5433/adaptiv
 
 It prints one row per signal type and a total, and writes the full report (also
 per capability) as JSON.
+
+### 8. Requests for new components
+
+Needs only the index and a model key; nothing is stored. It takes about 12 minutes, and
+`--ids N-01 X-05` runs only those cases:
+
+```bash
+GEMINI_MODEL=gemini-3.5-flash-lite LLM_PROVIDERS='[]' \
+  .venv/bin/python -m scripts.benchmark_normalization --delay 4
+```

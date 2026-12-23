@@ -827,6 +827,7 @@ def test_schema_file_is_loaded() -> None:
         "show",
         "reorder",
         "compose",
+        "create_component",
         "unsupported",
         "clarify",
     ]
@@ -1806,3 +1807,26 @@ def test_a_status_the_instance_lacks_is_named_instead_of_the_closest_change(
         "In progress, Closed."
     )
     assert stored_diffs == []
+
+
+# New components (T6.6)
+
+
+@respx.mock
+def test_a_request_for_a_new_component_is_recognised_and_stores_nothing(
+    pipeline_client, capabilities: list[Capability], stored_diffs: list[dict]
+) -> None:
+    client, store, retriever = pipeline_client
+    session = store.create_session(user_id=42, project_id=10)
+    retriever["results"] = [ScoredCapability(capability=capabilities[1], score=0.70)]
+    created = {**COMPOSE_INTENT, "action": "create_component"}
+    gemini = respx.post(GEMINI_URL).mock(return_value=_gemini_tool_response(created))
+    body = {"session_id": session.session_id, "raw_text": "add a card of overdue tasks"}
+
+    response = client.post("/intent", json={**body, "page": "my_page"})
+
+    assert response.json()["status"] == "fallback"
+    assert response.json()["intent"] == {**created, "page": "my_page"}
+    assert len(gemini.calls) == 1
+    assert stored_diffs == []
+    assert client.post("/intent", json={**body, "page": "wiki"}).status_code == 422

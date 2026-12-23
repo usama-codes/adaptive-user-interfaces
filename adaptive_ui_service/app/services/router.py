@@ -38,7 +38,10 @@ CLOSEST_SUGGESTION = (
 # Below this retrieval score a suggestion is more likely to confuse than help.
 SUGGESTION_MIN_SCORE = 0.6
 # "compose": the request needs several changes, which only the slow path builds.
-NON_EXECUTABLE_ACTIONS = frozenset({"clarify", "unsupported", "compose"})
+# "create_component": it asks for something new, which no capability provides.
+NON_EXECUTABLE_ACTIONS = frozenset(
+    {"clarify", "unsupported", "compose", "create_component"}
+)
 
 # Words that join several changes in one request. Such a request never skips
 # the model, so one confident match cannot take only part of it.
