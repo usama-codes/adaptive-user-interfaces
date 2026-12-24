@@ -18,6 +18,7 @@ from adaptive_ui_service.app.core.database import create_engine, create_sessionm
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.models.capability import load_manifest
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
+from adaptive_ui_service.app.routes.actions import router as actions_router
 from adaptive_ui_service.app.routes.components import router as components_router
 from adaptive_ui_service.app.routes.diffs import router as diffs_router
 from adaptive_ui_service.app.routes.health import router as health_router
@@ -89,6 +90,8 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.openproject_origin],
+        # Edits need the OpenProject login cookie (T7.4).
+        allow_credentials=True,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Content-Type", "Authorization"],
     )
@@ -103,6 +106,7 @@ def create_app() -> FastAPI:
     app.include_router(session_router)
     app.include_router(intent_router)
     app.include_router(components_router)
+    app.include_router(actions_router)
     app.include_router(diffs_router)
     app.include_router(suggestions_router)
 

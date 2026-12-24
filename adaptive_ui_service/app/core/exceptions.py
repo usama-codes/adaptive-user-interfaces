@@ -4,6 +4,8 @@
 # This program is free software; you can redistribute it and/or modify it under
 # the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
 
+from typing import Any
+
 from fastapi import HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -15,8 +17,11 @@ class APIError(Exception):
     error_code = "INTERNAL_ERROR"
     default_message = "An unexpected error occurred"
 
-    def __init__(self, message: str | None = None) -> None:
+    def __init__(
+        self, message: str | None = None, details: dict[str, Any] | None = None
+    ) -> None:
         super().__init__(message or self.default_message)
+        self.details = details
 
 
 class OpenProjectAuthError(APIError):
@@ -77,6 +82,75 @@ class VersionNotActiveError(APIError):
     )
 
 
+class UserSessionRequiredError(APIError):
+    status_code = 401
+    error_code = "USER_SESSION_REQUIRED"
+    default_message = "Log in to OpenProject again to make this edit"
+
+
+class ComponentNotFoundError(APIError):
+    status_code = 404
+    error_code = "COMPONENT_NOT_FOUND"
+    default_message = "That component is no longer on the page; reload it"
+
+
+class WorkPackageNotFoundError(APIError):
+    status_code = 404
+    error_code = "WORK_PACKAGE_NOT_FOUND"
+    default_message = "That work package is not one this component can edit"
+
+
+class ActionNotOfferedError(APIError):
+    status_code = 422
+    error_code = "ACTION_NOT_OFFERED"
+    default_message = "This component does not offer that edit"
+
+
+class ActionForbiddenError(APIError):
+    status_code = 403
+    error_code = "ACTION_FORBIDDEN"
+    default_message = "You do not have permission to make this edit"
+
+
+class EditConflictError(APIError):
+    status_code = 409
+    error_code = "EDIT_CONFLICT"
+    default_message = "Someone else changed this work package; nothing was changed"
+
+
+class EditRefusedError(APIError):
+    status_code = 422
+    error_code = "EDIT_REFUSED"
+    default_message = "OpenProject refused this edit"
+
+
+class EditUnconfirmedError(APIError):
+    status_code = 502
+    error_code = "EDIT_UNCONFIRMED"
+    default_message = (
+        "OpenProject did not answer, so the edit may or may not have been saved; "
+        "reload to check"
+    )
+
+
+class EditNotFoundError(APIError):
+    status_code = 404
+    error_code = "EDIT_NOT_FOUND"
+    default_message = "Edit not found"
+
+
+class EditNotReversibleError(APIError):
+    status_code = 422
+    error_code = "EDIT_NOT_REVERSIBLE"
+    default_message = "This edit can't be undone"
+
+
+class EditRateLimitError(APIError):
+    status_code = 429
+    error_code = "EDIT_RATE_LIMITED"
+    default_message = "Too many edits at once; wait a moment and try again"
+
+
 class IntentValidationError(APIError):
     status_code = 422
     error_code = "INTENT_VALIDATION_ERROR"
@@ -113,15 +187,10 @@ class OpenProjectAPIError(APIError):
 
 
 async def api_error_handler(_: Request, exc: APIError) -> JSONResponse:
-    return JSONResponse(
-        status_code=exc.status_code,
-        content={
-            "error": {
-                "code": exc.error_code,
-                "message": str(exc),
-            }
-        },
-    )
+    error: dict[str, Any] = {"code": exc.error_code, "message": str(exc)}
+    if exc.details is not None:
+        error["details"] = exc.details
+    return JSONResponse(status_code=exc.status_code, content={"error": error})
 
 
 async def http_exception_handler(_: Request, exc: HTTPException) -> JSONResponse:

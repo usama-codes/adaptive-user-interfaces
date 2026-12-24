@@ -33,6 +33,7 @@ TABLES = {
     "audit_log",
     "suggestion_event_counts",
     "library_components",
+    "component_edits",
 }
 
 

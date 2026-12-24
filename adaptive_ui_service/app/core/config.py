@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     openproject_url: str = "http://localhost:3000"
     openproject_origin: str = "http://localhost:3000"
     openproject_api_token: str = ""
+    # Edits are sent with the user's own login, taken from this cookie (T7.4).
+    openproject_session_cookie: str = "_open_project_session"
+    # Edits and undos one user may make through components in a minute.
+    edit_rate_limit: int = Field(default=30, ge=1)
     # Shared with OpenProject, which signs the logged-in user's id for the widget.
     adaptive_ui_shared_secret: str = ""
     gemini_api_key: str = ""

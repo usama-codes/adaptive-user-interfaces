@@ -7,6 +7,7 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 import httpx
 
@@ -21,15 +22,27 @@ class OpenProjectClient:
         api_token: str | None = None,
         timeout: float = 10.0,
         max_retries: int = 2,
+        session_cookie: str | None = None,
     ) -> None:
+        """``session_cookie`` acts as the user it belongs to; no token is sent then."""
         self._base_url = (base_url or settings.openproject_url).rstrip("/")
         self._api_token = api_token or settings.openproject_api_token
         self._timeout = timeout
         self._max_retries = max_retries
+        identity: dict[str, Any] = {"auth": ("apikey", self._api_token)}
+        if session_cookie is not None:
+            identity = {
+                "headers": {
+                    "Cookie": f"{settings.openproject_session_cookie}={session_cookie}",
+                    # OpenProject takes writes from a session only as same-origin.
+                    "X-Requested-With": "XMLHttpRequest",
+                    "Sec-Fetch-Site": "same-origin",
+                }
+            }
         self._client = httpx.AsyncClient(
             base_url=self._base_url,
-            auth=("apikey", self._api_token),
             timeout=httpx.Timeout(self._timeout),
+            **identity,
         )
 
     async def get(self, path: str, params: dict | None = None) -> dict:
@@ -38,8 +51,15 @@ class OpenProjectClient:
     async def post(self, path: str, body: dict) -> dict:
         return await self._request("POST", path, json=body)
 
-    async def _request(self, method: str, path: str, **kwargs: object) -> dict:
-        for attempt in range(self._max_retries + 1):
+    async def write(self, method: str, path: str, body: dict | None = None) -> dict:
+        """Change project data. Sent once: a lost reply doesn't mean a lost write."""
+        return await self._request(method, path, retries=0, json=body or {})
+
+    async def _request(
+        self, method: str, path: str, retries: int | None = None, **kwargs: object
+    ) -> dict:
+        max_retries = self._max_retries if retries is None else retries
+        for attempt in range(max_retries + 1):
             try:
                 response = await self._client.request(method, path, **kwargs)
             except httpx.TimeoutException as exc:
@@ -60,7 +80,7 @@ class OpenProjectClient:
                     f"Authentication failed for {path}"
                 )
 
-            if response.status_code >= 500 and attempt < self._max_retries:
+            if response.status_code >= 500 and attempt < max_retries:
                 await asyncio.sleep(2**attempt)
                 continue
 
@@ -69,6 +89,9 @@ class OpenProjectClient:
                     status_code=response.status_code,
                     response_body=response.text,
                 )
+
+            if response.status_code == 204:
+                return {}
 
             try:
                 return response.json()
