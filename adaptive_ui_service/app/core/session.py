@@ -37,6 +37,8 @@ class Session:
     project_id: int | None = None
     api_token: str | None = None
     proposals: dict[str, ComponentProposal] = field(default_factory=dict)
+    # At most one component is suggested in a session (T7.2).
+    component_suggested: bool = False
 
     def add_proposal(self, proposal: ComponentProposal) -> str:
         """Keep a proposal, dropping the oldest ones past the limit."""

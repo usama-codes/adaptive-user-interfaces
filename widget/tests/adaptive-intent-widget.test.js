@@ -1885,7 +1885,7 @@ test("signals stay in the browser and hold counts per visit, not table contents"
   await visitTable(storage, { calls });
 
   const stored = JSON.parse(storage.getItem(SIGNAL_KEY));
-  assert.deepEqual(Object.keys(stored), ["visits", "seen", "snoozed"]);
+  assert.deepEqual(Object.keys(stored), ["visits", "seen", "snoozed", "views"]);
   assert.equal(stored.visits.length, 1);
   assert.deepEqual(stored.seen, { "column_hidden:author": stored.visits });
   assert.ok(calls.every((call) => !call.url.startsWith("http") || /\/(session|diffs\/active)/.test(call.url)));
@@ -3735,4 +3735,195 @@ test("without the renderer a proposed component is named and not stored", async 
     messageTexts(widget).includes('I worked out "Open tasks", but this page can\'t preview components.')
   );
   assert.deepEqual(stored(calls), []);
+});
+
+// -- a component for a view the user keeps setting up (T7.2) ------------------
+
+const SUGGESTION_CASES = JSON.parse(
+  fs.readFileSync(path.join(__dirname, "../../docs/evaluation/suggestion_cases.json"), "utf8")
+);
+const VIEW_OFFERED_KEY = "aiw-view-offered:31";
+const MY_OVERDUE = {
+  day: "2027-01-04",
+  filters: [
+    { field: "dueDate", operator: "<t-", values: ["0"] },
+    { field: "assignee", operator: "=", values: ["me"] },
+  ],
+  sort: null,
+  group_by: null,
+  columns_added: [],
+};
+
+function dateOn(day, visit) {
+  const now = new Date(`${day}T09:00:00`).getTime() + visit * 60000;
+  return class extends Date {
+    constructor(...args) {
+      super(...(args.length ? args : [now]));
+    }
+
+    static now() {
+      return now;
+    }
+  };
+}
+
+function propsOf(visit) {
+  return tableProps({
+    c: [...SIGNAL_COLUMNS, ...visit.columns_added],
+    f: visit.filters.map(({ field, operator, values }) => ({ n: field, o: operator, v: values })),
+    t: visit.sort ? `${visit.sort.field}:${visit.sort.direction}` : "",
+    g: visit.group_by ?? "",
+  });
+}
+
+// Each visit is a new browser session unless `tab` is given.
+async function visitView(storage, visit, { index = 0, tab = new FakeStorage(), fetch, globals, calls = [] } = {}) {
+  const widget = createWidget(fetch ?? signalFetch({ calls }), {
+    projectId: "7",
+    userAssertion: SIGNED_USER,
+    pathname: "/projects/demo/work_packages",
+    search: tableWithProps(propsOf(visit)),
+    storage,
+    tabStorage: tab,
+    globals: { Date: dateOn(visit.day, index), ...globals },
+  });
+  await settle();
+  return widget;
+}
+
+function offeredViews(calls) {
+  return suggestionEvents(calls)
+    .filter((event) => event.outcome === "shown" && event.signal.type === "view_repeated")
+    .map((event) => event.signal);
+}
+
+function onDays(count, visit = MY_OVERDUE) {
+  return Array.from({ length: count }, (_, index) => ({ ...visit, day: `2027-01-0${index + 4}` }));
+}
+
+for (const example of SUGGESTION_CASES.cases) {
+  // Whether the role may read the view is the service's to check.
+  const habit = example.expected ?? (example.id === "S-11" ? example.visits[0] : null);
+
+  test(`suggestion case ${example.id}: ${example.why}`, async () => {
+    const storage = new FakeStorage(
+      example.suggestions_stopped ? { "aiw-signals-off:31": "true" } : {}
+    );
+    const calls = [];
+    for (const [index, visit] of example.visits.entries()) {
+      await visitView(storage, visit, { index, calls });
+    }
+    const offered = offeredViews(calls);
+
+    if (habit === null) {
+      assert.deepEqual(offered, []);
+      return;
+    }
+    const byField = (a, b) => (a.field < b.field ? -1 : 1);
+    const { filters, sort, group_by: groupBy, columns_added: columns } = offered[0];
+    assert.deepEqual([...filters].sort(byField), [...habit.filters].sort(byField));
+    assert.deepEqual(sort, habit.sort);
+    assert.equal(groupBy, habit.group_by);
+    assert.deepEqual(columns, habit.fields ?? habit.columns_added);
+    assert.equal(offered[0].occurrences, SUGGESTION_CASES.min_days);
+  });
+}
+
+test("a repeated view is asked about once in a session, with its reason", async () => {
+  const storage = new FakeStorage();
+  const calls = [];
+  const [first, second, third, fourth] = onDays(4);
+  await visitView(storage, first, { calls });
+  await visitView(storage, second, { calls });
+  const tab = new FakeStorage();
+  const widget = await visitView(storage, third, { calls, tab });
+
+  assert.equal(
+    openSuggestion(widget).findByClass("aiw-suggestion-text").textContent,
+    "You set up the table the same way on 3 days (filtered by assignee, due date). " +
+      "Want a component that shows it?"
+  );
+  assert.equal(tab.getItem(VIEW_OFFERED_KEY), "true");
+  assert.ok(calls.every((call) => !call.url.endsWith("/suggestions/component")));
+
+  await visitView(storage, fourth, { calls, tab });
+  assert.equal(offeredViews(calls).length, 1);
+  await visitView(storage, fourth, { calls });
+  assert.equal(offeredViews(calls).length, 2);
+});
+
+test("Not now on a view keeps it quiet for a week, Stop suggestions forgets it", async () => {
+  const days = onDays(6);
+  for (const [button, left] of [["dismiss", 0], ["off", null]]) {
+    const storage = new FakeStorage();
+    const calls = [];
+    await visitView(storage, days[0]);
+    await visitView(storage, days[1]);
+    const widget = await visitView(storage, days[2]);
+
+    await click(widget, `aiw-suggestion-${button}`);
+    const kept = storage.getItem(SIGNAL_KEY);
+    assert.equal(kept === null ? null : JSON.parse(kept).views.length, left);
+
+    for (const day of days.slice(3)) await visitView(storage, day, { calls });
+    assert.deepEqual(offeredViews(calls), []);
+  }
+});
+
+test("accepting a view asks for a component and previews it, storing nothing", async () => {
+  const storage = new FakeStorage();
+  const [first, second, third] = onDays(3);
+  await visitView(storage, first);
+  await visitView(storage, second);
+  const calls = [];
+  const renderer = fakeRenderer();
+  const base = signalFetch({ calls });
+  const widget = await visitView(storage, third, {
+    fetch: async (url, options = {}) => {
+      if (!url.endsWith("/suggestions/component")) return base(url, options);
+      calls.push({ url, method: options.method, body: options.body });
+      return proposedIntent();
+    },
+    globals: { AdaptiveComponentSlots: fakeSlots().module, AdaptiveComponentRenderer: renderer.module },
+  });
+
+  await click(widget, "aiw-suggestion-accept");
+
+  const request = JSON.parse(calls.find((call) => call.url.endsWith("/suggestions/component")).body);
+  assert.equal(request.project_id, 7);
+  assert.equal(request.signal.type, "view_repeated");
+  assert.ok(previewCard(widget));
+  assert.deepEqual(stored(calls), []);
+  assert.ok(calls.every((call) => !call.url.endsWith("/suggestions/accept")));
+});
+
+test("a view with a word the user searched for is not recorded", async () => {
+  const storage = new FakeStorage();
+  const search = { field: "subject", operator: "~", values: ["salary"] };
+
+  await visitView(storage, { ...MY_OVERDUE, filters: [...MY_OVERDUE.filters, search] });
+
+  assert.ok(!storage.getItem(SIGNAL_KEY).includes("salary"));
+});
+
+test("a visit counts once, for the fullest view on the way to it", async () => {
+  const storage = new FakeStorage();
+  const tab = new FakeStorage();
+  const intervals = [];
+  const withSort = { ...MY_OVERDUE, sort: { field: "dueDate", direction: "asc" } };
+  const globals = { setInterval: (callback) => intervals.push(callback), clearInterval() {} };
+  Object.assign(globals, {
+    location: { pathname: "/projects/demo/work_packages", assign() {}, replace() {}, search: tableWithProps(propsOf(MY_OVERDUE)) },
+  });
+  await visitView(storage, MY_OVERDUE, { tab, globals });
+
+  for (const visit of [withSort, MY_OVERDUE]) {
+    globals.location.search = tableWithProps(propsOf(visit));
+    intervals.forEach((callback) => callback());
+    await settle();
+  }
+
+  const { views } = JSON.parse(storage.getItem(SIGNAL_KEY));
+  assert.equal(views.length, 1);
+  assert.equal(views[0].parts, 3);
 });

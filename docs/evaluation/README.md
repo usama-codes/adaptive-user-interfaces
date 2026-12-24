@@ -723,7 +723,9 @@ not become a component. The benchmarks score the actions too, so an edit nobody 
 for counts as a miss.
 
 [`suggestion_cases.json`](suggestion_cases.json) has 11 cases for T7.2: a user's visits
-over several days, and the component to suggest or `null`.
+over several days, and the component to suggest or `null`. The widget tests replay every
+case as visits and check what is offered; `tests/test_component_suggestions.py` checks the
+spec made from each expected view, with a scripted model.
 
 ## How to run
 

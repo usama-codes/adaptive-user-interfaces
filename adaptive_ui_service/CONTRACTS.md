@@ -1492,6 +1492,49 @@ are the widget's `QUERY_OPERATORS` and values match `^[\w-]{1,20}$`. OpenProject
 - **Log:** `implicit_suggestion_accepted` with `channel: "implicit"`, the signal
   type, capability, confidence and status.
 
+### `POST /suggestions/component` (T7.2)
+
+Proposes a component for a table view the user keeps setting up by hand.
+
+```json
+{
+  "session_id": "...",
+  "project_id": 10,
+  "signal": {
+    "type": "view_repeated",
+    "filters": [
+      {"field": "assignee", "operator": "=", "values": ["me"]},
+      {"field": "dueDate", "operator": "<t-", "values": ["0"]}
+    ],
+    "sort": null,
+    "group_by": null,
+    "columns_added": [],
+    "occurrences": 3,
+    "visits": 4
+  }
+}
+```
+
+- **`signal`:** `occurrences` and `visits` are different **days** here; at least 3 days
+  (`MIN_VIEW_DAYS`) and two parts. Names are `/api/v3` names, and a value may only have
+  letters, digits, `_` and `-`. Anything else is `422 VALIDATION_ERROR`.
+- **What the view decides:** source, scope (`current_project`), filters, sort, grouping and
+  added columns are set by the service, whatever the model answers. The component goes on
+  the work-package page and offers no edits.
+- **What the model decides:** the title, the other fields, and the block: `table`, `list`
+  or `card`, or with a grouping `board` or `chart` (only `board` if columns were added).
+  Filter values reach it by name, except people, who are "a chosen person".
+- **Gates:** the view must pass the schema, permission and option gates before the model is
+  called, and the finished spec passes them all again, as in T6.2.
+- **Answer:** the same body as `POST /intent`: `proposed` with a `proposal_id` for
+  `POST /components/accept`, or `fallback` when any gate refused it. Nothing is stored.
+- **Once per session:** later calls in the same session are `fallback` without a model
+  call. A busy model doesn't use up the suggestion.
+- **Log:** `component_suggested` with `channel: "implicit"`, confidence and status.
+
+`POST /suggestions/events` takes this signal too and counts it as `view_repeated`, with no
+capability. `POST /suggestions/accept` refuses it.
+
 ### `POST /suggestions/events` (T5.5)
 
 Counts what users do with suggestions, so their usefulness can be measured.
@@ -1551,6 +1594,14 @@ Counts what users do with suggestions, so their usefulness can be measured.
   of them), not snoozed and not already applied by the assistant. One suggestion
   at a time, shown in the chat panel; the launcher gets a dot. The accept button
   is **Hide it** or **Show it** for columns and **Yes, every time** otherwise.
+- **Whole views (T7.2):** a view is every filter in the URL plus the sort, grouping and
+  columns the user changed. It is noted when the user changed at least two parts, as one
+  entry per visit under `views` (the visit with its fullest view), kept 30 days and never
+  sent until the user accepts. A view with a word search in it is not noted. The same view
+  on 3 different days is offered before any single change, at most once per browser session
+  (`aiw-view-offered:<user_id>` in `sessionStorage`). **Show me** calls
+  `POST /suggestions/component` and shows the proposal in T6.9's preview; until then no
+  model is asked. T7.9 replaces this card with a live preview.
 - **Not now:** snoozes that signal for 7 days. **Stop suggestions:** deletes the
   user's signals for every project and sets `aiw-signals-off:<user_id>`.
 
