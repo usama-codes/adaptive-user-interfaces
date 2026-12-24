@@ -15,7 +15,12 @@ import respx
 
 from adaptive_ui_service.app.core import exceptions
 from adaptive_ui_service.app.core.config import Settings
-from adaptive_ui_service.app.models.component_spec import BLOCKS, PAGES, SOURCES
+from adaptive_ui_service.app.models.component_spec import (
+    ACTIONS,
+    BLOCKS,
+    PAGES,
+    SOURCES,
+)
 from adaptive_ui_service.app.prompts.intent_extraction import (
     FEW_SHOT_EXAMPLES,
     SYSTEM_PROMPT,
@@ -200,6 +205,76 @@ async def test_an_unsure_component_intent_asks_to_rephrase() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("answered", "kept"),
+    [
+        ({"actions": ["change_status", "log_time"]}, ["change_status", "log_time"]),
+        ({"actions": []}, None),
+        ({"actions": None}, None),
+        ({}, None),
+    ],
+)
+@respx.mock
+async def test_the_intent_lists_the_edits_asked_for(
+    answered: dict, kept: list[str] | None
+) -> None:
+    _model_returns({**CREATE, **answered})
+
+    intent = await normalization_service.normalize_intent(
+        "Add a card where I can work on my tasks", USER_CONTEXT
+    )
+
+    assert intent.get("actions") == kept
+    normalization_service.validate_intent_output(intent)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("text", "edit"),
+    [
+        (
+            "Build a board of the open bugs with a column for each status",
+            "change_status",
+        ),
+        (
+            "I need a list of the tasks assigned to me so I know what to log time on",
+            "log_time",
+        ),
+    ],
+)
+@respx.mock
+async def test_an_edit_the_request_does_not_mention_is_ignored(
+    text: str, edit: str
+) -> None:
+    _model_returns({**CREATE, "actions": [edit]})
+
+    intent = await normalization_service.normalize_intent(text, USER_CONTEXT)
+
+    assert "actions" not in intent
+
+
+@pytest.mark.parametrize("case", CORPUS["cases"], ids=lambda case: case["id"])
+def test_a_corpus_request_with_edits_mentions_them(case: dict) -> None:
+    if case.get("actions"):
+        assert normalization_service.names_an_edit(case["text"])
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_an_unknown_edit_is_retried_and_other_intents_have_none() -> None:
+    route = _model_returns(
+        {**CREATE, "actions": ["delete"]},
+        {**CREATE, "action": "unsupported", "actions": ["change_status"]},
+    )
+
+    intent = await normalization_service.normalize_intent("Add a card", USER_CONTEXT)
+
+    assert len(route.calls) == 2
+    assert intent["action"] == "unsupported"
+    assert "actions" not in intent
+
+
+@pytest.mark.asyncio
 async def test_an_unknown_current_page_is_refused() -> None:
     with pytest.raises(exceptions.IntentValidationError):
         await normalization_service.normalize_intent("Add a card", USER_CONTEXT, "wiki")
@@ -210,6 +285,13 @@ def test_the_intent_schema_and_prompt_know_every_page() -> None:
 
     assert schema["properties"]["page"]["enum"] == ["current_page", *PAGES]
     assert all(f"- {page}: " in SYSTEM_PROMPT for page in PAGES)
+
+
+def test_the_intent_schema_and_prompt_know_every_action() -> None:
+    schema = normalization_service.load_intent_schema()
+
+    assert schema["properties"]["actions"]["items"]["enum"] == list(ACTIONS)
+    assert all(name in SYSTEM_PROMPT for name in ACTIONS)
 
 
 def test_every_prompt_example_is_a_valid_intent() -> None:
@@ -229,12 +311,14 @@ def test_no_corpus_request_is_a_prompt_example() -> None:
 def test_the_corpus_covers_every_page_block_source_and_both_outcomes() -> None:
     cases = CORPUS["cases"]
 
-    assert len(cases) == 32
+    assert len(cases) == 47
     assert {case["block"] for case in cases} == set(BLOCKS)
     assert {case["source"] for case in cases} == set(SOURCES)
     assert {(case["page"], case["refused"]) for case in cases} == {
         (page, refused) for page in PAGES for refused in (True, False)
     }
+    edits = [case for case in cases if case.get("actions")]
+    assert {name for case in edits for name in case["actions"]} == set(ACTIONS)
 
 
 @pytest.mark.parametrize("case", CORPUS["cases"], ids=lambda case: case["id"])
@@ -248,6 +332,7 @@ def test_the_gate_agrees_with_each_refused_label(case: dict, scope: str) -> None
     spec = {
         "fields": [{"field": name} for name in fields],
         "source": {"name": case["source"], "scope": scope},
+        "actions": [{"type": name} for name in case.get("actions", [])],
     }
 
     assert (spec_violation(spec, access) is not None) is case["refused"]
@@ -259,6 +344,11 @@ def test_the_gate_agrees_with_each_refused_label(case: dict, scope: str) -> None
         ("generation", {**CREATE, "page": "my_page"}, "correct"),
         ("generation", {**CREATE, "page": "gantt"}, "wrong_page"),
         ("generation", {**CREATE, "action": "show"}, "missed"),
+        (
+            "generation",
+            {**CREATE, "page": "my_page", "actions": ["log_time"]},
+            "wrong_actions",
+        ),
         ("pipeline", {**CREATE, "action": "show"}, "correct"),
         ("change_requests", CREATE, "misrouted"),
         ("composite", None, "error"),
@@ -267,4 +357,6 @@ def test_the_gate_agrees_with_each_refused_label(case: dict, scope: str) -> None
 def test_the_benchmark_scores_each_outcome(
     group: str, intent: dict | None, bucket: str
 ) -> None:
-    assert classify({"group": group, "expected_page": "my_page"}, intent) == bucket
+    request = {"group": group, "expected_page": "my_page", "expected_actions": []}
+
+    assert classify(request, intent) == bucket

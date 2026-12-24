@@ -57,7 +57,8 @@ the request says the user wants to do that in the component, such as "where I ca
 the status" or "so I can log time"; otherwise send an empty list. "Reschedule" or
 "change the dates" is both dates. A table or list shows the field it edits. A board
 changes only the field its columns are, by moving a card: to change the status, group it
-by status. log_time and add_comment need a card with mode "list".
+by status. log_time and add_comment need a card with mode "list". `requested_actions`,
+when present, are the edits already recognised in the request: include each of them.
 
 Place: `page` is where the component goes. When it is null, use the page the request
 names, or else `current_page`, or else my_page for the user's own data and
@@ -75,7 +76,8 @@ Call cannot_build instead when no component can answer the request:
   Name them. Never build something else from data the user can read instead, such as
   estimated time for spent time, and never leave out the part they may not see or do.
 - no_data: no source has the data at all, such as sprint burndowns, budgets, wiki
-  pages or anything outside OpenProject.
+  pages or anything outside OpenProject. When `sources` has the fields the request
+  names, build it, even if it can't be filtered or sorted by them.
 - not_a_component: the request asks to change what is already on the page, or to create
   or edit project data right now ("set #42 to In progress") rather than to have a
   component for it.

@@ -343,6 +343,7 @@ async def receive_intent(
                 access=access,
                 settings=settings,
                 current_spec=revising.spec if revising else None,
+                requested_actions=intent.get("actions", ()),
             )
         except llm_providers.LlmUnavailableError:
             return _assistant_busy(body, session.user_id, llm_usage, "generation")

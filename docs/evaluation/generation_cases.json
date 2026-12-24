@@ -1,5 +1,5 @@
 {
-  "description": "Requests for new components (T6.6). `current_page` is where the user is and `page` where the component belongs: the page the text names, or else the current one. `block` and `source` are what the spec should use, and `fields` lists the ones it must read, where that decides the permission. `refused` is true when the role in `permission_profile` may not read the data. `change_requests` are close to these but ask to change existing UI or project data, so they must never become a component.",
+  "description": "Requests for new components (T6.6). `current_page` is where the user is and `page` where the component belongs: the page the text names, or else the current one. `block` and `source` are what the spec should use, and `fields` lists the ones it must read, where that decides the permission. `refused` is true when the role in `permission_profile` may not read the data. `change_requests` are close to these but ask to change existing UI or project data, so they must never become a component. `actions` (T7.6, N-33 on) are the edits the component must offer, no more and no fewer; the refused ones ask for an edit the role may not make.",
   "permission_profiles": {
     "full": [
       "view_project",
@@ -11,6 +11,14 @@
       "view_meetings",
       "view_members",
       "view_news"
+    ],
+    "editor": [
+      "view_project",
+      "view_work_packages",
+      "edit_work_packages",
+      "add_work_package_comments",
+      "view_time_entries",
+      "log_time"
     ],
     "viewer": ["view_project", "view_work_packages"]
   },
@@ -54,7 +62,23 @@
 
     {"id": "N-30", "current_page": "meetings", "page": "meetings", "text": "Create a table of all work packages due before Friday", "block": "table", "source": "work_packages", "permission_profile": "viewer", "refused": false},
     {"id": "N-31", "current_page": "meetings", "page": "meetings", "text": "I'd like a card that shows how many meetings are coming up", "block": "card", "source": "meetings", "permission_profile": "full", "refused": false},
-    {"id": "N-32", "current_page": "work_packages", "page": "meetings", "text": "Put a list of the project members on the meetings page", "block": "list", "source": "project_members", "permission_profile": "viewer", "refused": true}
+    {"id": "N-32", "current_page": "work_packages", "page": "meetings", "text": "Put a list of the project members on the meetings page", "block": "list", "source": "project_members", "permission_profile": "viewer", "refused": true},
+
+    {"id": "N-33", "current_page": "work_packages", "page": "work_packages", "text": "Build a table of the open tasks in which I can set the status", "block": "table", "source": "work_packages", "actions": ["change_status"], "permission_profile": "editor", "refused": false},
+    {"id": "N-34", "current_page": "work_packages", "page": "work_packages", "text": "I want a list of bugs nobody has picked up, and I should be able to assign them right there", "block": "list", "source": "work_packages", "actions": ["change_assignee"], "permission_profile": "editor", "refused": false},
+    {"id": "N-35", "current_page": "gantt", "page": "gantt", "text": "Make a table of this month's work packages that lets me move their due dates", "block": "table", "source": "work_packages", "actions": ["change_finish_date"], "permission_profile": "editor", "refused": false},
+    {"id": "N-36", "current_page": "calendar", "page": "calendar", "text": "I need a table of the tasks without a start date so I can fill it in", "block": "table", "source": "work_packages", "actions": ["change_start_date"], "permission_profile": "editor", "refused": false},
+    {"id": "N-37", "current_page": "work_packages", "page": "my_page", "text": "Put a table of my tasks on My Page where I can adjust the progress and the status", "block": "table", "source": "work_packages", "actions": ["change_progress", "change_status"], "permission_profile": "editor", "refused": false},
+    {"id": "N-38", "current_page": "boards", "page": "boards", "text": "Create a board with one column per person so I can hand tasks over by dragging", "block": "board", "source": "work_packages", "actions": ["change_assignee"], "permission_profile": "editor", "refused": false},
+    {"id": "N-39", "current_page": "project_overview", "page": "project_overview", "text": "Add a card listing the tasks I'm working on with a way to book hours on each", "block": "card", "source": "work_packages", "actions": ["log_time"], "permission_profile": "editor", "refused": false},
+    {"id": "N-40", "current_page": "work_package", "page": "work_package", "text": "Give me a card of the other high priority bugs that lets me comment on them", "block": "card", "source": "work_packages", "actions": ["add_comment"], "permission_profile": "editor", "refused": false},
+    {"id": "N-41", "current_page": "my_page", "page": "my_page", "text": "I'd like a card with my tasks for this week where I can log time and write comments", "block": "card", "source": "work_packages", "actions": ["log_time", "add_comment"], "permission_profile": "editor", "refused": false},
+    {"id": "N-42", "current_page": "project_overview", "page": "project_overview", "text": "Make a table of all open milestones with editable start and end dates", "block": "table", "source": "work_packages", "actions": ["change_start_date", "change_finish_date"], "permission_profile": "editor", "refused": false},
+    {"id": "N-43", "current_page": "work_packages", "page": "work_packages", "text": "Add a table of closed work packages that shows their status and assignee", "block": "table", "source": "work_packages", "actions": [], "permission_profile": "editor", "refused": false},
+    {"id": "N-44", "current_page": "work_packages", "page": "work_packages", "text": "Build a table of the open tasks in which I can set the status", "block": "table", "source": "work_packages", "actions": ["change_status"], "permission_profile": "viewer", "refused": true},
+    {"id": "N-45", "current_page": "boards", "page": "boards", "text": "Create a board with one column per person so I can hand tasks over by dragging", "block": "board", "source": "work_packages", "actions": ["change_assignee"], "permission_profile": "viewer", "refused": true},
+    {"id": "N-46", "current_page": "my_page", "page": "my_page", "text": "I'd like a card with my tasks for this week where I can log time and write comments", "block": "card", "source": "work_packages", "actions": ["log_time", "add_comment"], "permission_profile": "viewer", "refused": true},
+    {"id": "N-47", "current_page": "gantt", "page": "gantt", "text": "Make a table of this month's work packages that lets me move their due dates", "block": "table", "source": "work_packages", "actions": ["change_finish_date"], "permission_profile": "viewer", "refused": true}
   ],
   "change_requests": [
     {"id": "X-01", "current_page": "work_packages", "text": "Show my overdue work packages"},
@@ -68,6 +92,11 @@
     {"id": "X-09", "current_page": "work_packages", "text": "Give me a table view of the tasks assigned to me"},
     {"id": "X-10", "current_page": "work_packages", "text": "Create a new work package called Fix login"},
     {"id": "X-11", "current_page": "meetings", "text": "Create a meeting for tomorrow at 10"},
-    {"id": "X-12", "current_page": "boards", "text": "Add a new column to this board"}
+    {"id": "X-12", "current_page": "boards", "text": "Add a new column to this board"},
+    {"id": "X-13", "current_page": "work_packages", "text": "Set #42 to In progress"},
+    {"id": "X-14", "current_page": "work_packages", "text": "Assign the login bug to me"},
+    {"id": "X-15", "current_page": "my_page", "text": "Log 3 hours on #17 for today"},
+    {"id": "X-16", "current_page": "gantt", "text": "Move the due date of the release task to Friday"},
+    {"id": "X-17", "current_page": "work_package", "text": "Comment on this work package that I'm done"}
   ]
 }

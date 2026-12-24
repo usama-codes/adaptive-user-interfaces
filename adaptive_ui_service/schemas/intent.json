@@ -53,6 +53,23 @@
         "time_tracking",
         "meetings"
       ]
+    },
+    "actions": {
+      "description": "Only for create_component: the edits the user wants to make inside the element. Empty when they only want to see data.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "change_status",
+          "change_assignee",
+          "change_start_date",
+          "change_finish_date",
+          "change_progress",
+          "log_time",
+          "add_comment"
+        ]
+      }
     }
   }
 }

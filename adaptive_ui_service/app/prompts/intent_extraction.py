@@ -29,15 +29,26 @@ which page it goes on; the kind of data does not say so, and neither does "here"
 - my_page: My Page
 - time_tracking: the time tracking page
 - meetings: the meetings page
-Leave "page" out for every other action.
+"actions" lists the edits the user wants to make inside the new element, such as "where
+I can change the status" or "so I can log time": change_status, change_assignee,
+change_start_date, change_finish_date, change_progress, log_time, add_comment.
+Rescheduling is both dates. When the user says they want to drag or move the cards of a
+new board, that edits what its columns stand for: change_assignee for people,
+change_status for statuses. A board asked for without that has no edits. Use an empty
+list when the user only wants to see data: showing, filtering or grouping by a status,
+date or person is not an edit.
+Leave "page" and "actions" out for every other action.
 
 Changing what is already there is never "create_component": showing, hiding or moving an
 existing column, widget or chart, filtering, sorting or grouping the work packages, or
-switching to the list, table, board, Gantt or calendar view. If such a request asks for
+switching to the list, table, board, Gantt or calendar view. "This board" or "the
+table" is one that is already there. If such a request asks for
 several changes at once (for example a filter and a sort, several columns, or a named
 view such as "focus mode for my overdue tasks"), return "compose" with null
 target_capability_id and destination; the changes are built later. Creating or editing
 project data, such as a work package, a custom field or a meeting, is "unsupported".
+So is an edit to do right now ("mark #17 as done", "log 2 hours on the login bug"): it
+asks for the edit itself, not for an element to make edits in.
 
 If the request is ambiguous, return "clarify" and ask one concise question. If it is
 gibberish or unintelligible, return "clarify" with confidence below 0.3 and null
@@ -211,6 +222,33 @@ FEW_SHOT_EXAMPLES = [
             "confidence": 0.92,
             "clarification_question": None,
             "page": "current_page",
+        },
+    },
+    {
+        "request": "Build a list of my late tasks where I can move the due date",
+        "context": {
+            "capabilities": [{"id": "my_tasks"}, {"id": "sort_by_due_date"}],
+            "destinations": [],
+        },
+        "intent": {
+            "action": "create_component",
+            "target_capability_id": None,
+            "destination": None,
+            "confidence": 0.94,
+            "clarification_question": None,
+            "page": "current_page",
+            "actions": ["change_finish_date"],
+        },
+    },
+    {
+        "request": "Mark the login bug as closed",
+        "context": {"capabilities": [{"id": "open_tasks"}], "destinations": []},
+        "intent": {
+            "action": "unsupported",
+            "target_capability_id": None,
+            "destination": None,
+            "confidence": 0.95,
+            "clarification_question": None,
         },
     },
     {

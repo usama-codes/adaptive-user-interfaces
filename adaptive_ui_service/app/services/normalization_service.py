@@ -39,6 +39,17 @@ _NAMES_A_PLACE = re.compile(
     re.IGNORECASE,
 )
 
+# Likewise, it reads "a column for each status" as wanting to change the status.
+_NAMES_AN_EDIT = re.compile(
+    r"\b(i|we) (can|could|should|want to|need to)\b"
+    r"|\b(lets?|allows?|allowing) (me|us)\b"
+    r"|\b(able|a way|option|buttons?|form) (to|for)\b"
+    r"|\b(edit(able|ing)?|chang(e|ing|eable)|updat(e|ing)|drag(ging)?)\b"
+    r"|\b(resched\w+|adjust(ing)?|assign(ing)?|logging|commenting)\b"
+    r"|\b(add|write|leave) (a )?comments?\b",
+    re.IGNORECASE,
+)
+
 
 class Intent(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -58,6 +69,7 @@ class Intent(BaseModel):
     confidence: float = Field(ge=0, le=1)
     clarification_question: str | None
     page: str | None = None
+    actions: list[str] | None = None
 
 
 @lru_cache(maxsize=1)
@@ -109,6 +121,8 @@ def _parse_and_validate_arguments(
                 parsed[field] = None
         if "page" in parsed and _is_blank(parsed["page"]):
             del parsed["page"]
+        if "actions" in parsed and _is_blank(parsed["actions"]):
+            del parsed["actions"]
     validator.validate(parsed)
     return parsed
 
@@ -241,6 +255,10 @@ def names_a_place(text: str) -> bool:
     return _NAMES_A_PLACE.search(text) is not None
 
 
+def names_an_edit(text: str) -> bool:
+    return _NAMES_AN_EDIT.search(text) is not None
+
+
 def _resolve_intent(
     intent: dict,
     raw_text: str,
@@ -251,6 +269,7 @@ def _resolve_intent(
 ) -> dict:
     action = intent["action"]
     named_page = intent.pop("page", None)
+    edits = intent.pop("actions", None)
 
     if float(intent["confidence"]) < confidence_threshold:
         return _fallback_intent(
@@ -267,6 +286,7 @@ def _resolve_intent(
     if action == CREATE_COMPONENT:
         component_intent = {
             **intent,
+            **({"actions": edits} if edits and names_an_edit(raw_text) else {}),
             "target_capability_id": None,
             "destination": None,
             "clarification_question": None,
@@ -293,7 +313,8 @@ async def normalize_intent(
     """The canonical intent of a request.
 
     A `create_component` intent has the `page` the component is for: the one the
-    request names, or else `current_page`. Without either it has no `page`.
+    request names, or else `current_page`. Without either it has no `page`. `actions`
+    lists the edits the user wants to make in it, and is left out when there are none.
     """
     if not raw_text.strip():
         raise exceptions.IntentValidationError("raw_text must not be empty")
