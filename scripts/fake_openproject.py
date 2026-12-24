@@ -63,6 +63,9 @@ class FakeOpenProject:
             return _error(401, "You need to be authenticated.")
         if request.method == "GET":
             return self._get(path, parse_qs(url.query), user)
+        if path.endswith("/form"):
+            # Forms are posted but only describe what could be saved.
+            return _error(404, "Not found.")
         body = json.loads(request.content or b"{}")
         self.writes.append(
             {"method": request.method, "path": path, "user": user, "body": body}
