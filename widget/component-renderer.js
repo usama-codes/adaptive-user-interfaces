@@ -25,6 +25,23 @@
   const MAX_CHART_GROUPS = 8;
   const MAX_LINE_POINTS = 12;
   const SERIES_COLOURS = 8;
+  const MAX_HOURS = 24;
+  const MAX_COMMENT = 2000;
+
+  // Keep in step with ACTIONS in adaptive_ui_service/app/models/component_spec.py.
+  const CELL_ACTIONS = {
+    change_status: { field: "status", input: "select" },
+    change_assignee: { field: "assignee", input: "select", optional: true },
+    change_start_date: { field: "startDate", input: "date" },
+    change_finish_date: { field: "dueDate", input: "date" },
+    change_progress: { field: "percentageDone", input: "percent" },
+  };
+  const FORM_ACTIONS = {
+    log_time: { button: "Log time" },
+    add_comment: { button: "Comment" },
+  };
+  // A board's card move is T7.8; until then a board with these actions is read-only.
+  const BOARD_ACTIONS = new Set(["change_status", "change_assignee"]);
 
   // Keep in step with DATA_SOURCES in adaptive_ui_service/app/services/data_sources.py.
   const SOURCES = {
@@ -65,6 +82,7 @@
     network: "Couldn't reach OpenProject. Check your connection and try again.",
     bad_response: "OpenProject sent a reply this component can't read.",
     invalid_spec: "This component can't be shown: its spec isn't one this version of the widget supports.",
+    edit_forbidden: "OpenProject didn't allow this change. You may not have permission to edit this work package.",
   };
 
   class ComponentError extends Error {
@@ -270,8 +288,39 @@
     return ERROR_MESSAGES[error?.kind] ?? ERROR_MESSAGES.network;
   }
 
+  function actionFits(spec, type) {
+    const cell = CELL_ACTIONS[type];
+    if (spec.block === "board") {
+      return BOARD_ACTIONS.has(type) && spec.board?.column_field === cell.field;
+    }
+    if (cell) {
+      return (
+        (spec.block === "table" || spec.block === "list") &&
+        spec.fields.some((item) => item?.field === cell.field)
+      );
+    }
+    return Boolean(FORM_ACTIONS[type]) && spec.block === "card" && (spec.card?.mode ?? "list") === "list";
+  }
+
+  function actionProblem(spec) {
+    const actions = spec.actions ?? [];
+    if (!Array.isArray(actions)) {
+      return true;
+    }
+    if (spec.spec_version === 1) {
+      return actions.length > 0;
+    }
+    const types = actions.map((action) => action?.type);
+    return (
+      types.length === 0 ||
+      spec.source.name !== "work_packages" ||
+      new Set(types).size !== types.length ||
+      !types.every((type) => actionFits(spec, type))
+    );
+  }
+
   function specProblem(spec) {
-    if (!spec || typeof spec !== "object" || spec.spec_version !== 1) {
+    if (!spec || typeof spec !== "object" || ![1, 2].includes(spec.spec_version)) {
       return true;
     }
     if (!BLOCKS.includes(spec.block) || !SOURCES[spec.source?.name]) {
@@ -280,7 +329,7 @@
     if (!Array.isArray(spec.fields) || spec.fields.length === 0) {
       return true;
     }
-    if (Array.isArray(spec.actions) && spec.actions.length > 0) {
+    if (actionProblem(spec)) {
       return true;
     }
     if (spec.block === "chart" && !spec.chart?.group_by) {
@@ -327,7 +376,7 @@
     return b.el("p", "aiw-component__note", text ?? `Showing ${shown} of ${total}.`);
   }
 
-  function renderTable(b, spec, data, locale) {
+  function renderTable(b, spec, data, locale, editor) {
     const fields = spec.fields.slice(0, MAX_FIELDS);
     const scroll = b.el("div", "aiw-component__scroll");
     const table = b.el("table", "aiw-component__table");
@@ -346,7 +395,13 @@
       const tr = b.el("tr");
       fields.forEach(function (item) {
         const short = DATE_FIELDS.has(item.field) || DURATION_FIELDS.has(item.field);
-        tr.appendChild(b.el("td", short ? "aiw-component__cell--nowrap" : null, displayValue(row, item.field, locale)));
+        const text = displayValue(row, item.field, locale);
+        const editable = editor?.cell(row, item.field, text);
+        const td = b.el("td", short ? "aiw-component__cell--nowrap" : null, editable ? null : text);
+        if (editable) {
+          td.appendChild(editable);
+        }
+        tr.appendChild(td);
       });
       bodyNode.appendChild(tr);
     });
@@ -355,12 +410,35 @@
     return [scroll, moreNote(b, data.rows.length, data.total)];
   }
 
-  function listItem(b, row, fields, locale, className) {
+  function listItem(b, row, fields, locale, className, editor) {
     const item = b.el("li", className);
     const [first, ...rest] = fields;
-    item.appendChild(
-      b.el("span", "aiw-component__primary", displayValue(row, first.field, locale) || "—")
-    );
+    const firstText = displayValue(row, first.field, locale);
+    const firstEdit = editor?.cell(row, first.field, firstText);
+    const primary = b.el("span", "aiw-component__primary", firstEdit ? null : firstText || "—");
+    if (firstEdit) {
+      primary.appendChild(firstEdit);
+    }
+    item.appendChild(primary);
+
+    if (editor && rest.some((field) => editor.edits(field.field))) {
+      const meta = b.el("span", "aiw-component__meta");
+      rest.forEach(function (field) {
+        const value = displayValue(row, field.field, locale);
+        const edit = editor.cell(row, field.field, value);
+        if (!value && !edit) {
+          return;
+        }
+        if (meta.childNodes.length) {
+          meta.appendChild(b.el("span", null, " · "));
+        }
+        meta.appendChild(b.el("span", null, `${field.label ?? humanize(field.field)}: `));
+        meta.appendChild(edit ?? b.el("span", null, value));
+      });
+      item.appendChild(meta);
+      return item;
+    }
+
     const meta = rest
       .map(function (field) {
         const value = displayValue(row, field.field, locale);
@@ -376,20 +454,25 @@
     return item;
   }
 
-  function renderList(b, spec, data, locale, maxRows = MAX_ROWS) {
+  function renderList(b, spec, data, locale, maxRows = MAX_ROWS, editor = null) {
     const fields = spec.fields.slice(0, MAX_LIST_FIELDS);
     const rows = data.rows.slice(0, maxRows);
     const list = b.el("ul", "aiw-component__list");
     rows.forEach(function (row) {
-      list.appendChild(listItem(b, row, fields, locale, "aiw-component__item"));
+      const item = listItem(b, row, fields, locale, "aiw-component__item", editor);
+      const forms = spec.block === "card" ? editor?.forms(row) : null;
+      if (forms) {
+        item.appendChild(forms);
+      }
+      list.appendChild(item);
     });
     return [list, moreNote(b, rows.length, data.total)];
   }
 
-  function renderCard(b, spec, data, locale) {
+  function renderCard(b, spec, data, locale, editor) {
     const mode = spec.card?.mode ?? "list";
     if (mode === "list") {
-      return renderList(b, spec, data, locale, MAX_CARD_ROWS);
+      return renderList(b, spec, data, locale, MAX_CARD_ROWS, editor);
     }
 
     let figure;
@@ -612,7 +695,7 @@
 
   const RENDERERS = {
     table: renderTable,
-    list: renderList,
+    list: (b, spec, data, locale, editor) => renderList(b, spec, data, locale, MAX_ROWS, editor),
     card: renderCard,
     chart: renderChart,
     board: renderBoard,
@@ -625,6 +708,533 @@
     return data.rows.length === 0;
   }
 
+  // ---- Editing (T7.7). Edits go through the caller's runAction, never straight to OpenProject.
+
+  function workPackageId(row) {
+    return Number.isInteger(row?.id) && row.id > 0 ? row.id : null;
+  }
+
+  function localDate(date) {
+    const pad = (value) => String(value).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  }
+
+  async function readJson(context, url, init) {
+    let response;
+    try {
+      response = await context.fetch(`${context.baseUrl}${url}`, {
+        credentials: "same-origin",
+        ...init,
+        headers: { ...API_HEADERS, ...(init?.headers ?? {}) },
+      });
+    } catch (error) {
+      throw new ComponentError("network");
+    }
+    if (!response.ok) {
+      throw new ComponentError("http", response.status);
+    }
+    try {
+      return await response.json();
+    } catch (error) {
+      throw new ComponentError("bad_response");
+    }
+  }
+
+  function optionFrom(item) {
+    const href = item?._links?.self?.href ?? item?.href;
+    const title = item?.name ?? item?._links?.self?.title ?? item?.title;
+    return typeof href === "string" && typeof title === "string" ? { href, title } : null;
+  }
+
+  // The work package's form says whether the field can change and to what.
+  async function loadChoices(context, row, type) {
+    const action = CELL_ACTIONS[type];
+    const form = await readJson(context, `/api/v3/work_packages/${workPackageId(row)}/form`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lockVersion: row.lockVersion }),
+    });
+    const schema = form?._embedded?.schema?.[action.field];
+    if (!schema || schema.writable === false) {
+      return { writable: false };
+    }
+    if (action.input !== "select") {
+      return { writable: true };
+    }
+
+    let items = schema._embedded?.allowedValues;
+    const links = schema._links?.allowedValues;
+    if (!Array.isArray(items) && Array.isArray(links)) {
+      items = links;
+    } else if (!Array.isArray(items) && typeof links?.href === "string" && links.href.startsWith("/api/v3/")) {
+      const joiner = links.href.includes("?") ? "&" : "?";
+      const collection = await readJson(context, `${links.href}${joiner}pageSize=100`, { method: "GET" });
+      items = collection?._embedded?.elements;
+    }
+    if (!Array.isArray(items)) {
+      throw new ComponentError("bad_response");
+    }
+    const options = items.map(optionFrom).filter(Boolean);
+    if (action.optional && schema.required !== true) {
+      options.unshift({ href: null, title: "Unassigned" });
+    }
+    return { writable: true, options };
+  }
+
+  function makeEditor(b, spec, context, hooks) {
+    const types = new Set(spec.actions.map((action) => action.type));
+    const cellTypes = new Map();
+    Object.entries(CELL_ACTIONS).forEach(function ([type, action]) {
+      if (types.has(type)) {
+        cellTypes.set(action.field, type);
+      }
+    });
+    const formTypes = Object.keys(FORM_ACTIONS).filter((type) => types.has(type));
+    let closeOpen = null;
+    let saving = false;
+
+    function button(className, label, onClick) {
+      const node = b.el("button", className, label);
+      node.setAttribute("type", "button");
+      node.addEventListener("click", onClick);
+      return node;
+    }
+
+    function subjectOf(row) {
+      return displayValue(row, "subject") || `#${workPackageId(row)}`;
+    }
+
+    function open(close) {
+      closeOpen?.();
+      closeOpen = close;
+      hooks.setNotice("");
+    }
+
+    function onEscape(node, cancel) {
+      node.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+          event.preventDefault?.();
+          cancel();
+        }
+      });
+    }
+
+    function confirmation(question, onConfirm, onBack, detail) {
+      const box = b.el("div", "aiw-edit__confirm");
+      box.setAttribute("role", "group");
+      box.setAttribute("aria-label", "Confirm the change");
+      box.appendChild(b.el("p", "aiw-edit__question", question));
+      if (detail) {
+        box.appendChild(b.el("p", "aiw-edit__quote", detail));
+      }
+      const yes = button("aiw-edit__button aiw-edit__button--primary aiw-edit__confirm-yes", "Confirm", onConfirm);
+      const back = button("aiw-edit__button aiw-edit__back", "Back", onBack);
+      box.append(yes, back);
+      onEscape(box, onBack);
+      return { box, yes, back };
+    }
+
+    async function send(request, describe) {
+      saving = true;
+      let result;
+      try {
+        result = await context.runAction({
+          component: { id: spec.id, page: spec.page },
+          ...request,
+        });
+      } catch (error) {
+        result = { status: "error" };
+      }
+      saving = false;
+      closeOpen = null;
+
+      if (!hooks.isCurrent()) {
+        return;
+      }
+      if (result?.status === "ok") {
+        hooks.setNotice(describe.saved, "success");
+        hooks.refresh();
+      } else if (result?.status === "conflict") {
+        hooks.setNotice(describe.conflict(result.currentText), "warning");
+        hooks.refresh();
+      } else if (result?.status === "forbidden") {
+        hooks.forbidden(result.message);
+      } else {
+        const reason = typeof result?.message === "string" && result.message.trim() ? ` ${result.message.trim()}.` : "";
+        hooks.setNotice(
+          `Couldn't save the change.${reason.replace(/\.\.$/, ".")} The component now shows what OpenProject has.`,
+          "danger"
+        );
+        hooks.refresh();
+      }
+    }
+
+    function cell(row, field, text) {
+      const type = cellTypes.get(field);
+      if (!type || workPackageId(row) === null || !Number.isInteger(row.lockVersion)) {
+        return null;
+      }
+      const action = CELL_ACTIONS[type];
+      const label = humanize(field);
+      const subject = subjectOf(row);
+      const shown = (value) => (action.input === "percent" && value !== "" ? `${value}%` : value || "none");
+      const holder = b.el("span", "aiw-edit");
+
+      function showValue(focus) {
+        const start = button("aiw-edit__value", text || "—", edit);
+        start.setAttribute("aria-label", `Change ${label} of "${subject}", now ${shown(text)}`);
+        holder.replaceChildren(start);
+        if (focus) {
+          start.focus?.();
+        }
+      }
+
+      function cancel() {
+        closeOpen = null;
+        showValue(true);
+      }
+
+      async function edit() {
+        if (saving) {
+          return;
+        }
+        open(() => showValue(false));
+        const mine = closeOpen;
+        const loading = b.el("span", "aiw-edit__status", "Loading…");
+        loading.setAttribute("role", "status");
+        holder.replaceChildren(loading);
+
+        let choices;
+        try {
+          choices = await loadChoices(context, row, type);
+        } catch (error) {
+          if (closeOpen !== mine) return;
+          closeOpen = null;
+          showValue(true);
+          hooks.setNotice(`Couldn't load the choices for ${label}: ${errorMessage(error)}`, "danger");
+          return;
+        }
+        if (closeOpen !== mine) return;
+        if (!choices.writable) {
+          closeOpen = null;
+          showValue(true);
+          hooks.setNotice(`OpenProject doesn't let you change ${label} on "${subject}" here.`, "info");
+          return;
+        }
+        showEditor(choices);
+      }
+
+      function showEditor(choices) {
+        const form = b.el("span", "aiw-edit__editor");
+        let input;
+        if (action.input === "select") {
+          input = b.el("select", "aiw-edit__input");
+          const current = row._links?.[field]?.href ?? null;
+          choices.options.forEach(function (option) {
+            const node = b.el("option", null, option.title);
+            node.setAttribute("value", option.href ?? "");
+            if ((option.href ?? null) === current) {
+              node.setAttribute("selected", "");
+            }
+            input.appendChild(node);
+          });
+          input.value = current ?? "";
+        } else {
+          input = b.el("input", "aiw-edit__input");
+          if (action.input === "date") {
+            input.setAttribute("type", "date");
+            input.value = rawValue(row, field) ?? "";
+          } else {
+            input.setAttribute("type", "number");
+            input.setAttribute("min", "0");
+            input.setAttribute("max", "100");
+            input.setAttribute("step", "1");
+            input.value = String(rawValue(row, field) ?? 0);
+          }
+        }
+        input.setAttribute("aria-label", `New ${label} for "${subject}"`);
+        const error = b.el("span", "aiw-edit__error");
+        error.setAttribute("role", "alert");
+
+        function next() {
+          const value = valueFrom(input.value, choices);
+          if (value === undefined) {
+            error.textContent = action.input === "percent" ? "Enter a whole number from 0 to 100." : "Pick a value.";
+            return;
+          }
+          if (value.text === shown(text)) {
+            error.textContent = `${label} is already ${value.text}.`;
+            return;
+          }
+          confirm(value, choices);
+        }
+
+        const ok = button("aiw-edit__button aiw-edit__button--primary aiw-edit__next", "Next", next);
+        const back = button("aiw-edit__button aiw-edit__cancel", "Cancel", cancel);
+        onEscape(form, cancel);
+        input.addEventListener("keydown", function (event) {
+          if (event.key === "Enter") {
+            event.preventDefault?.();
+            next();
+          }
+        });
+        form.append(input, ok, back, error);
+        holder.replaceChildren(form);
+        input.focus?.();
+      }
+
+      function valueFrom(raw, choices) {
+        if (action.input === "select") {
+          const option = choices.options.find((item) => (item.href ?? "") === raw);
+          return option ? { payload: option.href ? { href: option.href } : null, text: option.title } : undefined;
+        }
+        if (action.input === "date") {
+          if (raw === "") return { payload: null, text: "none" };
+          return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? { payload: raw, text: raw } : undefined;
+        }
+        const number = Number(raw);
+        return raw !== "" && Number.isInteger(number) && number >= 0 && number <= 100
+          ? { payload: number, text: `${number}%` }
+          : undefined;
+      }
+
+      function confirm(value, choices) {
+        const question = `Change ${label} of "${subject}" from ${shown(text)} to ${value.text}?`;
+        const step = confirmation(
+          question,
+          function () {
+            step.yes.disabled = true;
+            step.back.disabled = true;
+            const status = b.el("span", "aiw-edit__status", "Saving…");
+            status.setAttribute("role", "status");
+            step.box.appendChild(status);
+            send(
+              { action: type, workPackageId: workPackageId(row), lockVersion: row.lockVersion, value: value.payload },
+              {
+                saved: `Saved: ${label} of "${subject}" is now ${value.text}.`,
+                conflict(currentText) {
+                  const now = typeof currentText === "string" ? `: ${label} is now ${currentText}` : "";
+                  return `Someone else changed "${subject}" since it loaded${now}. The component now shows the latest data. Try again.`;
+                },
+              }
+            );
+          },
+          () => showEditor(choices)
+        );
+        holder.replaceChildren(step.box);
+        step.yes.focus?.();
+      }
+
+      showValue(false);
+      return holder;
+    }
+
+    function forms(row) {
+      if (!formTypes.length || workPackageId(row) === null) {
+        return null;
+      }
+      const subject = subjectOf(row);
+      const area = b.el("div", "aiw-edit__forms");
+
+      function showButtons(focusType) {
+        const bar = b.el("div", "aiw-edit__bar");
+        formTypes.forEach(function (type) {
+          const start = button(`aiw-edit__button aiw-edit__open aiw-edit__open--${type}`, FORM_ACTIONS[type].button, () =>
+            openForm(type)
+          );
+          start.setAttribute("aria-label", `${FORM_ACTIONS[type].button} on "${subject}"`);
+          bar.appendChild(start);
+          if (type === focusType) {
+            start.focus?.();
+          }
+        });
+        area.replaceChildren(bar);
+      }
+
+      function field(labelText, input) {
+        const label = b.el("label", "aiw-edit__field");
+        label.appendChild(b.el("span", "aiw-edit__label", labelText));
+        label.appendChild(input);
+        return label;
+      }
+
+      function openForm(type) {
+        if (saving) {
+          return;
+        }
+        open(() => showButtons());
+        const cancel = () => {
+          closeOpen = null;
+          showButtons(type);
+        };
+        const form = b.el("div", `aiw-edit__form aiw-edit__form--${type}`);
+        form.setAttribute("role", "group");
+        form.setAttribute("aria-label", `${FORM_ACTIONS[type].button} on "${subject}"`);
+        const error = b.el("p", "aiw-edit__error");
+        error.setAttribute("role", "alert");
+        let read;
+        let first;
+
+        if (type === "log_time") {
+          const hours = b.el("input", "aiw-edit__input aiw-edit__hours");
+          hours.setAttribute("type", "number");
+          hours.setAttribute("min", "0.25");
+          hours.setAttribute("max", String(MAX_HOURS));
+          hours.setAttribute("step", "0.25");
+          hours.value = "";
+          const date = b.el("input", "aiw-edit__input aiw-edit__date");
+          date.setAttribute("type", "date");
+          date.value = localDate(context.now());
+          const note = b.el("input", "aiw-edit__input aiw-edit__note");
+          note.setAttribute("type", "text");
+          note.setAttribute("maxlength", "255");
+          note.value = "";
+          form.append(field("Hours", hours), field("Date", date), field("Comment (optional)", note));
+          read = function () {
+            const amount = Number(hours.value);
+            if (!(hours.value !== "" && amount > 0 && amount <= MAX_HOURS)) {
+              return { problem: `Enter hours between 0 and ${MAX_HOURS}.` };
+            }
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) {
+              return { problem: "Pick a date." };
+            }
+            const comment = note.value.trim();
+            return {
+              value: { hours: amount, spent_on: date.value, comment },
+              question: `Log ${formatNumber(amount)} h on ${date.value} to "${subject}"?`,
+              detail: comment,
+              saved: `Logged ${formatNumber(amount)} h on "${subject}".`,
+            };
+          };
+          first = hours;
+        } else {
+          const comment = b.el("textarea", "aiw-edit__input aiw-edit__comment");
+          comment.setAttribute("rows", "3");
+          comment.setAttribute("maxlength", String(MAX_COMMENT));
+          comment.value = "";
+          form.append(field("Comment", comment));
+          read = function () {
+            const textValue = comment.value.trim();
+            if (!textValue) {
+              return { problem: "Write a comment first." };
+            }
+            return {
+              value: { comment: textValue },
+              question: `Add this comment to "${subject}"?`,
+              detail: textValue,
+              saved: `Added your comment to "${subject}".`,
+            };
+          };
+          first = comment;
+        }
+
+        const next = button("aiw-edit__button aiw-edit__button--primary aiw-edit__next", "Next", function () {
+          const entry = read();
+          if (entry.problem) {
+            error.textContent = entry.problem;
+            return;
+          }
+          const step = confirmation(
+            entry.question,
+            function () {
+              step.yes.disabled = true;
+              step.back.disabled = true;
+              send(
+                { action: type, workPackageId: workPackageId(row), lockVersion: row.lockVersion ?? null, value: entry.value },
+                {
+                  saved: entry.saved,
+                  conflict: () => `Someone else changed "${subject}" since it loaded. The component now shows the latest data. Try again.`,
+                }
+              );
+            },
+            function () {
+              area.replaceChildren(form);
+            },
+            entry.detail
+          );
+          area.replaceChildren(step.box);
+          step.yes.focus?.();
+        });
+        const back = button("aiw-edit__button aiw-edit__cancel", "Cancel", cancel);
+        onEscape(form, cancel);
+        form.append(error, next, back);
+        area.replaceChildren(form);
+        first.focus?.();
+      }
+
+      showButtons();
+      return area;
+    }
+
+    return {
+      cell,
+      forms,
+      edits: (field) => cellTypes.has(field),
+    };
+  }
+
+  function idFromHref(href) {
+    const match = /\/(\d+)$/.exec(typeof href === "string" ? href : "");
+    return match ? Number(match[1]) : null;
+  }
+
+  // The `action` of POST /actions/run (T7.4): status and assignee go as ids.
+  function editBody(request) {
+    if (request.action === "log_time") {
+      return { type: "log_time", ...request.value };
+    }
+    if (request.action === "add_comment") {
+      return { type: "add_comment", comment: request.value.comment };
+    }
+    const select = CELL_ACTIONS[request.action]?.input === "select";
+    return {
+      type: request.action,
+      value: select ? (request.value === null ? null : idFromHref(request.value.href)) : request.value,
+      lock_version: request.lockVersion,
+    };
+  }
+
+  function valueText(value) {
+    if (value === null) return "none";
+    if (typeof value === "string" || typeof value === "number") return String(value);
+    if (typeof value?.name === "string") return value.name;
+    return undefined;
+  }
+
+  // A runAction for POST /actions/run. `send(body)` adds the session, posts the body and
+  // returns the fetch Response.
+  function actionClient(send) {
+    return async function runAction(request) {
+      const response = await send({
+        page: request.component.page,
+        component_id: request.component.id,
+        work_package_id: request.workPackageId,
+        action: editBody(request),
+      });
+      let body = null;
+      try {
+        body = await response.json();
+      } catch (error) {
+        body = null;
+      }
+      if (response.ok) {
+        return { status: "ok", edit: body };
+      }
+      const message = typeof body?.error?.message === "string" ? body.error.message : undefined;
+      if (response.status === 409) {
+        const details = body?.error?.details;
+        return {
+          status: "conflict",
+          currentText: details && "current_value" in details ? valueText(details.current_value) : undefined,
+        };
+      }
+      if (response.status === 403) {
+        return { status: "forbidden", message };
+      }
+      return { status: "error", message };
+    };
+  }
+
   function render(container, spec, options = {}) {
     const doc = container.ownerDocument ?? options.document ?? root.document;
     const b = makeBuilder(doc);
@@ -633,6 +1243,8 @@
       baseUrl: options.baseUrl ?? "",
       fetch: options.fetch ?? root.fetch?.bind(root),
       locale: options.locale ?? doc.documentElement?.lang,
+      runAction: typeof options.runAction === "function" ? options.runAction : null,
+      now: typeof options.now === "function" ? options.now : () => new Date(),
     };
     const valid = !specProblem(spec);
 
@@ -649,8 +1261,17 @@
     body.setAttribute("aria-live", "polite");
     section.appendChild(body);
     container.replaceChildren(section);
+    const notice = b.el("p", "aiw-component__notice");
+    notice.setAttribute("role", "status");
+
+    function setNotice(message, tone = "info") {
+      notice.textContent = message;
+      notice.className = `aiw-component__notice aiw-component__notice--${tone}`;
+      section.replaceChildren(...(message ? [header, notice, body] : [header, body]));
+    }
 
     let generation = 0;
+    let destroyed = false;
     let controller = null;
     let state = "loading";
 
@@ -675,6 +1296,8 @@
       }
       show("error", [box]);
     }
+
+    let editor = null;
 
     function refresh() {
       generation += 1;
@@ -706,7 +1329,7 @@
             );
             show("empty", [empty]);
           } else {
-            show("ready", RENDERERS[spec.block](b, spec, data, context.locale));
+            show("ready", RENDERERS[spec.block](b, spec, data, context.locale, editor));
           }
           return state;
         },
@@ -722,9 +1345,23 @@
     }
 
     function destroy() {
+      destroyed = true;
       generation += 1;
       controller?.abort();
       container.replaceChildren();
+    }
+
+    const editable = valid && spec.spec_version === 2 && spec.block !== "board" && context.runAction;
+    if (editable) {
+      editor = makeEditor(b, spec, context, {
+        refresh: () => refresh(),
+        setNotice,
+        isCurrent: () => !destroyed,
+        forbidden(message) {
+          setNotice(typeof message === "string" ? message : "", "danger");
+          showError(new ComponentError("edit_forbidden"));
+        },
+      });
     }
 
     const ready = refresh();
@@ -749,8 +1386,11 @@
     aggregate,
     errorMessage,
     ComponentError,
+    actionClient,
     BLOCKS,
     SOURCES,
+    CELL_ACTIONS,
+    FORM_ACTIONS,
   };
 
   root.AdaptiveComponentRenderer = api;

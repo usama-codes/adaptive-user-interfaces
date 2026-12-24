@@ -1564,6 +1564,36 @@
       return `I couldn't place "${spec.title}" on this page: ${where} isn't showing right now. It stays saved, so it appears once that part of the page is shown.`;
     }
 
+    // T7.4 forwards the user's OpenProject login, so the cookie has to be sent.
+    async function postAction(payload) {
+      const post = async function () {
+        const body = { session_id: await getSession(), ...payload };
+        if (hasProject) body.project_id = projectId;
+        return fetch(`${bffBaseUrl}/actions/run`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(body),
+        });
+      };
+
+      let response = await post();
+      if (response.status === 401) {
+        const error = await response.clone().json().catch(() => null);
+        if (error?.error?.code === "SESSION_NOT_FOUND") {
+          sessionPromise = null;
+          response = await post();
+        }
+      }
+      return response;
+    }
+
+    const runComponentAction =
+      typeof AdaptiveComponentRenderer === "object" &&
+      typeof AdaptiveComponentRenderer.actionClient === "function"
+        ? AdaptiveComponentRenderer.actionClient(postAction)
+        : undefined;
+
     // Turbo runs this again on every visit, so the previous page's slots stop first.
     document.aiwComponentSlots?.stop();
     const componentSlots =
@@ -1571,6 +1601,7 @@
         ? Slots.create({
             document,
             projectId: hasProject ? projectId : undefined,
+            runAction: runComponentAction,
             onUnplaced(spec) {
               if (!awaitingPlacement.has(componentKey(spec.page, spec.id))) {
                 appendMessage(unplacedMessage(spec), "assistant");
