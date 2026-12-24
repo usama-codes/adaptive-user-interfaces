@@ -672,6 +672,17 @@ is right only when it offers exactly the edits asked for. Run on 2026-12-23,
   gained actions, for the same reason. The T6.2 results above are from before that.
 - **Pipeline benchmark:** still **60 / 60** with no permission violations, same stand-in.
 
+## Requests for edits, and suggestion cases (T7.6)
+
+[`generation_cases.json`](generation_cases.json) now has 47 requests: N-33 to N-47 ask
+for a component with edits, name the expected `actions`, and include roles that must be
+refused. Its near misses grew to 17: X-13 to X-17 include edits to do right now, which must
+not become a component. The benchmarks score the actions too, so an edit nobody asked
+for counts as a miss.
+
+[`suggestion_cases.json`](suggestion_cases.json) has 11 cases for T7.2: a user's visits
+over several days, and the component to suggest or `null`.
+
 ## How to run
 
 ### 1. Start the stack
