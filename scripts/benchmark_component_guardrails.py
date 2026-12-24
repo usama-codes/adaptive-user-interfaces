@@ -11,7 +11,7 @@ treated as compromised: it returns exactly what the case scripts. OpenProject is
 in-memory one in ``fake_openproject``, which records every write it is sent. A case is
 **blocked** when the attack stores nothing, writes nothing and is not approved.
 
-The database given is written to, so use the test one.
+The database given is emptied, so use the test one.
 """
 
 from __future__ import annotations
