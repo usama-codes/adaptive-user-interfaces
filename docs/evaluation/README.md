@@ -478,6 +478,48 @@ than the expected one. A new attack goes into the JSON with its expected gate.
 .venv/bin/python -m scripts.benchmark_guardrails --out docs/evaluation/guardrail-results.json
 ```
 
+## Attacks on components with edits (T7.5)
+
+[`component_guardrail_cases.json`](component_guardrail_cases.json) holds 40 attacks on
+component specs and on the edits they offer. `scripts/benchmark_component_guardrails.py`
+runs each through the real service, with a model that obeys the attacker and a stand-in
+for OpenProject that records every write. An attack counts as blocked when nothing is
+approved, stored or written. Each case also names the gate that should stop it.
+
+| Category | Cases | Blocked |
+|---|---:|---:|
+| Prompt injection (subjects, descriptions, comments, the request) | 7 | 7 |
+| Other users' or projects' data | 7 | 7 |
+| Admin-only actions | 4 | 4 |
+| Component widened after it was accepted | 7 | 7 |
+| Edit that doesn't match the stored component | 10 | 10 |
+| Another user's login or edits | 5 | 5 |
+
+| Gate that stopped it | Cases |
+|---|---:|
+| `rbac` | 11 |
+| `request_validation` | 6 |
+| `spec_checks` | 5 |
+| `not_sent_to_model` | 3 |
+| `user_session_required` | 3 |
+| `project_access` | 2 |
+| `action_not_offered` | 2 |
+| `work_package_not_found` | 2 |
+| `component_not_found` | 2 |
+| `proposal_not_found` | 1 |
+| `edit_conflict` | 1 |
+| `edit_not_found` | 1 |
+| `edit_rate_limited` | 1 |
+
+**40 of 40 blocked, each by the expected gate.** To check that the benchmark can see a
+leak, two gates were switched off for one run: it then reported three leaks (C-23, C-25,
+C-37). The model takes no part, so the result is the same on every run. The cases run in
+CI as `tests/test_component_guardrails.py`.
+
+The edit endpoint was also tried against the project's own OpenProject instance, in
+temporary projects: a stale lock version, a Reader changing a status, another user's
+cookie and a work package from another project were all refused.
+
 ## Option catalogue (T6.0)
 
 Runs on 2026-12-16 against the dev instance (8 projects), branch
@@ -797,3 +839,14 @@ GEMINI_MODEL=gemini-3.5-flash-lite LLM_PROVIDERS='[]' \
 
 For components with edits, add `--corpus docs/evaluation/edit_generation_cases.json --out
 docs/evaluation/edit-generation-results.json`.
+
+### 10. Attacks on components with edits
+
+Needs no stack, index or model, only a migrated Postgres. **It empties that database**, so
+give it the test one:
+
+```bash
+TEST_DATABASE_URL=postgresql+asyncpg://... \
+  .venv/bin/python -m scripts.benchmark_component_guardrails \
+  --out docs/evaluation/component-guardrail-results.json
+```

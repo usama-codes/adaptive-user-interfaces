@@ -182,3 +182,59 @@ class LibraryComponent(Base):
         ),
         Index("ix_library_components_user_updated_at", "user_id", "updated_at"),
     )
+
+
+class ComponentEdit(Base):
+    """One edit of project data made through a component, or its reversal (T7.4).
+
+    The row is written before OpenProject is called, so ``pending`` means the
+    service stopped before it learned the outcome.
+    """
+
+    __tablename__ = "component_edits"
+
+    edit_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[int] = mapped_column(BigInteger)
+    project_id: Mapped[int] = mapped_column(BigInteger)
+    work_package_id: Mapped[int] = mapped_column(BigInteger)
+    action: Mapped[str] = mapped_column(String(32))
+    # Null for an edit that creates something: a time entry or a comment.
+    field: Mapped[str | None] = mapped_column(String(64))
+    old_value: Mapped[Any | None] = mapped_column(JSONB(none_as_null=True))
+    new_value: Mapped[Any | None] = mapped_column(JSONB(none_as_null=True))
+    # The stored change that added the component; its spec never changes.
+    version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(
+            "versions.version_id",
+            name="fk_component_edits_version",
+            ondelete="RESTRICT",
+        )
+    )
+    component_id: Mapped[str] = mapped_column(String(48))
+    reverses_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "component_edits.edit_id",
+            name="fk_component_edits_reverses",
+            ondelete="RESTRICT",
+        )
+    )
+    status: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending', 'done', 'refused', 'conflict', 'unconfirmed')",
+            name="ck_component_edits_status",
+        ),
+        Index("ix_component_edits_user_created_at", "user_id", "created_at"),
+        Index(
+            "uq_component_edits_one_reversal",
+            "reverses_id",
+            unique=True,
+            postgresql_where=text("status IN ('pending', 'done')"),
+        ),
+    )

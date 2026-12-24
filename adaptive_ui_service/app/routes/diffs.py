@@ -78,7 +78,7 @@ def _resolve_project_id(session: Session, project_id: int | None) -> int:
     return resolved
 
 
-def _history_project_id(
+def history_project_id(
     session: Session, project_id: int | None, page: str | None
 ) -> int:
     """The project whose history a page loads; a page may have none."""
@@ -130,7 +130,7 @@ async def read_audit(
     entries = await diff_store_service.list_audit(
         db,
         user_id=session.user_id,
-        project_id=_history_project_id(session, project_id, page),
+        project_id=history_project_id(session, project_id, page),
     )
     return AuditResponse(
         entries=[
@@ -155,7 +155,7 @@ async def read_active_chain(
     version_id, diffs = await diff_store_service.active_chain(
         db,
         user_id=session.user_id,
-        project_id=_history_project_id(session, project_id, page),
+        project_id=history_project_id(session, project_id, page),
     )
     return ActiveChainResponse(
         version_id=version_id,

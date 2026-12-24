@@ -705,6 +705,74 @@ For T7.4 and T7.7:
   refuses the edit in the others.
 - `component-renderer.js` still refuses every v2 spec, until T7.7.
 
+### Running an edit (T7.4)
+
+`POST /actions/run` makes one edit that a component on the user's page offers, and
+`POST /actions/{edit_id}/reverse` undoes it.
+
+```json
+{"session_id": "…", "project_id": 1, "page": "my_page", "component_id": "my-open-tasks",
+ "work_package_id": 42, "action": {"type": "change_status", "value": 7, "lock_version": 3}}
+```
+
+`project_id` is optional and picks the history the component is stored in, as for diffs.
+`action` takes, by type:
+
+| Type | Fields |
+|---|---|
+| `change_status` | `value` (status id), `lock_version` |
+| `change_assignee` | `value` (user id or `null`), `lock_version` |
+| `change_start_date`, `change_finish_date` | `value` (`YYYY-MM-DD` or `null`), `lock_version` |
+| `change_progress` | `value` (0–100), `lock_version` |
+| `log_time` | `hours` (over 0, up to 24), `spent_on`, optional `activity_id` and `comment` |
+| `add_comment` | `comment` |
+
+`lock_version` is the row's `lockVersion` as the user saw it. The reply is the same for
+both endpoints; `reverses_id` is set on an undo, and `lock_version` is the row's new one:
+
+```json
+{"edit_id": "…", "reverses_id": null, "action": "change_status", "work_package_id": 42,
+ "field": "status", "old_value": {"id": 1, "name": "New"},
+ "new_value": {"id": 7, "name": "In progress"}, "lock_version": 4}
+```
+
+**Whose login.** The edit is sent as the user, never as the service account. A session
+with an API token uses that token; a browser session has none, so the service forwards
+the request's OpenProject cookie (`OPENPROJECT_SESSION_COOKIE`, default
+`_open_project_session`). The widget must therefore call with `credentials: "include"`.
+The request's `Origin` must be `OPENPROJECT_ORIGIN`, and `/users/me` must be the
+session's user. The browser sends the cookie only if the service shares OpenProject's
+host name.
+
+**Checks, in order.** The component is stored for this user and page; it offers this
+action; the permission gate still accepts its spec; the user can see the work package
+(for `current_project`, in that project or its subprojects); the user holds the action's
+permission in the work package's own project; `lock_version` is current. OpenProject
+then applies its own rules.
+
+**Audit.** Every edit that passes the checks has a row in `component_edits` (migration
+`0004`): who, which component version, work package, action, old and new value, and
+`status`. The row is committed as `pending` before OpenProject is called and becomes
+`done`, `refused`, `conflict` or `unconfirmed`. A comment's text is not stored. A write
+is sent once and never retried.
+
+**Undo.** Only the user's own `done` edit, once, and only while OpenProject still holds
+the value it wrote. Undoing `log_time` deletes the time entry; a comment can't be undone.
+
+| Code | Status | When |
+|---|---|---|
+| `USER_SESSION_REQUIRED` | 401 | no usable login, or another user's |
+| `ACTION_FORBIDDEN` | 403 | a permission is missing; the message names it |
+| `COMPONENT_NOT_FOUND`, `WORK_PACKAGE_NOT_FOUND`, `EDIT_NOT_FOUND` | 404 | not there, or not visible to the user |
+| `EDIT_CONFLICT` | 409 | changed since; `details` has `field`, `current_value` and `lock_version` |
+| `ACTION_NOT_OFFERED` | 422 | the component doesn't offer it |
+| `EDIT_REFUSED` | 422 | OpenProject said no; the message is its reason |
+| `EDIT_NOT_REVERSIBLE` | 422 | a comment, an undo, or already undone |
+| `EDIT_RATE_LIMITED` | 429 | over `EDIT_RATE_LIMIT` (30) a minute; `details.retry_after_seconds` |
+| `EDIT_UNCONFIRMED` | 502 | no clear answer: it may have been made, so reload before trying again |
+
+The rate limit is counted per process.
+
 ### Data sources and permissions (T6.4)
 
 `DATA_SOURCES` in `app/services/data_sources.py` maps every source to where it is read

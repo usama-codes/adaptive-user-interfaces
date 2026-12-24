@@ -13,6 +13,7 @@ from adaptive_ui_service.app.core.config import settings
 from adaptive_ui_service.app.core.openproject_client import OpenProjectClient
 from adaptive_ui_service.app.models.capability import Capability
 from adaptive_ui_service.app.services import fast_path_service, option_catalogue
+from adaptive_ui_service.app.services.action_service import EditRateLimiter
 from adaptive_ui_service.app.services.component_library_service import ComponentLibrary
 
 
@@ -43,6 +44,15 @@ def get_component_library(request: Request) -> ComponentLibrary:
         settings.embedding_model_name,
         settings.fast_path_threshold,
     )
+
+
+def get_edit_limiter(request: Request) -> EditRateLimiter:
+    limiter = getattr(request.app.state, "edit_limiter", None)
+    if limiter is None:
+        limiter = request.app.state.edit_limiter = EditRateLimiter(
+            settings.edit_rate_limit
+        )
+    return limiter
 
 
 def get_openproject_client(request: Request) -> OpenProjectClient:
