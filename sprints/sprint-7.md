@@ -223,7 +223,7 @@ The read-only renderer from T6.7 needs to let users edit through a component, us
 
 ### Definition of Done
 
-- [ ] All T7.1 example specs render and edit in the test page
+- [x] All T7.1 example specs render and edit in the test page
 - [ ] Widget tests pass in CI
 
 ### Acceptance Criteria
