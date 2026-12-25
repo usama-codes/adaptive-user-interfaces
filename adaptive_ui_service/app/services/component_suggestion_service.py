@@ -105,9 +105,10 @@ def with_view(arguments: dict[str, Any], view: ViewRepeatedSignal) -> dict[str, 
     fields = arguments.get("fields")
     if isinstance(fields, list):
         shown = {item.get("field") for item in fields if isinstance(item, dict)}
-        arguments["fields"] = fields + [
-            {"field": name} for name in view.columns_added if name not in shown
-        ]
+        # The model sometimes shows only the added column, without saying of what.
+        missing = [{"field": "subject"}] if "subject" not in shown else []
+        added = [{"field": name} for name in view.columns_added if name not in shown]
+        arguments["fields"] = missing + fields + added
     return arguments
 
 

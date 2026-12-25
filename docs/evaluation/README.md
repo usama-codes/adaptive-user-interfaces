@@ -759,6 +759,13 @@ stand-in OpenProject as T6.2. No request hit the daily quota.
   then refused by generation.
 - The prompt was tuned on part of this corpus, so other requests may do worse.
 
+**Suggestions with the real model (T7.2), 2026-12-25.** S-01 to S-05, the cases that
+expect a component, were each sent twice with the option snapshot. All 10 specs passed
+every gate and read the expected filters, sort, grouping and column, and the titles, read
+by hand, fit the view. One S-04 table showed only "% done", without the subject, so the
+service now always adds the subject. The tests cover that; the model was not asked again
+afterwards.
+
 ## How to run
 
 ### 1. Start the stack

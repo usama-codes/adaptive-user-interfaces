@@ -114,6 +114,18 @@ async def test_a_case_gives_the_expected_spec(case: dict, model) -> None:  # noq
 
 
 @pytest.mark.asyncio
+async def test_a_table_always_says_which_work_packages(model) -> None:  # noqa: F811
+    only_progress = _answer(block="table", fields=[{"field": "percentageDone"}])
+    model(_turn((GENERATE_COMPONENT_TOOL, only_progress)))
+
+    outcome = await _suggest(_signal(CASES["S-04"]["expected"]))
+
+    assert outcome.capability is not None
+    spec = outcome.capability.ui_change["value"]
+    assert [item["field"] for item in spec["fields"]] == ["subject", "percentageDone"]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "signal",
     [
