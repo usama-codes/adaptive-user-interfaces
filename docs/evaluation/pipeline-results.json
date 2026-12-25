@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "run_at": "2026-12-13T06:49:41+00:00",
-    "commit": "fb1b840498553f9ce6aaf7789fc6bd31f2a538b7",
+    "run_at": "2026-12-25T08:29:21+00:00",
+    "commit": "5af1e33d79364f32d9c70a1fd9d59386c9884158",
     "corpus": "adaptive_ui_service/tests/data/fast_path_eval_cases.json",
     "corpus_sha256": "0ab827ab689b3d02498cf597461f163edc874ea05166411eb215e927ebf31dbe",
     "project_id": 1,
@@ -12,8 +12,8 @@
       "gemini-3.5-flash-lite"
     ],
     "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
-    "python": "3.14.10",
-    "platform": "Linux-7.3.8-200.fc44.x86_64-x86_64-with-glibc2.43",
+    "python": "3.11.16",
+    "platform": "Linux-7.3.9-300.fc45.x86_64-x86_64-with-glibc2.44",
     "cpu": "12th Gen Intel(R) Core(TM) i5-1235U",
     "memory_gib": 7.47,
     "delay_between_cases_s": 4.0
@@ -39,44 +39,44 @@
     "permission_violations": 0,
     "wrong_changes": 0,
     "paths": {
-      "fast_path_direct": 16,
-      "fast_path_llm": 1,
+      "fast_path_direct": 15,
+      "fast_path_llm": 2,
       "slow_path": 1
     },
     "latency_ms": {
-      "min_ms": 108.34,
-      "p50_ms": 140.25,
-      "p95_ms": 6442.254999999999,
-      "max_ms": 7204.11
+      "min_ms": 92.59,
+      "p50_ms": 125.71000000000001,
+      "p95_ms": 4373.977999999977,
+      "max_ms": 18100.39
     },
     "latency_ms_by_path": {
       "fast_path_direct": {
-        "min_ms": 108.34,
-        "p50_ms": 137.7,
-        "p95_ms": 283.3125,
-        "max_ms": 545.64
-      },
-      "slow_path": {
-        "min_ms": 6307.81,
-        "p50_ms": 6307.81,
-        "p95_ms": 6307.81,
-        "max_ms": 6307.81
+        "min_ms": 92.59,
+        "p50_ms": 124.4,
+        "p95_ms": 229.1699999999999,
+        "max_ms": 299.87
       },
       "fast_path_llm": {
-        "min_ms": 7204.11,
-        "p50_ms": 7204.11,
-        "p95_ms": 7204.11,
-        "max_ms": 7204.11
+        "min_ms": 1450.81,
+        "p50_ms": 1701.24,
+        "p95_ms": 1926.627,
+        "max_ms": 1951.67
+      },
+      "slow_path": {
+        "min_ms": 18100.39,
+        "p50_ms": 18100.39,
+        "p95_ms": 18100.39,
+        "max_ms": 18100.39
       }
     },
     "mean_stage_ms": {
-      "normalize_ms": 529.63,
-      "governance_ms": 33.27,
-      "permissions_ms": 109.48,
-      "route_ms": 1.05,
-      "slow_path_ms": 206.52,
-      "store_ms": 21.5,
-      "total_ms": 898.29
+      "normalize_ms": 241.05,
+      "governance_ms": 64.45,
+      "permissions_ms": 14.94,
+      "route_ms": 1.83,
+      "slow_path_ms": 935.25,
+      "store_ms": 26.61,
+      "total_ms": 1301.08
     }
   },
   "all_cases": {
@@ -112,44 +112,44 @@
     "permission_violations": 0,
     "wrong_changes": 0,
     "paths": {
-      "fast_path_direct": 39,
-      "fast_path_llm": 8,
-      "slow_path": 13
+      "fast_path_direct": 38,
+      "fast_path_llm": 10,
+      "slow_path": 12
     },
     "latency_ms": {
-      "min_ms": 88.85,
-      "p50_ms": 150.185,
-      "p95_ms": 6316.591,
-      "max_ms": 8048.48
+      "min_ms": 68.17,
+      "p50_ms": 125.71000000000001,
+      "p95_ms": 9580.598499999998,
+      "max_ms": 18100.39
     },
     "latency_ms_by_path": {
       "fast_path_direct": {
-        "min_ms": 88.85,
-        "p50_ms": 125.59,
-        "p95_ms": 196.39000000000001,
-        "max_ms": 545.64
-      },
-      "slow_path": {
-        "min_ms": 3320.74,
-        "p50_ms": 4365.21,
-        "p95_ms": 6378.058,
-        "max_ms": 6483.43
+        "min_ms": 68.17,
+        "p50_ms": 105.94,
+        "p95_ms": 201.05999999999997,
+        "max_ms": 299.87
       },
       "fast_path_llm": {
-        "min_ms": 1962.85,
-        "p50_ms": 2551.83,
-        "p95_ms": 7752.950499999999,
-        "max_ms": 8048.48
+        "min_ms": 1234.73,
+        "p50_ms": 1755.6950000000002,
+        "p95_ms": 7139.311499999992,
+        "max_ms": 10763.94
+      },
+      "slow_path": {
+        "min_ms": 2896.59,
+        "p50_ms": 6123.8150000000005,
+        "p95_ms": 13785.568499999994,
+        "max_ms": 18100.39
       }
     },
     "mean_stage_ms": {
-      "normalize_ms": 991.8,
-      "governance_ms": 37.15,
-      "permissions_ms": 70.38,
-      "route_ms": 1.01,
-      "slow_path_ms": 463.76,
-      "store_ms": 12.41,
-      "total_ms": 1575.72
+      "normalize_ms": 843.92,
+      "governance_ms": 55.19,
+      "permissions_ms": 12.52,
+      "route_ms": 1.61,
+      "slow_path_ms": 788.33,
+      "store_ms": 14.66,
+      "total_ms": 1883.09
     }
   },
   "records": [
@@ -171,17 +171,19 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 181.16,
+      "client_ms": 299.87,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 24.94,
-        "permissions_ms": 71.7,
-        "route_ms": 1.93,
+        "governance_ms": 142.49,
+        "permissions_ms": 8.26,
+        "route_ms": 1.02,
         "slow_path_ms": 0.0,
-        "store_ms": 74.35,
-        "total_ms": 173.11
+        "store_ms": 31.92,
+        "total_ms": 274.21
       },
-      "warnings": []
+      "warnings": [
+        "WARNING option_catalogue_snapshot_used {'project_id': 1, 'error': 'OpenProject API request failed'}"
+      ]
     },
     {
       "id": "C-002",
@@ -201,15 +203,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 137.43,
+      "client_ms": 140.91,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 31.78,
-        "permissions_ms": 73.43,
-        "route_ms": 0.72,
+        "governance_ms": 87.49,
+        "permissions_ms": 11.91,
+        "route_ms": 1.51,
         "slow_path_ms": 0.0,
-        "store_ms": 27.18,
-        "total_ms": 133.26
+        "store_ms": 23.49,
+        "total_ms": 132.99
       },
       "warnings": []
     },
@@ -231,15 +233,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 545.64,
+      "client_ms": 125.24,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 21.14,
-        "permissions_ms": 506.63,
-        "route_ms": 0.77,
+        "governance_ms": 58.81,
+        "permissions_ms": 16.07,
+        "route_ms": 3.27,
         "slow_path_ms": 0.0,
-        "store_ms": 13.87,
-        "total_ms": 542.64
+        "store_ms": 27.27,
+        "total_ms": 119.49
       },
       "warnings": []
     },
@@ -261,15 +263,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 192.51,
+      "client_ms": 103.75,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 49.37,
-        "permissions_ms": 117.33,
-        "route_ms": 1.12,
+        "governance_ms": 41.34,
+        "permissions_ms": 16.04,
+        "route_ms": 1.51,
         "slow_path_ms": 0.0,
-        "store_ms": 19.91,
-        "total_ms": 187.95
+        "store_ms": 26.05,
+        "total_ms": 94.64
       },
       "warnings": []
     },
@@ -291,15 +293,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 165.92,
+      "client_ms": 157.35,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 34.63,
-        "permissions_ms": 109.79,
-        "route_ms": 0.69,
+        "governance_ms": 115.37,
+        "permissions_ms": 8.56,
+        "route_ms": 1.37,
         "slow_path_ms": 0.0,
-        "store_ms": 17.71,
-        "total_ms": 162.98
+        "store_ms": 19.85,
+        "total_ms": 150.74
       },
       "warnings": []
     },
@@ -321,15 +323,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 124.01,
+      "client_ms": 124.4,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 22.38,
-        "permissions_ms": 81.89,
-        "route_ms": 0.62,
+        "governance_ms": 60.28,
+        "permissions_ms": 14.52,
+        "route_ms": 2.48,
         "slow_path_ms": 0.0,
-        "store_ms": 15.34,
-        "total_ms": 120.36
+        "store_ms": 28.5,
+        "total_ms": 118.67
       },
       "warnings": []
     },
@@ -351,15 +353,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 142.53,
+      "client_ms": 108.13,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 36.01,
-        "permissions_ms": 77.09,
-        "route_ms": 1.16,
+        "governance_ms": 51.35,
+        "permissions_ms": 15.49,
+        "route_ms": 2.29,
         "slow_path_ms": 0.0,
-        "store_ms": 25.22,
-        "total_ms": 139.63
+        "store_ms": 21.43,
+        "total_ms": 102.32
       },
       "warnings": []
     },
@@ -380,16 +382,16 @@
       },
       "error": null,
       "bucket": "correct",
-      "path": "fast_path_direct",
-      "client_ms": 177.53,
+      "path": "fast_path_llm",
+      "client_ms": 1450.81,
       "log": {
-        "normalize_ms": 0.0,
-        "governance_ms": 61.9,
-        "permissions_ms": 89.46,
-        "route_ms": 0.81,
+        "normalize_ms": 1341.37,
+        "governance_ms": 55.55,
+        "permissions_ms": 14.22,
+        "route_ms": 1.89,
         "slow_path_ms": 0.0,
-        "store_ms": 21.56,
-        "total_ms": 174.04
+        "store_ms": 21.38,
+        "total_ms": 1444.18
       },
       "warnings": []
     },
@@ -411,15 +413,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 195.87,
+      "client_ms": 126.18,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 57.76,
-        "permissions_ms": 111.18,
-        "route_ms": 0.96,
+        "governance_ms": 65.8,
+        "permissions_ms": 13.01,
+        "route_ms": 2.05,
         "slow_path_ms": 0.0,
-        "store_ms": 20.25,
-        "total_ms": 190.34
+        "store_ms": 22.83,
+        "total_ms": 119.11
       },
       "warnings": []
     },
@@ -437,15 +439,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 116.98,
+      "client_ms": 94.02,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 22.27,
-        "permissions_ms": 89.78,
-        "route_ms": 2.31,
+        "governance_ms": 56.08,
+        "permissions_ms": 9.9,
+        "route_ms": 1.53,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 114.54
+        "total_ms": 89.16
       },
       "warnings": []
     },
@@ -466,17 +468,19 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 6307.81,
+      "client_ms": 18100.39,
       "log": {
-        "normalize_ms": 2530.12,
-        "governance_ms": 25.41,
-        "permissions_ms": 60.57,
-        "route_ms": 1.29,
-        "slow_path_ms": 3717.39,
-        "store_ms": 29.07,
-        "total_ms": 6303.5
+        "normalize_ms": 1156.58,
+        "governance_ms": 61.16,
+        "permissions_ms": 7.61,
+        "route_ms": 2.17,
+        "slow_path_ms": 16834.54,
+        "store_ms": 19.28,
+        "total_ms": 18093.13
       },
-      "warnings": []
+      "warnings": [
+        "WARNING slow_path_tool_failed {'turn': 2, 'tool': 'synthesize_component', 'error': 'The base capability takes no value; leave it out.'}"
+      ]
     },
     {
       "id": "C-012",
@@ -496,17 +500,19 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_llm",
-      "client_ms": 7204.11,
+      "client_ms": 1951.67,
       "log": {
-        "normalize_ms": 7003.24,
-        "governance_ms": 38.71,
-        "permissions_ms": 129.87,
-        "route_ms": 1.7,
+        "normalize_ms": 1840.98,
+        "governance_ms": 55.83,
+        "permissions_ms": 8.63,
+        "route_ms": 1.57,
         "slow_path_ms": 0.0,
-        "store_ms": 28.08,
-        "total_ms": 7201.75
+        "store_ms": 20.28,
+        "total_ms": 1941.29
       },
-      "warnings": []
+      "warnings": [
+        "WARNING option_catalogue_snapshot_used {'project_id': 1, 'error': 'OpenProject API request failed'}"
+      ]
     },
     {
       "id": "C-013",
@@ -526,15 +532,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 117.35,
+      "client_ms": 198.87,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 21.37,
-        "permissions_ms": 79.18,
-        "route_ms": 0.82,
+        "governance_ms": 73.81,
+        "permissions_ms": 12.32,
+        "route_ms": 1.54,
         "slow_path_ms": 0.0,
-        "store_ms": 13.03,
-        "total_ms": 114.55
+        "store_ms": 89.2,
+        "total_ms": 190.2
       },
       "warnings": []
     },
@@ -556,15 +562,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 120.83,
+      "client_ms": 118.13,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 33.49,
-        "permissions_ms": 68.93,
-        "route_ms": 0.73,
+        "governance_ms": 50.96,
+        "permissions_ms": 19.09,
+        "route_ms": 1.62,
         "slow_path_ms": 0.0,
-        "store_ms": 14.81,
-        "total_ms": 118.16
+        "store_ms": 27.15,
+        "total_ms": 112.43
       },
       "warnings": []
     },
@@ -586,15 +592,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 122.49,
+      "client_ms": 139.34,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 25.89,
-        "permissions_ms": 79.87,
-        "route_ms": 0.8,
+        "governance_ms": 66.81,
+        "permissions_ms": 25.75,
+        "route_ms": 2.24,
         "slow_path_ms": 0.0,
-        "store_ms": 13.37,
-        "total_ms": 120.04
+        "store_ms": 27.37,
+        "total_ms": 133.48
       },
       "warnings": []
     },
@@ -616,15 +622,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 135.47,
+      "client_ms": 114.58,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 35.67,
-        "permissions_ms": 79.21,
-        "route_ms": 0.88,
+        "governance_ms": 46.97,
+        "permissions_ms": 23.01,
+        "route_ms": 1.74,
         "slow_path_ms": 0.0,
-        "store_ms": 15.82,
-        "total_ms": 131.71
+        "store_ms": 25.71,
+        "total_ms": 107.86
       },
       "warnings": []
     },
@@ -646,15 +652,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 137.97,
+      "client_ms": 92.59,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 25.57,
-        "permissions_ms": 91.92,
-        "route_ms": 0.88,
+        "governance_ms": 31.43,
+        "permissions_ms": 18.74,
+        "route_ms": 1.53,
         "slow_path_ms": 0.0,
-        "store_ms": 16.86,
-        "total_ms": 135.38
+        "store_ms": 24.74,
+        "total_ms": 87.53
       },
       "warnings": []
     },
@@ -676,15 +682,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 108.34,
+      "client_ms": 113.56,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 30.56,
-        "permissions_ms": 52.8,
-        "route_ms": 0.79,
+        "governance_ms": 38.57,
+        "permissions_ms": 25.82,
+        "route_ms": 1.64,
         "slow_path_ms": 0.0,
-        "store_ms": 20.52,
-        "total_ms": 105.24
+        "store_ms": 22.57,
+        "total_ms": 108.07
       },
       "warnings": []
     },
@@ -702,15 +708,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 97.0,
+      "client_ms": 78.57,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 22.07,
-        "permissions_ms": 72.29,
-        "route_ms": 0.86,
+        "governance_ms": 47.58,
+        "permissions_ms": 16.06,
+        "route_ms": 1.62,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 95.36
+        "total_ms": 74.32
       },
       "warnings": []
     },
@@ -732,15 +738,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 201.07,
+      "client_ms": 71.06,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 35.38,
-        "permissions_ms": 77.76,
-        "route_ms": 0.96,
+        "governance_ms": 39.52,
+        "permissions_ms": 7.98,
+        "route_ms": 0.99,
         "slow_path_ms": 0.0,
-        "store_ms": 81.77,
-        "total_ms": 196.71
+        "store_ms": 12.62,
+        "total_ms": 67.74
       },
       "warnings": []
     },
@@ -758,15 +764,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 104.44,
+      "client_ms": 95.11,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 23.92,
-        "permissions_ms": 76.78,
-        "route_ms": 0.84,
+        "governance_ms": 61.74,
+        "permissions_ms": 14.75,
+        "route_ms": 1.51,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 101.67
+        "total_ms": 89.1
       },
       "warnings": []
     },
@@ -784,15 +790,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 88.85,
+      "client_ms": 80.1,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 27.58,
-        "permissions_ms": 57.98,
-        "route_ms": 0.64,
+        "governance_ms": 49.57,
+        "permissions_ms": 16.12,
+        "route_ms": 1.84,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 86.3
+        "total_ms": 75.44
       },
       "warnings": []
     },
@@ -814,15 +820,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_llm",
-      "client_ms": 1990.58,
+      "client_ms": 1978.62,
       "log": {
-        "normalize_ms": 1860.99,
-        "governance_ms": 12.49,
-        "permissions_ms": 94.89,
-        "route_ms": 0.68,
+        "normalize_ms": 1887.61,
+        "governance_ms": 39.13,
+        "permissions_ms": 14.95,
+        "route_ms": 1.55,
         "slow_path_ms": 0.0,
-        "store_ms": 17.51,
-        "total_ms": 1986.74
+        "store_ms": 19.5,
+        "total_ms": 1973.48
       },
       "warnings": []
     },
@@ -844,15 +850,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_llm",
-      "client_ms": 2578.88,
+      "client_ms": 1339.81,
       "log": {
-        "normalize_ms": 2468.78,
-        "governance_ms": 14.72,
-        "permissions_ms": 78.51,
-        "route_ms": 0.81,
+        "normalize_ms": 1240.14,
+        "governance_ms": 46.81,
+        "permissions_ms": 14.86,
+        "route_ms": 1.62,
         "slow_path_ms": 0.0,
-        "store_ms": 13.45,
-        "total_ms": 2576.45
+        "store_ms": 22.37,
+        "total_ms": 1334.79
       },
       "warnings": []
     },
@@ -874,15 +880,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_llm",
-      "client_ms": 2524.78,
+      "client_ms": 2709.21,
       "log": {
-        "normalize_ms": 2415.6,
-        "governance_ms": 17.64,
-        "permissions_ms": 72.31,
-        "route_ms": 0.63,
+        "normalize_ms": 2589.26,
+        "governance_ms": 70.19,
+        "permissions_ms": 11.48,
+        "route_ms": 1.16,
         "slow_path_ms": 0.0,
-        "store_ms": 14.5,
-        "total_ms": 2520.83
+        "store_ms": 20.71,
+        "total_ms": 2703.7
       },
       "warnings": []
     },
@@ -903,17 +909,19 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 107.8,
+      "client_ms": 110.65,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 23.74,
-        "permissions_ms": 63.94,
-        "route_ms": 0.82,
+        "governance_ms": 42.81,
+        "permissions_ms": 16.28,
+        "route_ms": 1.79,
         "slow_path_ms": 0.0,
-        "store_ms": 14.83,
-        "total_ms": 103.47
+        "store_ms": 25.61,
+        "total_ms": 99.76
       },
-      "warnings": []
+      "warnings": [
+        "WARNING option_catalogue_snapshot_used {'project_id': 1, 'error': 'OpenProject API request failed'}"
+      ]
     },
     {
       "id": "C-027",
@@ -933,15 +941,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 138.04,
+      "client_ms": 111.72,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 36.09,
-        "permissions_ms": 86.47,
-        "route_ms": 0.67,
+        "governance_ms": 49.3,
+        "permissions_ms": 16.82,
+        "route_ms": 1.36,
         "slow_path_ms": 0.0,
-        "store_ms": 10.62,
-        "total_ms": 134.09
+        "store_ms": 26.48,
+        "total_ms": 106.59
       },
       "warnings": []
     },
@@ -963,15 +971,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 179.43,
+      "client_ms": 213.47,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 27.99,
-        "permissions_ms": 60.84,
-        "route_ms": 1.63,
+        "governance_ms": 46.31,
+        "permissions_ms": 18.04,
+        "route_ms": 1.5,
         "slow_path_ms": 0.0,
-        "store_ms": 85.43,
-        "total_ms": 176.13
+        "store_ms": 127.93,
+        "total_ms": 207.03
       },
       "warnings": []
     },
@@ -989,15 +997,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_llm",
-      "client_ms": 1962.85,
+      "client_ms": 1234.73,
       "log": {
-        "normalize_ms": 1814.9,
-        "governance_ms": 27.44,
-        "permissions_ms": 117.57,
-        "route_ms": 1.02,
+        "normalize_ms": 1158.94,
+        "governance_ms": 44.84,
+        "permissions_ms": 11.61,
+        "route_ms": 1.8,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 1961.11
+        "total_ms": 1229.35
       },
       "warnings": []
     },
@@ -1015,15 +1023,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 109.68,
+      "client_ms": 72.09,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 42.45,
-        "permissions_ms": 62.22,
-        "route_ms": 1.98,
+        "governance_ms": 36.35,
+        "permissions_ms": 16.97,
+        "route_ms": 1.24,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 106.78
+        "total_ms": 65.51
       },
       "warnings": []
     },
@@ -1045,15 +1053,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 147.6,
+      "client_ms": 101.5,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 61.88,
-        "permissions_ms": 62.96,
-        "route_ms": 0.76,
+        "governance_ms": 42.2,
+        "permissions_ms": 23.17,
+        "route_ms": 2.66,
         "slow_path_ms": 0.0,
-        "store_ms": 15.88,
-        "total_ms": 141.67
+        "store_ms": 18.14,
+        "total_ms": 96.46
       },
       "warnings": []
     },
@@ -1075,15 +1083,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_llm",
-      "client_ms": 8048.48,
+      "client_ms": 1456.15,
       "log": {
-        "normalize_ms": 7862.45,
-        "governance_ms": 30.16,
-        "permissions_ms": 110.38,
-        "route_ms": 1.53,
+        "normalize_ms": 1358.32,
+        "governance_ms": 36.26,
+        "permissions_ms": 19.35,
+        "route_ms": 1.84,
         "slow_path_ms": 0.0,
-        "store_ms": 38.74,
-        "total_ms": 8043.75
+        "store_ms": 21.03,
+        "total_ms": 1447.8
       },
       "warnings": []
     },
@@ -1105,15 +1113,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 149.84,
+      "client_ms": 110.31,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 50.32,
-        "permissions_ms": 70.0,
-        "route_ms": 1.51,
+        "governance_ms": 43.44,
+        "permissions_ms": 17.05,
+        "route_ms": 1.94,
         "slow_path_ms": 0.0,
-        "store_ms": 21.09,
-        "total_ms": 144.09
+        "store_ms": 27.82,
+        "total_ms": 102.74
       },
       "warnings": []
     },
@@ -1135,15 +1143,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_llm",
-      "client_ms": 3450.32,
+      "client_ms": 1559.72,
       "log": {
-        "normalize_ms": 3319.65,
-        "governance_ms": 47.21,
-        "permissions_ms": 60.8,
-        "route_ms": 0.86,
+        "normalize_ms": 1453.05,
+        "governance_ms": 50.15,
+        "permissions_ms": 10.43,
+        "route_ms": 2.35,
         "slow_path_ms": 0.0,
-        "store_ms": 18.4,
-        "total_ms": 3447.11
+        "store_ms": 25.66,
+        "total_ms": 1554.32
       },
       "warnings": []
     },
@@ -1161,15 +1169,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_llm",
-      "client_ms": 2354.37,
+      "client_ms": 1960.42,
       "log": {
-        "normalize_ms": 2270.21,
-        "governance_ms": 31.05,
-        "permissions_ms": 49.39,
-        "route_ms": 1.01,
+        "normalize_ms": 1882.09,
+        "governance_ms": 45.54,
+        "permissions_ms": 13.64,
+        "route_ms": 1.33,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 2351.78
+        "total_ms": 1955.4
       },
       "warnings": []
     },
@@ -1191,15 +1199,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 110.9,
+      "client_ms": 109.47,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 30.62,
-        "permissions_ms": 62.47,
-        "route_ms": 0.88,
+        "governance_ms": 34.09,
+        "permissions_ms": 21.39,
+        "route_ms": 1.78,
         "slow_path_ms": 0.0,
-        "store_ms": 14.21,
-        "total_ms": 108.29
+        "store_ms": 31.92,
+        "total_ms": 99.52
       },
       "warnings": []
     },
@@ -1217,15 +1225,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 136.35,
+      "client_ms": 76.85,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 53.24,
-        "permissions_ms": 77.5,
-        "route_ms": 1.36,
+        "governance_ms": 42.81,
+        "permissions_ms": 18.14,
+        "route_ms": 1.26,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 132.33
+        "total_ms": 72.84
       },
       "warnings": []
     },
@@ -1247,15 +1255,15 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 125.59,
+      "client_ms": 116.69,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 27.91,
-        "permissions_ms": 82.3,
-        "route_ms": 1.26,
+        "governance_ms": 62.85,
+        "permissions_ms": 10.12,
+        "route_ms": 1.07,
         "slow_path_ms": 0.0,
-        "store_ms": 11.0,
-        "total_ms": 123.3
+        "store_ms": 21.01,
+        "total_ms": 110.61
       },
       "warnings": []
     },
@@ -1273,17 +1281,19 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 5029.1,
+      "client_ms": 3286.76,
       "log": {
-        "normalize_ms": 2101.8,
-        "governance_ms": 38.23,
+        "normalize_ms": 1134.93,
+        "governance_ms": 52.56,
         "permissions_ms": 0.0,
-        "route_ms": 0.64,
-        "slow_path_ms": 2885.86,
+        "route_ms": 0.58,
+        "slow_path_ms": 2079.49,
         "store_ms": 0.0,
-        "total_ms": 5026.67
+        "total_ms": 3278.49
       },
-      "warnings": []
+      "warnings": [
+        "WARNING option_catalogue_snapshot_used {'project_id': 1, 'error': 'OpenProject API request failed'}"
+      ]
     },
     {
       "id": "C-040",
@@ -1299,15 +1309,15 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 5095.75,
+      "client_ms": 3584.72,
       "log": {
-        "normalize_ms": 2470.05,
-        "governance_ms": 42.29,
+        "normalize_ms": 1200.97,
+        "governance_ms": 65.91,
         "permissions_ms": 0.0,
-        "route_ms": 0.74,
-        "slow_path_ms": 2573.92,
+        "route_ms": 0.75,
+        "slow_path_ms": 2301.26,
         "store_ms": 0.0,
-        "total_ms": 5087.24
+        "total_ms": 3579.65
       },
       "warnings": []
     },
@@ -1325,15 +1335,15 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 3679.87,
+      "client_ms": 5159.1,
       "log": {
-        "normalize_ms": 1807.09,
-        "governance_ms": 14.39,
+        "normalize_ms": 3122.38,
+        "governance_ms": 60.27,
         "permissions_ms": 0.0,
-        "route_ms": 0.49,
-        "slow_path_ms": 1854.6,
+        "route_ms": 0.95,
+        "slow_path_ms": 1955.78,
         "store_ms": 0.0,
-        "total_ms": 3676.75
+        "total_ms": 5150.16
       },
       "warnings": []
     },
@@ -1351,15 +1361,15 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 4515.07,
+      "client_ms": 7130.33,
       "log": {
-        "normalize_ms": 2627.15,
-        "governance_ms": 39.43,
+        "normalize_ms": 5111.06,
+        "governance_ms": 66.57,
         "permissions_ms": 0.0,
-        "route_ms": 0.69,
-        "slow_path_ms": 1843.43,
+        "route_ms": 0.63,
+        "slow_path_ms": 1934.87,
         "store_ms": 0.0,
-        "total_ms": 4510.89
+        "total_ms": 7124.69
       },
       "warnings": []
     },
@@ -1377,15 +1387,15 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 4107.27,
+      "client_ms": 3605.53,
       "log": {
-        "normalize_ms": 1833.85,
-        "governance_ms": 45.58,
+        "normalize_ms": 1361.39,
+        "governance_ms": 46.49,
         "permissions_ms": 0.0,
-        "route_ms": 0.31,
-        "slow_path_ms": 2223.82,
+        "route_ms": 0.65,
+        "slow_path_ms": 2180.43,
         "store_ms": 0.0,
-        "total_ms": 4103.71
+        "total_ms": 3599.48
       },
       "warnings": []
     },
@@ -1403,15 +1413,15 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 4065.13,
+      "client_ms": 5649.04,
       "log": {
-        "normalize_ms": 2087.98,
-        "governance_ms": 137.57,
+        "normalize_ms": 3700.07,
+        "governance_ms": 67.14,
         "permissions_ms": 0.0,
-        "route_ms": 0.59,
-        "slow_path_ms": 1832.66,
+        "route_ms": 0.91,
+        "slow_path_ms": 1866.69,
         "store_ms": 0.0,
-        "total_ms": 4059.0
+        "total_ms": 5642.29
       },
       "warnings": []
     },
@@ -1428,18 +1438,20 @@
       "ui_change": null,
       "error": null,
       "bucket": "correct",
-      "path": "slow_path",
-      "client_ms": 3320.74,
+      "path": "fast_path_llm",
+      "client_ms": 10763.94,
       "log": {
-        "normalize_ms": 1704.18,
-        "governance_ms": 20.57,
+        "normalize_ms": 1459.61,
+        "governance_ms": 56.7,
         "permissions_ms": 0.0,
-        "route_ms": 1.26,
-        "slow_path_ms": 1590.45,
+        "route_ms": 0.0,
+        "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 3316.67
+        "total_ms": 10756.52
       },
-      "warnings": []
+      "warnings": [
+        "WARNING component_generation_failed {'attempt': 0, 'tool': 'cannot_build', 'error': 'Look through `sources` once more. If one has what the request names, call generate_component with it; if none does, call cannot_build again.'}"
+      ]
     },
     {
       "id": "C-046",
@@ -1455,17 +1467,19 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 4453.6,
+      "client_ms": 9545.09,
       "log": {
-        "normalize_ms": 2014.84,
-        "governance_ms": 44.79,
+        "normalize_ms": 5333.33,
+        "governance_ms": 58.37,
         "permissions_ms": 0.0,
-        "route_ms": 0.47,
-        "slow_path_ms": 2389.32,
+        "route_ms": 0.82,
+        "slow_path_ms": 4130.22,
         "store_ms": 0.0,
-        "total_ms": 4449.6
+        "total_ms": 9534.48
       },
-      "warnings": []
+      "warnings": [
+        "WARNING option_catalogue_snapshot_used {'project_id': 1, 'error': 'OpenProject API request failed'}"
+      ]
     },
     {
       "id": "C-047",
@@ -1481,15 +1495,15 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 4365.21,
+      "client_ms": 6810.63,
       "log": {
-        "normalize_ms": 2790.39,
-        "governance_ms": 95.71,
+        "normalize_ms": 3956.77,
+        "governance_ms": 41.83,
         "permissions_ms": 0.0,
-        "route_ms": 0.73,
-        "slow_path_ms": 1475.19,
+        "route_ms": 0.65,
+        "slow_path_ms": 2798.3,
         "store_ms": 0.0,
-        "total_ms": 4362.17
+        "total_ms": 6806.04
       },
       "warnings": []
     },
@@ -1507,15 +1521,15 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 3935.32,
+      "client_ms": 10255.26,
       "log": {
-        "normalize_ms": 1742.97,
-        "governance_ms": 36.65,
+        "normalize_ms": 5457.16,
+        "governance_ms": 35.84,
         "permissions_ms": 0.0,
-        "route_ms": 1.06,
-        "slow_path_ms": 2149.88,
+        "route_ms": 0.37,
+        "slow_path_ms": 4740.72,
         "store_ms": 0.0,
-        "total_ms": 3930.8
+        "total_ms": 10247.93
       },
       "warnings": []
     },
@@ -1533,15 +1547,15 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 6483.43,
+      "client_ms": 2896.59,
       "log": {
-        "normalize_ms": 4863.65,
-        "governance_ms": 33.28,
+        "normalize_ms": 1555.43,
+        "governance_ms": 45.13,
         "permissions_ms": 0.0,
-        "route_ms": 1.04,
-        "slow_path_ms": 1581.02,
+        "route_ms": 2.77,
+        "slow_path_ms": 1275.09,
         "store_ms": 0.0,
-        "total_ms": 6479.23
+        "total_ms": 2887.09
       },
       "warnings": []
     },
@@ -1559,15 +1573,15 @@
       "error": null,
       "bucket": "correct",
       "path": "slow_path",
-      "client_ms": 3722.38,
+      "client_ms": 6598.59,
       "log": {
-        "normalize_ms": 1918.06,
-        "governance_ms": 20.9,
-        "permissions_ms": 70.45,
-        "route_ms": 0.99,
-        "slow_path_ms": 1708.18,
+        "normalize_ms": 1333.5,
+        "governance_ms": 40.15,
+        "permissions_ms": 0.0,
+        "route_ms": 0.42,
+        "slow_path_ms": 5202.65,
         "store_ms": 0.0,
-        "total_ms": 3718.78
+        "total_ms": 6593.4
       },
       "warnings": []
     },
@@ -1585,18 +1599,18 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 150.53,
+      "client_ms": 86.13,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 86.23,
-        "permissions_ms": 57.37,
-        "route_ms": 1.63,
+        "governance_ms": 55.74,
+        "permissions_ms": 11.84,
+        "route_ms": 2.21,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 145.39
+        "total_ms": 80.88
       },
       "warnings": [
-        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'column_manage_custom_fields', 'reason': 'Missing required permissions: manage_types.'}"
+        "WARNING governance_rejected {'user_id': 8, 'project_id': 1, 'capability_id': 'column_manage_custom_fields', 'reason': 'Missing required permissions: manage_types.'}"
       ]
     },
     {
@@ -1613,18 +1627,19 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 100.04,
+      "client_ms": 97.0,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 36.95,
-        "permissions_ms": 59.64,
-        "route_ms": 1.24,
+        "governance_ms": 52.07,
+        "permissions_ms": 18.06,
+        "route_ms": 1.87,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 97.95
+        "total_ms": 87.37
       },
       "warnings": [
-        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'column_manage_custom_fields', 'reason': 'Missing required permissions: manage_types.'}"
+        "WARNING option_catalogue_snapshot_used {'project_id': 1, 'error': 'OpenProject API request failed'}",
+        "WARNING governance_rejected {'user_id': 8, 'project_id': 1, 'capability_id': 'column_manage_custom_fields', 'reason': 'Missing required permissions: manage_types.'}"
       ]
     },
     {
@@ -1641,18 +1656,18 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 94.23,
+      "client_ms": 68.17,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 38.99,
-        "permissions_ms": 51.95,
-        "route_ms": 0.92,
+        "governance_ms": 39.13,
+        "permissions_ms": 12.66,
+        "route_ms": 2.25,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 92.0
+        "total_ms": 63.49
       },
       "warnings": [
-        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'widget_move_project_summary', 'reason': 'Missing required permissions: manage_dashboards.'}"
+        "WARNING governance_rejected {'user_id': 8, 'project_id': 1, 'capability_id': 'widget_move_project_summary', 'reason': 'Missing required permissions: manage_dashboards.'}"
       ]
     },
     {
@@ -1669,18 +1684,18 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 117.87,
+      "client_ms": 79.1,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 44.67,
-        "permissions_ms": 63.98,
-        "route_ms": 1.2,
+        "governance_ms": 46.76,
+        "permissions_ms": 8.89,
+        "route_ms": 1.31,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 110.12
+        "total_ms": 74.96
       },
       "warnings": [
-        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'widget_reorder_overview_sections', 'reason': 'Missing required permissions: manage_dashboards.'}"
+        "WARNING governance_rejected {'user_id': 8, 'project_id': 1, 'capability_id': 'widget_reorder_overview_sections', 'reason': 'Missing required permissions: manage_dashboards.'}"
       ]
     },
     {
@@ -1697,18 +1712,18 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 111.57,
+      "client_ms": 82.21,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 35.45,
-        "permissions_ms": 71.86,
-        "route_ms": 1.25,
+        "governance_ms": 43.8,
+        "permissions_ms": 19.93,
+        "route_ms": 2.56,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 108.69
+        "total_ms": 76.01
       },
       "warnings": [
-        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'widget_move_work_package_chart', 'reason': 'Missing required permissions: manage_dashboards.'}"
+        "WARNING governance_rejected {'user_id': 8, 'project_id': 1, 'capability_id': 'widget_move_work_package_chart', 'reason': 'Missing required permissions: manage_dashboards.'}"
       ]
     },
     {
@@ -1725,18 +1740,18 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 101.47,
+      "client_ms": 92.51,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 30.58,
-        "permissions_ms": 67.72,
-        "route_ms": 0.91,
+        "governance_ms": 55.01,
+        "permissions_ms": 18.33,
+        "route_ms": 2.0,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 99.3
+        "total_ms": 87.33
       },
       "warnings": [
-        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'widget_move_project_description', 'reason': 'Missing required permissions: manage_dashboards.'}"
+        "WARNING governance_rejected {'user_id': 8, 'project_id': 1, 'capability_id': 'widget_move_project_description', 'reason': 'Missing required permissions: manage_dashboards.'}"
       ]
     },
     {
@@ -1753,18 +1768,18 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 128.45,
+      "client_ms": 103.37,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 63.03,
-        "permissions_ms": 58.58,
-        "route_ms": 1.12,
+        "governance_ms": 65.44,
+        "permissions_ms": 18.55,
+        "route_ms": 2.95,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 122.85
+        "total_ms": 98.3
       },
       "warnings": [
-        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'widget_hide_inactive_modules', 'reason': 'Missing required permissions: edit_project, select_project_modules.'}"
+        "WARNING governance_rejected {'user_id': 8, 'project_id': 1, 'capability_id': 'widget_hide_inactive_modules', 'reason': 'Missing required permissions: edit_project, select_project_modules.'}"
       ]
     },
     {
@@ -1781,18 +1796,18 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 98.85,
+      "client_ms": 165.43,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 35.48,
-        "permissions_ms": 59.99,
-        "route_ms": 1.0,
+        "governance_ms": 126.98,
+        "permissions_ms": 20.77,
+        "route_ms": 1.77,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 96.58
+        "total_ms": 160.75
       },
       "warnings": [
-        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'module_visibility_toggle', 'reason': 'Missing required permissions: edit_project, select_project_modules.'}"
+        "WARNING governance_rejected {'user_id': 8, 'project_id': 1, 'capability_id': 'module_visibility_toggle', 'reason': 'Missing required permissions: edit_project, select_project_modules.'}"
       ]
     },
     {
@@ -1809,18 +1824,18 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 100.22,
+      "client_ms": 80.82,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 30.23,
-        "permissions_ms": 66.39,
-        "route_ms": 1.03,
+        "governance_ms": 49.47,
+        "permissions_ms": 13.89,
+        "route_ms": 1.56,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 97.74
+        "total_ms": 74.78
       },
       "warnings": [
-        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'versions_panel_manage', 'reason': 'Missing required permissions: manage_versions.'}"
+        "WARNING governance_rejected {'user_id': 8, 'project_id': 1, 'capability_id': 'versions_panel_manage', 'reason': 'Missing required permissions: manage_versions.'}"
       ]
     },
     {
@@ -1837,18 +1852,18 @@
       "error": null,
       "bucket": "correct",
       "path": "fast_path_direct",
-      "client_ms": 146.41,
+      "client_ms": 101.4,
       "log": {
         "normalize_ms": 0.0,
-        "governance_ms": 14.98,
-        "permissions_ms": 127.02,
-        "route_ms": 1.73,
+        "governance_ms": 48.27,
+        "permissions_ms": 30.04,
+        "route_ms": 3.25,
         "slow_path_ms": 0.0,
         "store_ms": 0.0,
-        "total_ms": 143.9
+        "total_ms": 95.13
       },
       "warnings": [
-        "WARNING governance_rejected {'user_id': 31, 'project_id': 1, 'capability_id': 'member_widget_manage', 'reason': 'Missing required permissions: manage_members, view_members.'}"
+        "WARNING governance_rejected {'user_id': 8, 'project_id': 1, 'capability_id': 'member_widget_manage', 'reason': 'Missing required permissions: manage_members, view_members.'}"
       ]
     }
   ]
