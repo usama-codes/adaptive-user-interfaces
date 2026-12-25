@@ -419,8 +419,8 @@ component spec. It needs `SLOW_PATH_ENABLED`.
 **Routing.** A confident direct match and a request that names several changes skip
 normalization. `router.asks_for_component` keeps requests such as "add a list of who is
 on this project and their roles" from both shortcuts; the model still decides what they
-are. Generation runs when the intent is `create_component`, or when it is `compose` and
-the request asks for one new element. If generation answers that the request is about
+are. Generation runs when the intent is `create_component`, or when it is `compose` or
+`unsupported` and the request asks for one new element. If generation answers that the request is about
 existing UI or project data, the request continues on its usual path.
 
 **What the model gets.** The page (or, when none is known, every page), its slots,
