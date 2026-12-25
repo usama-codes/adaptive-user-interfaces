@@ -10,7 +10,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Component renderer test page (T6.7)</title>
+  <title>Component renderer test page (T6.7, T7.7)</title>
   <link rel="stylesheet" href="../component-renderer.css">
   <style>
     /* A subset of the Primer tokens OpenProject defines, so the page shows the
@@ -30,6 +30,10 @@
       --data-green-color-emphasis: #30a147;
       --data-orange-color-emphasis: #eb670f;
       --data-purple-color-emphasis: #894ceb;
+      --fgColor-success: #1a7f37;
+      --bgColor-success-muted: #dafbe1;
+      --fgColor-attention: #9a6700;
+      --bgColor-attention-muted: #fff8c5;
     }
 
     [data-color-mode="dark"] {
@@ -50,6 +54,12 @@
       --data-green-color-emphasis: #2f6f37;
       --data-orange-color-emphasis: #984b10;
       --data-purple-color-emphasis: #975bf1;
+      --fgColor-success: #3fb950;
+      --bgColor-success-muted: #2ea04326;
+      --fgColor-attention: #d29922;
+      --bgColor-attention-muted: #bb800926;
+      --button-primary-bgColor-rest: #238636;
+      --button-primary-borderColor-rest: #2ea043;
       color-scheme: dark;
     }
 
@@ -102,6 +112,8 @@
     <label><input type="checkbox" id="dark"> Dark theme</label>
     <label><input type="checkbox" id="forbidden"> OpenProject answers 403</label>
     <label><input type="checkbox" id="slow"> Slow network</label>
+    <label><input type="checkbox" id="edit-forbidden"> Edits answer 403</label>
+    <button type="button" id="someone-else">Someone else changes "Fix broken image upload"</button>
     <button type="button" id="reload">Reload all</button>
   </div>
   <div class="grid" id="grid"></div>
@@ -111,7 +123,7 @@
   <script>
     "use strict";
 
-    // T6.1's 10 example specs; serve the repository root to load them, e.g.
+    // T6.1's 10 example specs and T7.1's 6 editable ones; serve the repository root, e.g.
     //   python3 -m http.server 8765   then open
     //   http://localhost:8765/widget/test-pages/components.html
     const EXAMPLES = [
@@ -125,19 +137,32 @@
       "status-pie",
       "upcoming-meetings",
       "week-time-entries",
+      "comment-on-overdue",
+      "edit-bug-status",
+      "log-my-time",
+      "move-cards-by-status",
+      "plan-dates",
+      "update-my-progress",
     ];
     const EXAMPLES_URL = "../../adaptive_ui_service/schemas/component_examples/";
 
     const grid = document.getElementById("grid");
     const summary = document.getElementById("summary");
     const handles = [];
+    const store = AdaptiveComponentFixtures.createStore();
+    const shared = { store };
 
     function currentFetch() {
       return AdaptiveComponentFixtures.fakeFetch({
         status: document.getElementById("forbidden").checked ? 403 : null,
         delay: document.getElementById("slow").checked ? 1500 : 0,
+        store,
       });
     }
+
+    const runAction = AdaptiveComponentFixtures.fakeActions(shared, {
+      mode: () => (document.getElementById("edit-forbidden").checked ? "forbidden" : "ok"),
+    });
 
     // Each component reads through this, so a switch applies on the next refresh.
     function fetchViaSwitches(url, init) {
@@ -167,7 +192,7 @@
         const mount = document.createElement("div");
         cell.append(label, mount);
         grid.append(cell);
-        handles.push(AdaptiveComponentRenderer.render(mount, spec, { projectId: 7, fetch: fetchViaSwitches }));
+        handles.push(AdaptiveComponentRenderer.render(mount, spec, { projectId: 7, fetch: fetchViaSwitches, runAction }));
       });
       await reportStates();
     }
@@ -184,6 +209,10 @@
     });
     document.getElementById("forbidden").addEventListener("change", reloadAll);
     document.getElementById("reload").addEventListener("click", reloadAll);
+    // Changes the row behind the components' backs, so the next edit of it gets a 409.
+    document.getElementById("someone-else").addEventListener("click", () => {
+      AdaptiveComponentFixtures.changeBySomeoneElse(shared, 104, "status", { href: "/api/v3/statuses/4" });
+    });
 
     start().catch((error) => {
       summary.textContent = `Could not load the example specs (${error.message}). Serve the repository root over HTTP.`;

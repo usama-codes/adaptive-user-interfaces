@@ -25,8 +25,37 @@
   }
 
   const ME = { id: 5, name: "Sam Rivera" };
+  const USER_IDS = { [ME.name]: ME.id, "Ayesha Khan": 6, "Bilal Ahmed": 7 };
+  const STATUSES = { New: 1, "In progress": 7, "On hold": 4, Closed: 12 };
 
-  function workPackages(now) {
+  function userLink(name) {
+    return name === null ? { href: null } : link(name, `/api/v3/users/${USER_IDS[name]}`);
+  }
+
+  function statusLink(name) {
+    return link(name, `/api/v3/statuses/${STATUSES[name]}`);
+  }
+
+  // Edits made through fakeActions, and by "someone else", kept per fetch.
+  function createStore() {
+    return { patches: new Map(), logged: [], comments: [] };
+  }
+
+  function patched(rows, store) {
+    if (!store) return rows;
+    return rows.map(function (row) {
+      const patch = store.patches.get(row.id);
+      if (!patch) return row;
+      const { _links: links = {}, ...fields } = patch;
+      return { ...row, ...fields, _links: { ...row._links, ...links } };
+    });
+  }
+
+  function workPackages(now, store) {
+    return patched(baseWorkPackages(now), store);
+  }
+
+  function baseWorkPackages(now) {
     const rows = [
       [101, "Draft the release notes", "Task", "In progress", "Normal", ME.name, "Website relaunch", 3, false],
       [102, "Login fails when the name contains <script>alert(1)</script>", "Bug", "New", "High", "Ayesha Khan", "Website relaunch", -2, false],
@@ -47,6 +76,7 @@
         dueDate: day(due, now),
         startDate: day(due - 4, now),
         percentageDone: closed ? 100 : 30,
+        lockVersion: 1,
         estimatedTime: "PT8H",
         spentTime: "PT2H30M",
         createdAt: new Date(now - 30 * DAY).toISOString(),
@@ -54,9 +84,9 @@
         _links: {
           self: { href: `/api/v3/work_packages/${id}`, title: subject },
           type: link(type),
-          status: link(status),
+          status: statusLink(status),
           priority: link(priority),
-          assignee: link(assignee),
+          assignee: userLink(assignee),
           project: link(project),
         },
       };
@@ -226,6 +256,41 @@
     };
   }
 
+  function form(row) {
+    const milestone = row._links.type.title === "Milestone";
+    const schema = {
+      status: {
+        type: "Status",
+        writable: true,
+        required: true,
+        _links: { allowedValues: Object.keys(STATUSES).map(statusLink) },
+      },
+      assignee: {
+        type: "User",
+        writable: true,
+        required: false,
+        _links: { allowedValues: { href: "/api/v3/projects/7/available_assignees" } },
+      },
+      percentageDone: { type: "Integer", writable: true },
+    };
+    if (milestone) {
+      schema.date = { type: "Date", writable: true };
+    } else {
+      schema.startDate = { type: "Date", writable: true };
+      schema.dueDate = { type: "Date", writable: true };
+    }
+    return { _type: "Form", _embedded: { payload: { lockVersion: row.lockVersion }, schema } };
+  }
+
+  function assignees() {
+    return Object.entries(USER_IDS).map(([name, id]) => ({
+      _type: "User",
+      id,
+      name,
+      _links: { self: { href: `/api/v3/users/${id}`, title: name } },
+    }));
+  }
+
   const ROUTES = [
     [/^\/api\/v3\/(projects\/\d+\/)?work_packages$/, workPackages],
     [/^\/api\/v3\/time_entries$/, timeEntries],
@@ -235,9 +300,21 @@
     [/^\/api\/v3\/news$/, news],
   ];
 
-  // { status, body } for a GET of this URL.
-  function respond(url, { now = Date.now() } = {}) {
+  // { status, body } for this request.
+  function respond(url, { now = Date.now(), store = null, method = "GET" } = {}) {
     const parsed = new URL(url, "http://openproject.test");
+    const formPath = /^\/api\/v3\/work_packages\/(\d+)\/form$/.exec(parsed.pathname);
+    if (formPath && method === "POST") {
+      const row = workPackages(now, store).find((item) => item.id === Number(formPath[1]));
+      return row ? { status: 200, body: form(row) } : { status: 404, body: { _type: "Error" } };
+    }
+    if (/^\/api\/v3\/projects\/\d+\/available_assignees$/.test(parsed.pathname)) {
+      const elements = assignees();
+      return { status: 200, body: { _type: "Collection", total: elements.length, count: elements.length, _embedded: { elements } } };
+    }
+    if (parsed.pathname === "/api/v3/work_packages" || /^\/api\/v3\/projects\/\d+\/work_packages$/.test(parsed.pathname)) {
+      return { status: 200, body: collection(workPackages(now, store), parsed.searchParams, now) };
+    }
     if (parsed.pathname === "/api/v3/users/me") {
       return { status: 200, body: { _type: "User", id: ME.id, name: ME.name, login: "sam", firstName: "Sam", lastName: "Rivera" } };
     }
@@ -257,13 +334,13 @@
   }
 
   // A fetch() over respond(). `status` forces every answer (e.g. 403).
-  function fakeFetch({ status = null, delay = 0, now } = {}) {
+  function fakeFetch({ status = null, delay = 0, now, store = createStore() } = {}) {
     const calls = [];
     const fetch = function (url, init = {}) {
       calls.push({ url, init });
       const answer =
         status === null
-          ? respond(url, { now })
+          ? respond(url, { now, store, method: init.method ?? "GET" })
           : { status, body: { _type: "Error", errorIdentifier: "urn:openproject-org:api:v3:errors:MissingPermission" } };
       return new Promise(function (resolve, reject) {
         const finish = () => resolve(response(answer.status, answer.body));
@@ -277,10 +354,80 @@
       });
     };
     fetch.calls = calls;
+    fetch.store = store;
     return fetch;
   }
 
-  const api = { respond, fakeFetch, response, ME };
+  const CELL_FIELDS = {
+    change_status: "status",
+    change_assignee: "assignee",
+    change_start_date: "startDate",
+    change_finish_date: "dueDate",
+    change_progress: "percentageDone",
+  };
+
+  function patchFor(field, value) {
+    if (field === "status") {
+      const name = Object.keys(STATUSES).find((key) => `/api/v3/statuses/${STATUSES[key]}` === value?.href);
+      return { _links: { status: statusLink(name) } };
+    }
+    if (field === "assignee") {
+      const name = Object.keys(USER_IDS).find((key) => `/api/v3/users/${USER_IDS[key]}` === value?.href);
+      return { _links: { assignee: value === null ? { href: null } : userLink(name) } };
+    }
+    return { [field]: value };
+  }
+
+  function apply(store, row, patch) {
+    const previous = store.patches.get(row.id) ?? {};
+    store.patches.set(row.id, {
+      ...previous,
+      ...patch,
+      _links: { ...(previous._links ?? {}), ...(patch._links ?? {}) },
+      lockVersion: row.lockVersion + 1,
+    });
+  }
+
+  // A stand-in for the service's POST /actions/run (T7.4): it applies the edit to the
+  // fetch's store, so the next read shows it. `mode` "forbidden" answers 403.
+  function fakeActions(fetch, { mode = () => "ok", now = Date.now() } = {}) {
+    const requests = [];
+    const runAction = async function (request) {
+      requests.push(request);
+      if (mode() === "forbidden") {
+        return { status: "forbidden" };
+      }
+      const row = workPackages(now, fetch.store).find((item) => item.id === request.workPackageId);
+      if (!row) {
+        return { status: "error" };
+      }
+      if (request.action === "log_time") {
+        fetch.store.logged.push({ workPackageId: row.id, ...request.value });
+        return { status: "ok", workPackage: null };
+      }
+      if (request.action === "add_comment") {
+        fetch.store.comments.push({ workPackageId: row.id, ...request.value });
+        return { status: "ok", workPackage: null };
+      }
+      const field = CELL_FIELDS[request.action];
+      if (request.lockVersion !== row.lockVersion) {
+        const current = field in row ? row[field] : row._links[field]?.title;
+        return { status: "conflict", currentText: current == null ? "none" : String(current) };
+      }
+      apply(fetch.store, row, patchFor(field, request.value));
+      return { status: "ok", edit: { action: request.action, work_package_id: row.id } };
+    };
+    runAction.requests = requests;
+    return runAction;
+  }
+
+  // Another user's edit: the row changes and its lockVersion moves on.
+  function changeBySomeoneElse(fetch, id, field, value, { now = Date.now() } = {}) {
+    const row = workPackages(now, fetch.store).find((item) => item.id === id);
+    apply(fetch.store, row, patchFor(field, value));
+  }
+
+  const api = { respond, fakeFetch, fakeActions, changeBySomeoneElse, createStore, response, ME, STATUSES, USER_IDS };
   root.AdaptiveComponentFixtures = api;
   if (typeof module === "object" && module.exports) {
     module.exports = api;

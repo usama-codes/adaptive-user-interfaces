@@ -14,7 +14,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const renderer = require("../component-renderer.js");
-const { fakeFetch, response } = require("./fixtures/component-api.js");
+const {
+  fakeFetch,
+  fakeActions,
+  changeBySomeoneElse,
+  createStore,
+  response,
+  STATUSES,
+} = require("./fixtures/component-api.js");
 
 const EXAMPLES_DIR = path.join(__dirname, "../../adaptive_ui_service/schemas/component_examples");
 const PROJECT_ID = 7;
@@ -388,8 +395,22 @@ test("a reply that is not a collection shows an error, not a crash", async () =>
 
 test("a spec this renderer does not support is refused without reading data", async () => {
   const unknownBlock = { ...example("open-versions"), block: "iframe" };
-  assert.equal(EDITABLE_EXAMPLES.length, 6);
-  for (const spec of [unknownBlock, ...EDITABLE_EXAMPLES, null]) {
+  const bugs = editable("edit-bug-status");
+  const refused = [
+    unknownBlock,
+    null,
+    { ...example("open-versions"), actions: [{ type: "change_status" }] },
+    { ...bugs, spec_version: 3 },
+    { ...bugs, actions: [] },
+    { ...bugs, actions: [{ type: "delete_work_package" }] },
+    { ...bugs, actions: [{ type: "change_status" }, { type: "change_status" }] },
+    { ...bugs, actions: [{ type: "change_assignee" }] },
+    { ...bugs, actions: [{ type: "log_time" }] },
+    { ...bugs, source: { ...bugs.source, name: "versions" } },
+    { ...editable("log-my-time"), card: { mode: "count" } },
+    { ...editable("move-cards-by-status"), actions: [{ type: "change_assignee" }] },
+  ];
+  for (const spec of refused) {
     const fetch = fakeFetch();
     const { root, handle } = await draw(spec, fetch);
     assert.equal(handle.state, "error");
@@ -467,4 +488,481 @@ test("charts group rows and sum durations", () => {
     { label: "B", value: 1 },
     { label: "(none)", value: 1 },
   ]);
+});
+
+// ---- Editing (T7.7) ----
+
+function editable(id) {
+  const spec = EDITABLE_EXAMPLES.find((item) => item.id === id);
+  assert.ok(spec, `example ${id} exists`);
+  return structuredClone(spec);
+}
+
+async function flush() {
+  for (let i = 0; i < 10; i += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+const TODAY = new Date(2026, 11, 24, 12);
+
+async function drawEditable(id, { mode, fetch = fakeFetch(), spec = editable(id) } = {}) {
+  const runAction = fakeActions(fetch, { mode });
+  const drawn = await draw(spec, fetch, { runAction, now: () => TODAY });
+  return { ...drawn, runAction, spec };
+}
+
+function rowWith(root, text) {
+  const rows = all(root, (node) => ["TR", "LI"].includes(node.tagName) && node.textContent.includes(text));
+  assert.ok(rows.length, `a row with "${text}" is shown`);
+  return rows[0];
+}
+
+function editButton(node, label) {
+  const [button] = byClass(node, "aiw-edit__value").filter((item) =>
+    item.getAttribute("aria-label").startsWith(`Change ${label} of`)
+  );
+  assert.ok(button, `${label} can be edited`);
+  return button;
+}
+
+function noticeText(root) {
+  return byClass(root, "aiw-component__notice")[0]?.textContent ?? "";
+}
+
+function key(node, name) {
+  (node.listeners.keydown ?? []).forEach((listener) => listener({ key: name, preventDefault() {} }));
+}
+
+test("every T7.1 example spec renders, with edit controls only for its actions", async () => {
+  assert.equal(EDITABLE_EXAMPLES.length, 6);
+  const expected = {
+    "comment-on-overdue": { cells: 0, forms: ["Comment"] },
+    "edit-bug-status": { cells: ["Status"], forms: [] },
+    "log-my-time": { cells: 0, forms: ["Log time"] },
+    "move-cards-by-status": { cells: 0, forms: [] },
+    "plan-dates": { cells: ["Assignee", "Start date", "Due date"], forms: [] },
+    "update-my-progress": { cells: ["% complete"], forms: [] },
+  };
+  for (const spec of EDITABLE_EXAMPLES) {
+    const { root, handle } = await drawEditable(spec.id);
+    assert.equal(handle.state, "ready", spec.id);
+
+    const labels = new Set(
+      byClass(root, "aiw-edit__value").map((button) =>
+        /^Change (.+?) of/.exec(button.getAttribute("aria-label"))[1]
+      )
+    );
+    const want = expected[spec.id];
+    assert.deepEqual([...labels].sort(), want.cells === 0 ? [] : [...want.cells].sort(), spec.id);
+    const forms = new Set(byClass(root, "aiw-edit__open").map((button) => button.textContent));
+    assert.deepEqual([...forms], want.forms, spec.id);
+  }
+});
+
+test("without runAction a v2 spec renders read-only", async () => {
+  for (const spec of EDITABLE_EXAMPLES) {
+    const { root, handle } = await draw(structuredClone(spec));
+    assert.equal(handle.state, "ready", spec.id);
+    assert.equal(byClass(root, "aiw-edit").length + byClass(root, "aiw-edit__forms").length, 0, spec.id);
+  }
+});
+
+test("acceptance: a cell whose action the spec does not list is never editable", async () => {
+  const spec = editable("plan-dates");
+  spec.actions = [{ type: "change_start_date" }];
+  const { root } = await drawEditable(null, { spec });
+
+  const editableCells = all(root, (node) => node.tagName === "TD" && byClass(node, "aiw-edit").length);
+  assert.ok(editableCells.length > 0);
+  for (const cell of editableCells) {
+    assert.match(byClass(cell, "aiw-edit__value")[0].getAttribute("aria-label"), /^Change Start date of/);
+  }
+  const bugs = await drawEditable("edit-bug-status");
+  const columns = bugs.spec.fields.map((item) => item.field);
+  for (const tr of all(bugs.root, (node) => node.tagName === "TR").slice(1)) {
+    tr.children.forEach((td, index) => {
+      assert.equal(byClass(td, "aiw-edit").length > 0, columns[index] === "status", columns[index]);
+    });
+  }
+});
+
+test("changing a status uses the form's choices, confirms old and new, then saves and reloads", async () => {
+  const { root, fetch, runAction } = await drawEditable("edit-bug-status");
+  const row = rowWith(root, "Fix broken image upload");
+
+  editButton(row, "Status").click();
+  await flush();
+
+  const formCall = fetch.calls.find((call) => call.url.endsWith("/api/v3/work_packages/104/form"));
+  assert.equal(formCall.init.method, "POST");
+  assert.deepEqual(JSON.parse(formCall.init.body), { lockVersion: 1 });
+  const [select] = byClass(row, "aiw-edit__input");
+  assert.equal(select.tagName, "SELECT");
+  assert.deepEqual(select.children.map((option) => option.textContent), Object.keys(STATUSES));
+  assert.equal(select.value, "/api/v3/statuses/7");
+
+  select.value = "/api/v3/statuses/4";
+  one(row, "aiw-edit__next").click();
+  assert.equal(
+    one(row, "aiw-edit__question").textContent,
+    'Change Status of "Fix broken image upload" from In progress to On hold?'
+  );
+  assert.equal(runAction.requests.length, 0, "nothing is sent before Confirm");
+
+  one(row, "aiw-edit__confirm-yes").click();
+  await flush();
+
+  assert.deepEqual(runAction.requests, [
+    {
+      component: { id: "edit-bug-status", page: "work_packages" },
+      action: "change_status",
+      workPackageId: 104,
+      lockVersion: 1,
+      value: { href: "/api/v3/statuses/4" },
+    },
+  ]);
+  assert.equal(noticeText(root), 'Saved: Status of "Fix broken image upload" is now On hold.');
+  assert.ok(rowWith(root, "Fix broken image upload").textContent.includes("On hold"));
+});
+
+test("Back, Cancel and Escape change nothing", async () => {
+  const { root, runAction } = await drawEditable("edit-bug-status");
+  const row = rowWith(root, "Fix broken image upload");
+
+  editButton(row, "Status").click();
+  await flush();
+  byClass(row, "aiw-edit__input")[0].value = "/api/v3/statuses/4";
+  one(row, "aiw-edit__next").click();
+  one(row, "aiw-edit__back").click();
+  assert.ok(byClass(row, "aiw-edit__input").length, "Back returns to the choice");
+  one(row, "aiw-edit__cancel").click();
+  assert.equal(editButton(row, "Status").textContent, "In progress");
+
+  editButton(row, "Status").click();
+  await flush();
+  key(one(row, "aiw-edit__editor"), "Escape");
+  assert.equal(editButton(row, "Status").textContent, "In progress");
+  assert.equal(runAction.requests.length, 0);
+});
+
+test("Enter moves on from the choice, and picking the same value says so", async () => {
+  const { root } = await drawEditable("edit-bug-status");
+  const row = rowWith(root, "Fix broken image upload");
+  editButton(row, "Status").click();
+  await flush();
+
+  const [select] = byClass(row, "aiw-edit__input");
+  key(select, "Enter");
+  assert.equal(one(row, "aiw-edit__error").textContent, "Status is already In progress.");
+
+  select.value = "/api/v3/statuses/1";
+  key(select, "Enter");
+  assert.ok(byClass(row, "aiw-edit__confirm").length);
+});
+
+test("the assignee choices come from the form's allowed-values link and include Unassigned", async () => {
+  const { root, fetch, runAction } = await drawEditable("plan-dates");
+  const row = rowWith(root, "Draft the release notes");
+
+  editButton(row, "Assignee").click();
+  await flush();
+
+  assert.ok(fetch.calls.some((call) => call.url.startsWith("/api/v3/projects/7/available_assignees?pageSize=100")));
+  const [select] = byClass(row, "aiw-edit__input");
+  assert.deepEqual(select.children.map((option) => option.textContent), [
+    "Unassigned",
+    "Sam Rivera",
+    "Ayesha Khan",
+    "Bilal Ahmed",
+  ]);
+  select.value = "";
+  one(row, "aiw-edit__next").click();
+  assert.equal(
+    one(row, "aiw-edit__question").textContent,
+    'Change Assignee of "Draft the release notes" from Sam Rivera to Unassigned?'
+  );
+  one(row, "aiw-edit__confirm-yes").click();
+  await flush();
+
+  assert.equal(runAction.requests[0].value, null);
+  assert.ok(!rowWith(root, "Draft the release notes").textContent.includes("Sam Rivera"));
+});
+
+test("dates and progress are checked and sent as OpenProject expects", async () => {
+  const dates = await drawEditable("plan-dates");
+  const row = rowWith(dates.root, "Draft the release notes");
+  editButton(row, "Due date").click();
+  await flush();
+  const [date] = byClass(row, "aiw-edit__input");
+  assert.equal(date.getAttribute("type"), "date");
+  date.value = "2027-01-15";
+  one(row, "aiw-edit__next").click();
+  one(row, "aiw-edit__confirm-yes").click();
+  await flush();
+  assert.equal(dates.runAction.requests[0].action, "change_finish_date");
+  assert.equal(dates.runAction.requests[0].value, "2027-01-15");
+  assert.ok(rowWith(dates.root, "Draft the release notes").textContent.includes("2027-01-15"));
+
+  const progress = await drawEditable("update-my-progress");
+  const item = rowWith(progress.root, "Draft the release notes");
+  editButton(item, "% complete").click();
+  await flush();
+  const [number] = byClass(item, "aiw-edit__input");
+  number.value = "150";
+  one(item, "aiw-edit__next").click();
+  assert.equal(one(item, "aiw-edit__error").textContent, "Enter a whole number from 0 to 100.");
+  number.value = "60";
+  one(item, "aiw-edit__next").click();
+  assert.equal(
+    one(item, "aiw-edit__question").textContent,
+    'Change % complete of "Draft the release notes" from 30% to 60%?'
+  );
+  one(item, "aiw-edit__confirm-yes").click();
+  await flush();
+  assert.equal(progress.runAction.requests[0].value, 60);
+});
+
+test("a field the work package's form doesn't allow is not edited", async () => {
+  const { root, runAction } = await drawEditable("plan-dates");
+  const row = rowWith(root, "Beta launch");
+
+  editButton(row, "Start date").click();
+  await flush();
+
+  assert.equal(noticeText(root), 'OpenProject doesn\'t let you change Start date on "Beta launch" here.');
+  assert.equal(byClass(row, "aiw-edit__input").length, 0);
+  assert.equal(runAction.requests.length, 0);
+});
+
+test("acceptance: after a 409 the old data is never shown as if it were current", async () => {
+  const store = createStore();
+  const fast = fakeFetch({ store });
+  const fetch = switchableFetch(fast);
+  fetch.store = store;
+  const { root, handle } = await drawEditable("edit-bug-status", { fetch });
+  const row = rowWith(root, "Fix broken image upload");
+  editButton(row, "Status").click();
+  await flush();
+  byClass(row, "aiw-edit__input")[0].value = "/api/v3/statuses/1";
+  one(row, "aiw-edit__next").click();
+
+  changeBySomeoneElse(fast, 104, "status", { href: "/api/v3/statuses/4" });
+  fetch.use(fakeFetch({ store, delay: 20 }));
+  one(row, "aiw-edit__confirm-yes").click();
+  await flush();
+
+  assert.equal(
+    noticeText(root),
+    'Someone else changed "Fix broken image upload" since it loaded: Status is now On hold. The component now shows the latest data. Try again.'
+  );
+  assert.equal(handle.state, "loading", "the earlier rows are gone at once");
+  assert.ok(!one(root, "aiw-component__body").textContent.includes("Fix broken image upload"));
+
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(handle.state, "ready");
+  assert.ok(rowWith(root, "Fix broken image upload").textContent.includes("On hold"));
+});
+
+test("a 403 from the action endpoint shows the error state", async () => {
+  const { root, handle } = await drawEditable("edit-bug-status", { mode: () => "forbidden" });
+  const row = rowWith(root, "Fix broken image upload");
+  editButton(row, "Status").click();
+  await flush();
+  byClass(row, "aiw-edit__input")[0].value = "/api/v3/statuses/1";
+  one(row, "aiw-edit__next").click();
+  one(row, "aiw-edit__confirm-yes").click();
+  await flush();
+
+  assert.equal(handle.state, "error");
+  assert.ok(root.textContent.includes("OpenProject didn't allow this change."));
+  assert.ok(!root.textContent.includes("Fix broken image upload"));
+  one(root, "aiw-component__retry").click();
+  await flush();
+  assert.equal(handle.state, "ready");
+});
+
+test("log time is a small form on the card, checked and confirmed before it is sent", async () => {
+  const { root, runAction, fetch } = await drawEditable("log-my-time");
+  const item = rowWith(root, "Draft the release notes");
+
+  one(item, "aiw-edit__open--log_time").click();
+  const hours = one(item, "aiw-edit__hours");
+  assert.equal(one(item, "aiw-edit__date").value, "2026-12-24");
+  hours.value = "30";
+  one(item, "aiw-edit__next").click();
+  assert.equal(one(item, "aiw-edit__error").textContent, "Enter hours between 0 and 24.");
+
+  hours.value = "1.5";
+  one(item, "aiw-edit__note").value = "Pairing on the notes";
+  one(item, "aiw-edit__next").click();
+  assert.equal(one(item, "aiw-edit__question").textContent, 'Log 1.5 h on 2026-12-24 to "Draft the release notes"?');
+  assert.equal(one(item, "aiw-edit__quote").textContent, "Pairing on the notes");
+  assert.equal(runAction.requests.length, 0);
+
+  one(item, "aiw-edit__confirm-yes").click();
+  await flush();
+
+  assert.deepEqual(runAction.requests[0].value, {
+    hours: 1.5,
+    spent_on: "2026-12-24",
+    comment: "Pairing on the notes",
+  });
+  assert.equal(runAction.requests[0].action, "log_time");
+  assert.equal(fetch.store.logged.length, 1);
+  assert.equal(noticeText(root), 'Logged 1.5 h on "Draft the release notes".');
+});
+
+test("a comment is confirmed with its text shown as text, never HTML", async () => {
+  const { root, runAction, fetch } = await drawEditable("comment-on-overdue");
+  const item = rowWith(root, "Fix broken image upload");
+
+  one(item, "aiw-edit__open--add_comment").click();
+  one(item, "aiw-edit__next").click();
+  assert.equal(one(item, "aiw-edit__error").textContent, "Write a comment first.");
+
+  one(item, "aiw-edit__comment").value = "  Is this <b>blocked</b>?  ";
+  one(item, "aiw-edit__next").click();
+  assert.equal(one(item, "aiw-edit__quote").textContent, "Is this <b>blocked</b>?");
+  one(item, "aiw-edit__confirm-yes").click();
+  await flush();
+
+  assert.deepEqual(runAction.requests[0].value, { comment: "Is this <b>blocked</b>?" });
+  assert.equal(fetch.store.comments.length, 1);
+  assert.equal(noticeText(root), 'Added your comment to "Fix broken image upload".');
+});
+
+test("Escape closes a card form and only one edit is open at a time", async () => {
+  const { root, runAction } = await drawEditable("comment-on-overdue");
+  const first = rowWith(root, "Fix broken image upload");
+  one(first, "aiw-edit__open--add_comment").click();
+  key(one(first, "aiw-edit__form"), "Escape");
+  assert.equal(byClass(first, "aiw-edit__form").length, 0);
+
+  one(first, "aiw-edit__open--add_comment").click();
+  const [other] = byClass(root, "aiw-edit__open--add_comment");
+  other.click();
+  assert.equal(byClass(root, "aiw-edit__form").length, 1);
+  assert.equal(runAction.requests.length, 0);
+});
+
+test("edit controls are labelled buttons, so they work from the keyboard", async () => {
+  const { root } = await drawEditable("edit-bug-status");
+  const buttons = [...byClass(root, "aiw-edit__value"), ...byClass(root, "aiw-edit__open")];
+  assert.ok(buttons.length > 0);
+  for (const button of buttons) {
+    assert.equal(button.tagName, "BUTTON");
+    assert.equal(button.getAttribute("type"), "button");
+    assert.match(button.getAttribute("aria-label"), /^Change Status of ".+", now .+$/);
+  }
+});
+
+test("actionClient sends each edit to POST /actions/run in T7.4's shape", async () => {
+  const sent = [];
+  const runAction = renderer.actionClient(async (body) => {
+    sent.push(body);
+    return response(200, { edit_id: "e1", action: body.action.type, lock_version: 2 });
+  });
+  const component = { id: "plan-dates", page: "gantt" };
+  const requests = [
+    { action: "change_status", lockVersion: 1, value: { href: "/api/v3/statuses/7" } },
+    { action: "change_assignee", lockVersion: 1, value: null },
+    { action: "change_assignee", lockVersion: 1, value: { href: "/api/v3/users/6" } },
+    { action: "change_finish_date", lockVersion: 4, value: "2027-01-15" },
+    { action: "change_progress", lockVersion: 2, value: 60 },
+    { action: "log_time", lockVersion: null, value: { hours: 1.5, spent_on: "2026-12-24", comment: "" } },
+    { action: "add_comment", lockVersion: null, value: { comment: "Blocked?" } },
+  ];
+
+  for (const request of requests) {
+    const result = await runAction({ component, workPackageId: 104, ...request });
+    assert.equal(result.status, "ok");
+  }
+
+  assert.deepEqual(
+    sent.map((body) => body.action),
+    [
+      { type: "change_status", value: 7, lock_version: 1 },
+      { type: "change_assignee", value: null, lock_version: 1 },
+      { type: "change_assignee", value: 6, lock_version: 1 },
+      { type: "change_finish_date", value: "2027-01-15", lock_version: 4 },
+      { type: "change_progress", value: 60, lock_version: 2 },
+      { type: "log_time", hours: 1.5, spent_on: "2026-12-24", comment: "" },
+      { type: "add_comment", comment: "Blocked?" },
+    ]
+  );
+  assert.deepEqual(
+    { ...sent[0], action: undefined },
+    { page: "gantt", component_id: "plan-dates", work_package_id: 104, action: undefined }
+  );
+});
+
+test("actionClient reads T7.4's conflict, permission and other errors", async () => {
+  const error = (status, code, message, details) =>
+    response(status, { error: { code, message, ...(details ? { details } : {}) } });
+  const answers = [
+    error(409, "EDIT_CONFLICT", "Someone else changed this work package; nothing was changed", {
+      field: "status",
+      current_value: { id: 4, name: "On hold" },
+      lock_version: 3,
+    }),
+    error(409, "EDIT_CONFLICT", "changed", { field: "dueDate", current_value: null, lock_version: 3 }),
+    error(403, "ACTION_FORBIDDEN", 'You need "Edit work packages" in this project'),
+    error(422, "EDIT_REFUSED", "Status is invalid because no valid transition exists"),
+    response(500, {}),
+  ];
+  const runAction = renderer.actionClient(async () => answers.shift());
+  const request = {
+    component: { id: "edit-bug-status", page: "work_packages" },
+    action: "change_status",
+    workPackageId: 104,
+    lockVersion: 2,
+    value: { href: "/api/v3/statuses/4" },
+  };
+
+  assert.deepEqual(await runAction(request), { status: "conflict", currentText: "On hold" });
+  assert.deepEqual(await runAction(request), { status: "conflict", currentText: "none" });
+  assert.deepEqual(await runAction(request), {
+    status: "forbidden",
+    message: 'You need "Edit work packages" in this project',
+  });
+  assert.deepEqual(await runAction(request), {
+    status: "error",
+    message: "Status is invalid because no valid transition exists",
+  });
+  assert.deepEqual(await runAction(request), { status: "error", message: undefined });
+});
+
+test("a refused edit says why and shows what OpenProject has", async () => {
+  const fetch = fakeFetch();
+  const runAction = async () => ({ status: "error", message: "Status is invalid because no valid transition exists" });
+  const { root, handle } = await draw(editable("edit-bug-status"), fetch, { runAction });
+  const row = rowWith(root, "Fix broken image upload");
+  editButton(row, "Status").click();
+  await flush();
+  byClass(row, "aiw-edit__input")[0].value = "/api/v3/statuses/1";
+  one(row, "aiw-edit__next").click();
+  one(row, "aiw-edit__confirm-yes").click();
+  await flush();
+
+  assert.equal(
+    noticeText(root),
+    "Couldn't save the change. Status is invalid because no valid transition exists. The component now shows what OpenProject has."
+  );
+  assert.equal(handle.state, "ready");
+});
+
+test("a 403 names the missing permission beside the error state", async () => {
+  const runAction = async () => ({ status: "forbidden", message: 'You need "Edit work packages" in this project' });
+  const { root, handle } = await draw(editable("edit-bug-status"), fakeFetch(), { runAction });
+  const row = rowWith(root, "Fix broken image upload");
+  editButton(row, "Status").click();
+  await flush();
+  byClass(row, "aiw-edit__input")[0].value = "/api/v3/statuses/1";
+  one(row, "aiw-edit__next").click();
+  one(row, "aiw-edit__confirm-yes").click();
+  await flush();
+
+  assert.equal(handle.state, "error");
+  assert.equal(noticeText(root), 'You need "Edit work packages" in this project');
 });

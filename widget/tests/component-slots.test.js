@@ -80,8 +80,8 @@ function fakeRenderer() {
   const rendered = [];
   return {
     rendered,
-    render(container, spec) {
-      const handle = { spec, destroyed: false, destroy() { this.destroyed = true; } };
+    render(container, spec, options) {
+      const handle = { spec, options, destroyed: false, destroy() { this.destroyed = true; } };
       rendered.push(handle);
       return handle;
     },
@@ -119,6 +119,7 @@ function slots(fixture, options = {}) {
     setTimeout: clock.setTimeout,
     clearTimeout: clock.clearTimeout,
     observe: false,
+    runAction: options.runAction,
     onUnplaced: (spec, reason) => unplaced.push({ id: spec.id, reason }),
   });
   return { instance, renderer, clock, unplaced };
@@ -211,6 +212,16 @@ test("a component mounts above the work packages table", () => {
   assert.equal(host.attributes["data-aiw-component"], "open-tasks");
   assert.equal(host.parentNode, space);
   assert.equal(renderer.rendered.length, 1);
+});
+
+test("a placed component gets the widget's runAction, so it can edit", () => {
+  const fixture = workPackagesPage();
+  const runAction = async () => ({ status: "ok" });
+  const { instance, renderer } = slots(fixture, { runAction });
+
+  instance.sync([spec("open-tasks", "work_packages", "page_top")]);
+
+  assert.equal(renderer.rendered[0].options.runAction, runAction);
 });
 
 test("several components in one slot keep their order", () => {

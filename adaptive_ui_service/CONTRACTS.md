@@ -703,7 +703,8 @@ For T7.4 and T7.7:
   OpenProject derives it from the status.
 - In an `all_projects` spec, one project where the user may do it is enough. OpenProject
   refuses the edit in the others.
-- `component-renderer.js` still refuses every v2 spec, until T7.7.
+- `component-renderer.js` draws v2 specs and offers their edits (see "Editing in a
+  component").
 
 ### Running an edit (T7.4)
 
@@ -905,6 +906,34 @@ handle.destroy();  // stop a pending read and empty the container
   same fake API, with switches for the dark theme, a 403 from OpenProject and a slow
   network. Serve the repository root (`python3 -m http.server 8765`) and open
   `http://localhost:8765/widget/test-pages/components.html`.
+
+### Editing in a component (T7.7)
+
+The renderer draws v2 specs. It offers an edit only when the caller passes `runAction`,
+and only for the actions the spec lists:
+
+- **Cells.** In a table or list, the field a listed action writes is a button. Pressing
+  it posts the row's form (`POST /api/v3/work_packages/{id}/form` with its `lockVersion`)
+  to learn whether the field can change and to what: status from the form's allowed
+  values, assignee from its `allowedValues` link plus "Unassigned", dates as `YYYY-MM-DD`,
+  progress 0–100. A field the form doesn't list or marks read-only (a milestone's dates)
+  says so and is not edited.
+- **Forms.** A card in `list` mode with `log_time` or `add_comment` has a button per row
+  that opens a small form: hours, date and an optional comment, or a comment.
+- **Confirmation.** Every edit shows its old and new value, or what will be added, and
+  nothing is sent before Confirm. Escape or Cancel closes it; Back returns to the choice.
+- **Results.** An edit goes to `POST /actions/run` (T7.4) with `credentials: "include"`.
+  On success the component reloads and says what changed. On `409` it reloads at once,
+  so the earlier rows are never left on screen, and says what the field holds now
+  (`details.current_value`). On `403` it shows the error state with T7.4's message. Any
+  other error shows the service's message and reloads.
+
+Placed components get the widget's `runAction`; the chat preview (T6.9) gets none, so a
+proposed component is read-only until it is added. Boards stay read-only: moving a card
+is T7.8, and so is undoing an edit.
+
+`widget/test-pages/components.html` shows all 16 example specs. Its edits change a fake
+store, with switches for a `403` and for someone else changing a work package first.
 
 ### Previewing a component (T6.9)
 
