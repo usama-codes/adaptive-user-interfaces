@@ -181,7 +181,11 @@
       host.setAttribute("data-aiw-slot", spec.slot);
       const mount = document.createElement("div");
       host.appendChild(mount);
-      const handle = renderer.render(mount, spec, { projectId: options.projectId, document });
+      const handle = renderer.render(mount, spec, {
+        projectId: options.projectId,
+        document,
+        runAction: options.runAction,
+      });
       mounted.set(keyOf(spec), { host, handle, json });
       return host;
     }

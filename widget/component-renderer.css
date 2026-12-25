@@ -350,3 +350,172 @@
 .aiw-slot--details_panel {
   padding: 8px 16px 0;
 }
+
+/* Editing (T7.7) */
+
+.aiw-component__notice {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--aiw-c-border-muted);
+  border-radius: var(--aiw-c-radius);
+  background: var(--aiw-c-subtle);
+  font-size: 13px;
+}
+
+.aiw-component__notice--success {
+  border-color: var(--borderColor-success-muted, #4ac26b66);
+  background: var(--bgColor-success-muted, #dafbe1);
+  color: var(--fgColor-success, #1a7f37);
+}
+
+.aiw-component__notice--warning {
+  border-color: var(--borderColor-attention-muted, #d4a72c66);
+  background: var(--bgColor-attention-muted, #fff8c5);
+  color: var(--fgColor-attention, #9a6700);
+}
+
+.aiw-component__notice--danger {
+  border-color: var(--aiw-c-danger-border);
+  background: var(--aiw-c-danger-bg);
+  color: var(--aiw-c-danger-fg);
+}
+
+.aiw-edit {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.aiw-edit__value {
+  padding: 1px 4px;
+  border: 1px dashed transparent;
+  border-radius: var(--aiw-c-radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aiw-edit__value:hover {
+  border-color: var(--aiw-c-border);
+  background: var(--aiw-c-subtle);
+}
+
+.aiw-edit__value:focus-visible,
+.aiw-edit__button:focus-visible,
+.aiw-edit__input:focus-visible {
+  outline: 2px solid var(--focus-outlineColor, var(--aiw-c-accent));
+  outline-offset: 1px;
+}
+
+.aiw-edit__editor,
+.aiw-edit__bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.aiw-edit__input {
+  min-height: 26px;
+  padding: 2px 6px;
+  border: 1px solid var(--aiw-c-border);
+  border-radius: var(--aiw-c-radius);
+  background: var(--aiw-c-bg);
+  color: var(--aiw-c-fg);
+  font: inherit;
+  font-size: 13px;
+}
+
+.aiw-edit__comment {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.aiw-edit__button {
+  padding: 2px 10px;
+  border: 1px solid var(--button-default-borderColor-rest, var(--aiw-c-border));
+  border-radius: var(--aiw-c-radius);
+  background: var(--button-default-bgColor-rest, var(--aiw-c-subtle));
+  color: var(--button-default-fgColor-rest, var(--aiw-c-fg));
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.aiw-edit__button--primary {
+  border-color: var(--button-primary-borderColor-rest, var(--aiw-c-accent));
+  background: var(--button-primary-bgColor-rest, var(--aiw-c-accent));
+  color: var(--button-primary-fgColor-rest, #ffffff);
+}
+
+.aiw-edit__button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.aiw-edit__forms {
+  flex-basis: 100%;
+  margin-top: 4px;
+}
+
+.aiw-edit__form,
+.aiw-edit__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 8px;
+  padding: 8px;
+  border: 1px solid var(--aiw-c-border-muted);
+  border-radius: var(--aiw-c-radius);
+  background: var(--aiw-c-subtle);
+}
+
+.aiw-component__table .aiw-edit__confirm {
+  min-width: 16em;
+}
+
+.aiw-edit__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--aiw-c-muted);
+}
+
+.aiw-edit__form--add_comment .aiw-edit__field {
+  flex-basis: 100%;
+}
+
+.aiw-edit__question,
+.aiw-edit__quote {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.aiw-edit__quote {
+  padding-left: 8px;
+  border-left: 3px solid var(--aiw-c-border);
+  color: var(--aiw-c-muted);
+  white-space: pre-wrap;
+}
+
+.aiw-edit__error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--aiw-c-danger-fg);
+  font-size: 12px;
+}
+
+.aiw-edit__error:empty {
+  display: none;
+}
+
+.aiw-edit__status {
+  color: var(--aiw-c-muted);
+  font-size: 12px;
+}

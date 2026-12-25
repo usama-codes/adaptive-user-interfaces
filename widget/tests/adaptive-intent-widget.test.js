@@ -3191,6 +3191,7 @@ const OPEN_TASKS = {
 const ADD_OPEN_TASKS = { action: "add_component", target: "open-tasks", value: OPEN_TASKS };
 
 const RealSlots = require("../component-slots.js");
+const RealRenderer = require("../component-renderer.js");
 
 function fakeSlots(placement = { status: "placed", page: "work_packages" }) {
   const fake = { synced: [], syncedKeys: [], options: null, stopped: 0 };
@@ -3926,4 +3927,111 @@ test("a visit counts once, for the fullest view on the way to it", async () => {
   const { views } = JSON.parse(storage.getItem(SIGNAL_KEY));
   assert.equal(views.length, 1);
   assert.equal(views[0].parts, 3);
+});
+
+// -- edits through placed components (T7.7) ---------------------------------
+
+test("placed components edit through POST /actions/run with the user's login", async () => {
+  const fake = fakeSlots();
+  const calls = [];
+  const base = pageFetch({ calls });
+  const widget = createWidget(
+    async (url, options = {}) => {
+      if (url.endsWith("/actions/run")) {
+        calls.push({ url, options });
+        return createResponse({ edit_id: "e1", action: "change_status", lock_version: 2 });
+      }
+      return base(url, options);
+    },
+    {
+      projectId: "1",
+      pathname: "/projects/demo/work_packages",
+      globals: { AdaptiveComponentSlots: fake.module, AdaptiveComponentRenderer: RealRenderer },
+    }
+  );
+  await settle();
+
+  const result = await fake.options.runAction({
+    component: { id: "open-tasks", page: "work_packages" },
+    action: "change_status",
+    workPackageId: 104,
+    lockVersion: 1,
+    value: { href: "/api/v3/statuses/7" },
+  });
+
+  assert.equal(result.status, "ok");
+  const run = calls.find((call) => call.url.endsWith("/actions/run"));
+  assert.equal(run.url, "http://localhost:8000/actions/run");
+  assert.equal(run.options.method, "POST");
+  assert.equal(run.options.credentials, "include");
+  assert.deepEqual(JSON.parse(run.options.body), {
+    session_id: "session-123",
+    project_id: 1,
+    page: "work_packages",
+    component_id: "open-tasks",
+    work_package_id: 104,
+    action: { type: "change_status", value: 7, lock_version: 1 },
+  });
+  assert.ok(widget);
+});
+
+test("an edit retries once with a new session when the old one has expired", async () => {
+  const fake = fakeSlots();
+  const bodies = [];
+  let sessions = 0;
+  createWidget(
+    async (url, options = {}) => {
+      if (url.endsWith("/session")) return sessionResponse(`session-${++sessions}`);
+      if (url.endsWith("/actions/run")) {
+        bodies.push(JSON.parse(options.body));
+        return bodies.length === 1
+          ? createResponse({ error: { code: "SESSION_NOT_FOUND", message: "" } }, 401)
+          : createResponse({ edit_id: "e1" });
+      }
+      if (url.includes("/diffs/active")) return createResponse(chain());
+      throw new Error(`unexpected request ${url}`);
+    },
+    {
+      pathname: "/my/page",
+      globals: { AdaptiveComponentSlots: fake.module, AdaptiveComponentRenderer: RealRenderer },
+    }
+  );
+  await settle();
+
+  const result = await fake.options.runAction({
+    component: { id: "my-progress", page: "my_page" },
+    action: "change_progress",
+    workPackageId: 5,
+    lockVersion: 3,
+    value: 40,
+  });
+
+  assert.equal(result.status, "ok");
+  assert.deepEqual(bodies.map((body) => body.session_id), ["session-1", "session-2"]);
+  assert.ok(!("project_id" in bodies[1]), "a personal page sends no project");
+});
+
+test("the chat preview stays read-only: it gets no runAction", async () => {
+  const rendered = [];
+  const preview = {
+    render(container, spec, options) {
+      rendered.push(options);
+      return { destroy() {} };
+    },
+    actionClient: RealRenderer.actionClient,
+  };
+  const widget = createWidget(
+    pageFetch({ intent: proposedIntent() }),
+    {
+      projectId: "1",
+      pathname: "/projects/demo/work_packages",
+      globals: { AdaptiveComponentSlots: fakeSlots().module, AdaptiveComponentRenderer: preview },
+    }
+  );
+  await settle();
+
+  await submit(widget);
+
+  assert.equal(rendered.length, 1);
+  assert.equal(rendered[0].runAction, undefined);
 });
