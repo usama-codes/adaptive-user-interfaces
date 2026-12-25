@@ -713,8 +713,129 @@
       : { type: "group_applied", group_by: parts[0] || null };
   }
 
+  // A whole table view the user keeps setting up (T7.2): at least two parts, on
+  // this many different days. MIN_VIEW_DAYS in the service is the same.
+  const VIEW_MIN_DAYS = 3;
+  const VIEW_KEY = "view:";
+  const MAX_STORED_VIEWS = 100;
+  const VIEW_VALUE = /^[\w-]{0,40}$/;
+  // Operators whose value is a word the user searched for.
+  const TEXT_OPERATORS = new Set(["~", "!~", "**"]);
+
   function emptySignals() {
-    return { visits: [], seen: {}, snoozed: {} };
+    return { visits: [], seen: {}, snoozed: {}, views: [] };
+  }
+
+  // The view in the URL, and how many of its parts the user set by hand; null when
+  // there are fewer than two, or when it holds something that is not recorded.
+  function handView(saved, urlProps, applied) {
+    const byHand = (key) => !applied.has(key);
+    const savedFilters = new Set((saved.f ?? []).map(filterKey));
+    const filters = Array.isArray(urlProps?.f) ? urlProps.f : (saved.f ?? []);
+    const sort = typeof urlProps?.t === "string" ? urlProps.t.split(",")[0] : "";
+    const group = typeof urlProps?.g === "string" ? urlProps.g : "";
+    const changed = {
+      filters: filters.filter(
+        (filter) => !savedFilters.has(filterKey(filter)) && byHand(filterKey(filter))
+      ),
+      sort: sort !== "" && sort !== (saved.t ?? "").split(",")[0] && byHand(`sort:${sort}`),
+      group: group !== "" && group !== (saved.g ?? "") && byHand(`group:${group}`),
+      columns: (Array.isArray(urlProps?.c) ? urlProps.c : []).filter(
+        (column) => !saved.c.includes(column) && byHand(`column_shown:${column}`)
+      ),
+    };
+    const parts =
+      changed.filters.length + changed.columns.length + Number(changed.sort) + Number(changed.group);
+    const [sortField, direction] = sort.split(":");
+    const recordable =
+      filters.length <= 5 &&
+      changed.columns.length <= 8 &&
+      changed.columns.every((column) => SAFE_NAME.test(column)) &&
+      filters.every(function (filter) {
+        const values = filter?.v ?? [];
+        return (
+          SAFE_NAME.test(filter?.n ?? "") &&
+          QUERY_OPERATORS.has(filter.o) &&
+          !TEXT_OPERATORS.has(filter.o) &&
+          Array.isArray(values) &&
+          values.length <= 5 &&
+          values.every((value) => VIEW_VALUE.test(String(value)))
+        );
+      }) &&
+      (!changed.sort || (SAFE_NAME.test(sortField) && ["asc", "desc"].includes(direction))) &&
+      (!changed.group || SAFE_NAME.test(group));
+
+    if (parts < 2 || !recordable) {
+      return null;
+    }
+
+    // Every filter in the URL counts, or the component would show other rows. They are
+    // sorted, so the same view always has the same key.
+    const view = {
+      filters: filters
+        .map((filter) => ({
+          field: filter.n,
+          operator: filter.o,
+          values: (filter.v ?? []).map(String).sort(),
+        }))
+        .sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)),
+      sort: changed.sort ? { field: sortField, direction: direction } : null,
+      group_by: changed.group ? group : null,
+      columns_added: [...changed.columns].sort(),
+    };
+
+    return { key: VIEW_KEY + JSON.stringify(view), parts: parts };
+  }
+
+  // One view per visit: the one with the most parts, since the others are the steps
+  // on the way to it.
+  function recordView(signals, visitId, view) {
+    const earlier = signals.views.find((item) => item.at === visitId);
+
+    if (!earlier) {
+      signals.views.push({ at: visitId, ...view });
+    } else if (view.parts >= earlier.parts) {
+      Object.assign(earlier, view);
+    }
+  }
+
+  function pickView(signals) {
+    const day = (at) => new Date(at).toDateString();
+    const days = new Map();
+    let best = null;
+
+    signals.views.forEach(function ({ at, key }) {
+      if (!signals.snoozed[key]) days.set(key, (days.get(key) ?? new Set()).add(day(at)));
+    });
+    days.forEach(function (used, key) {
+      if (used.size >= VIEW_MIN_DAYS && (!best || used.size > best.used)) {
+        best = { key: key, used: used.size };
+      }
+    });
+
+    if (!best) {
+      return null;
+    }
+
+    const visited = new Set([...signals.visits, ...signals.views.map((item) => item.at)].map(day));
+    return {
+      key: best.key,
+      signal: {
+        type: "view_repeated",
+        ...JSON.parse(best.key.slice(VIEW_KEY.length)),
+        occurrences: best.used,
+        visits: visited.size,
+      },
+    };
+  }
+
+  function isView(item) {
+    return (
+      Number.isFinite(item?.at) &&
+      Number.isInteger(item.parts) &&
+      typeof item.key === "string" &&
+      item.key.startsWith(VIEW_KEY)
+    );
   }
 
   function prunedSignals(signals, now) {
@@ -735,10 +856,15 @@
       if (signalFromKey(keyOf(key)) && kept.length > 0) seen[keyOf(key)] = kept;
     });
     Object.entries(signals?.snoozed ?? {}).forEach(function ([key, until]) {
-      if (signalFromKey(keyOf(key)) && until > now) snoozed[keyOf(key)] = until;
+      const known = key.startsWith(VIEW_KEY) || signalFromKey(keyOf(key));
+      if (known && until > now) snoozed[keyOf(key)] = until;
     });
 
-    return { visits: visits, seen: seen, snoozed: snoozed };
+    const views = (Array.isArray(signals?.views) ? signals.views : [])
+      .filter((item) => isView(item) && item.at >= now - SIGNAL_RETENTION_MS)
+      .slice(-MAX_STORED_VIEWS);
+
+    return { visits: visits, seen: seen, snoozed: snoozed, views: views };
   }
 
   function recordVisit(signals, visitId, keys) {
@@ -832,12 +958,34 @@
     return words.charAt(0).toUpperCase() + words.slice(1);
   }
 
+  function describeView(view) {
+    const names = (fields) => fields.map((field) => columnLabel(field).toLowerCase()).join(", ");
+    const parts = [];
+
+    if (view.filters.length > 0) {
+      parts.push(`filtered by ${names(view.filters.map((filter) => filter.field))}`);
+    }
+    if (view.sort) parts.push(`sorted by ${names([view.sort.field])}`);
+    if (view.group_by) parts.push(`grouped by ${names([view.group_by])}`);
+    if (view.columns_added.length > 0) parts.push(`with ${names(view.columns_added)} added`);
+
+    return parts.join("; ");
+  }
+
   // The card's question, its accept button and what "Not now" snoozes.
   function describeSuggestion({ key, signal }) {
     const counts = `on ${signal.occurrences} of your last ${signal.visits} visits`;
     const label = QUERY_SIGNAL_LABELS[key];
 
     switch (signal.type) {
+      case "view_repeated":
+        return {
+          text:
+            `You set up the table the same way on ${signal.occurrences} days ` +
+            `(${describeView(signal)}). Want a component that shows it?`,
+          accept: "Show me",
+          about: "that view",
+        };
       case "column_hidden":
       case "column_shown": {
         const column = `the ${columnLabel(signal.column)} column`;
@@ -2074,6 +2222,8 @@
     const signalUser = /^\d+\./.test(userAssertion) ? userAssertion.split(".")[0] : null;
     const signalKey = `aiw-signals:${signalUser}:${projectId}`;
     const signalsOffKey = `aiw-signals-off:${signalUser}`;
+    // One component suggestion per browser session, whatever the answer (T7.2).
+    const viewOfferedKey = `aiw-view-offered:${signalUser}`;
 
     function signalStorage() {
       try {
@@ -2180,10 +2330,30 @@
       // One page load is one visit, however often the table changes during it.
       visitId = visitId ?? Math.max(Date.now(), (signals.visits.at(-1) ?? 0) + 1);
       recordVisit(signals, visitId, handSignals(savedProps, urlProps, applied));
+      const view = handView(savedProps, urlProps, applied);
+      if (view) recordView(signals, visitId, view);
       saveSignals(signals);
 
-      const suggestion = pickSuggestion(signals, applied);
+      // A whole view first: it holds the single changes the user repeats.
+      const suggestion =
+        (viewOffered() ? null : pickView(signals)) ?? pickSuggestion(signals, applied);
       if (suggestion) offerSuggestion(suggestion);
+    }
+
+    function viewOffered() {
+      try {
+        return sessionStorage.getItem(viewOfferedKey) === "true";
+      } catch {
+        return true;
+      }
+    }
+
+    function rememberViewOffered() {
+      try {
+        sessionStorage.setItem(viewOfferedKey, "true");
+      } catch {
+        // viewOffered() is true without storage.
+      }
     }
 
     function closeSuggestion() {
@@ -2198,6 +2368,7 @@
     function forgetSignal(key, snooze) {
       const signals = loadSignals();
       delete signals.seen[key];
+      signals.views = signals.views.filter((item) => item.key !== key);
       if (snooze) signals.snoozed[key] = Date.now() + SIGNAL_SNOOZE_MS;
       saveSignals(signals);
     }
@@ -2214,10 +2385,13 @@
       }).catch(function () {});
     }
 
+    // A view becomes a proposal, shown as a preview; any other suggestion is applied.
     async function acceptSuggestion(suggestion) {
+      const isWholeView = suggestion.signal.type === "view_repeated";
       const response = await sendWithSession(function (sessionId) {
-        return postJson("/suggestions/accept", {
+        return postJson(isWholeView ? "/suggestions/component" : "/suggestions/accept", {
           session_id: sessionId,
+          ...(isWholeView ? { project_id: projectId } : {}),
           signal: suggestion.signal,
         });
       });
@@ -2288,6 +2462,7 @@
 
       suggestionCard = card;
       shownSuggestion = suggestion;
+      if (suggestion.signal.type === "view_repeated") rememberViewOffered();
       messages.appendChild(card);
       suggestionWaiting = true;
       if (!panel.hidden) showSheet();

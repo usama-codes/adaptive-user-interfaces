@@ -724,7 +724,9 @@ not become a component. The benchmarks score the actions too, so an edit nobody 
 for counts as a miss.
 
 [`suggestion_cases.json`](suggestion_cases.json) has 11 cases for T7.2: a user's visits
-over several days, and the component to suggest or `null`.
+over several days, and the component to suggest or `null`. The widget tests replay every
+case as visits and check what is offered; `tests/test_component_suggestions.py` checks the
+spec made from each expected view, with a scripted model.
 
 Run on 2026-12-25, `gemini-3.5-flash-lite` only, 4 s between requests, against the same
 stand-in OpenProject as T6.2. No request hit the daily quota.
@@ -756,6 +758,13 @@ stand-in OpenProject as T6.2. No request hit the daily quota.
 - **C-045**, the burndown chart, is still read as `create_component`, as in T6.6, and
   then refused by generation.
 - The prompt was tuned on part of this corpus, so other requests may do worse.
+
+**Suggestions with the real model (T7.2), 2026-12-25.** S-01 to S-05, the cases that
+expect a component, were each sent twice with the option snapshot. All 10 specs passed
+every gate and read the expected filters, sort, grouping and column, and the titles, read
+by hand, fit the view. One S-04 table showed only "% done", without the subject, so the
+service now always adds the subject. The tests cover that; the model was not asked again
+afterwards.
 
 ## How to run
 

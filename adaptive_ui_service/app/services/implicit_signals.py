@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from adaptive_ui_service.app.models.capability import Capability
+from adaptive_ui_service.app.models.component_spec import MAX_FIELDS, MAX_FILTERS
 from adaptive_ui_service.app.services.option_catalogue import (
     QUERY_OPERATORS,
     QUERY_VALUE_PATTERN,
@@ -27,6 +28,9 @@ from adaptive_ui_service.app.services.option_catalogue import (
 from adaptive_ui_service.app.services.router import intent_for_capability
 
 # OpenProject column ids whose manifest target differs (COLUMN_IDS in the widget).
+# A view is a habit once it was used on this many different days.
+MIN_VIEW_DAYS = 3
+
 _MANIFEST_COLUMNS = {"assignee": "assignedTo"}
 
 FieldName = Annotated[str, Field(pattern=r"^[A-Za-z][\w-]*$", max_length=64)]
@@ -145,6 +149,47 @@ class GroupAppliedSignal(_Signal):
         return _sets_work_package_query(ui_change, {"group_by": self.group_by})
 
 
+class ViewFilter(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    field: FieldName
+    operator: FilterOperator
+    # Ids, dates and "me", never free text: the widget doesn't record searches.
+    values: list[Annotated[str, Field(pattern=r"^[\w-]{0,40}$")]] = Field(max_length=5)
+
+
+class ViewSort(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    field: FieldName
+    direction: Literal["asc", "desc"]
+
+
+class ViewRepeatedSignal(_Signal):
+    """The same table view set up by hand on `occurrences` of the last `visits` days
+    (T7.2). It becomes a component, never a manifest change."""
+
+    type: Literal["view_repeated"]
+    occurrences: int = Field(ge=MIN_VIEW_DAYS, le=1000)
+    filters: list[ViewFilter] = Field(max_length=MAX_FILTERS)
+    sort: ViewSort | None = None
+    group_by: FieldName | None = None
+    columns_added: list[FieldName] = Field(default=[], max_length=MAX_FIELDS)
+
+    @model_validator(mode="after")
+    def more_than_one_part(self) -> ViewRepeatedSignal:
+        parts = len(self.filters) + len(self.columns_added)
+        parts += (self.sort is not None) + (self.group_by is not None)
+        if parts < 2:
+            raise PydanticCustomError(
+                "single_change", "a view needs at least two parts"
+            )
+        return self
+
+    def matches(self, ui_change: dict) -> bool:
+        return False
+
+
 Signal = Annotated[
     ColumnHiddenSignal
     | ColumnShownSignal
@@ -153,6 +198,8 @@ Signal = Annotated[
     | GroupAppliedSignal,
     Field(discriminator="type"),
 ]
+# What the widget may offer: a single change, or a component for a whole view.
+OfferedSignal = Annotated[Signal | ViewRepeatedSignal, Field(discriminator="type")]
 
 
 def capability_for(

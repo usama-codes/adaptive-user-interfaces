@@ -14,7 +14,7 @@ again in the router, before anyone sees it.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Literal
@@ -395,6 +395,7 @@ async def generate(
     today: date | None = None,
     current_spec: dict[str, Any] | None = None,
     requested_actions: Iterable[str] = (),
+    adjust: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
 ) -> GenerationOutcome:
     """Ask the model for a component spec and check it.
 
@@ -403,6 +404,8 @@ async def generate(
     times. A permission violation ends at once: another try could only leave out what
     the user asked for. ``current_spec`` is a proposal the user is changing (T6.9), and
     ``requested_actions`` are the edits normalization found in the request (T7.6).
+    ``adjust`` sets the arguments that are not the model's to choose (T7.2); it may
+    raise ProposalError.
     Raises LlmUnavailableError when no provider answers.
     """
     messages: list[dict[str, Any]] = [
@@ -453,6 +456,8 @@ async def generate(
                 return outcome
             if name != GENERATE_COMPONENT_TOOL:
                 raise ProposalError(f"Unknown tool {name!r}.")
+            if adjust is not None:
+                arguments = adjust(arguments)
             spec = build_spec(arguments, page, catalogue, access)
         except PermissionViolation as violation:
             logger.bind(attempt=attempt).warning("component_generation_not_permitted")
