@@ -1,7 +1,8 @@
 # T3.9 — End-to-end tests and full-pipeline results
 
 This is the evidence behind the mid-defense numbers. The table below is the T3.9
-run; the latest run (60 / 60) is in [Sprint 5 (T5.7–T5.9)](#sprint-5-t57t59), and
+run; the latest run (60 / 60, 2026-12-25) is in
+[Requests for edits (T7.6)](#requests-for-edits-and-suggestion-cases-t76), and
 [`pipeline-results.json`](pipeline-results.json) now holds that run, with every
 case's response, path, per-stage timings and provider warnings.
 
@@ -625,8 +626,8 @@ file also holds 12 `change_requests`: near misses that must not become a compone
 
 `scripts.benchmark_normalization` sends these, the 60 pipeline cases and the 12
 composites to the language model and checks the intent. Run on 2026-12-23,
-`gemini-3.5-flash-lite` only, `GEMINI_REASONING_EFFORT=low`, 4 s between requests; full
-output in [`normalization-results.json`](normalization-results.json).
+`gemini-3.5-flash-lite` only, `GEMINI_REASONING_EFFORT=low`, 4 s between requests.
+[`normalization-results.json`](normalization-results.json) now holds the later T7.6 run.
 
 | Requests | Expected | Result |
 |---|---|---:|
@@ -661,8 +662,8 @@ restricted cases ran as a stand-in viewer with the corpus's two permissions.
 [`generation_cases.json`](generation_cases.json) through `/intent` and checks the reply:
 the right page, block and source for the 23 the role may have, and a refusal naming the
 missing permission for the 9 it may not. Run on 2026-12-23, `gemini-3.5-flash-lite`
-only, 4 s between requests; full output, with every spec, in
-[`generation-results.json`](generation-results.json).
+only, 4 s between requests. [`generation-results.json`](generation-results.json) now
+holds the later T7.6 run, with every spec.
 
 | Measure | Result |
 |---|---:|
@@ -692,7 +693,7 @@ model varying between runs.
 
 ## Components with edits (T7.1)
 
-T7.6's editing corpus does not exist yet, so this is a first check on 12 requests written
+This was a first check, before T7.6's editing corpus existed, on 12 requests written
 with the prompt: [`edit_generation_cases.json`](edit_generation_cases.json) has 8 that
 ask for edits, 1 that asks for none and 3 from a role that may not make the edit. A reply
 is right only when it offers exactly the edits asked for. Run on 2026-12-23,
@@ -710,8 +711,8 @@ is right only when it offers exactly the edits asked for. Run on 2026-12-23,
 - **A-12 got no answer:** Gemini's free daily quota (500 requests) ran out on it, so the
   reply was "The assistant is busy". An earlier run the same evening, before a small fix to
   how many rows a card shows, had all 12 right.
-- **Not measured yet:** the 32 read-only requests have not been run again since the prompt
-  gained actions, for the same reason. The T6.2 results above are from before that.
+- **Measured later:** the 47-request run below (T7.6) covers the 32 read-only requests
+  again, now that the prompt has actions, and 15 more, 14 of which ask for edits.
 - **Pipeline benchmark:** still **60 / 60** with no permission violations, same stand-in.
 
 ## Requests for edits, and suggestion cases (T7.6)
@@ -724,6 +725,37 @@ for counts as a miss.
 
 [`suggestion_cases.json`](suggestion_cases.json) has 11 cases for T7.2: a user's visits
 over several days, and the component to suggest or `null`.
+
+Run on 2026-12-25, `gemini-3.5-flash-lite` only, 4 s between requests, against the same
+stand-in OpenProject as T6.2. No request hit the daily quota.
+
+| Measure | Result | Before |
+|---|---:|---:|
+| Generation: component as asked, with exactly those edits | **34 / 34** | 22 / 23 (T6.2) |
+| Generation: refused, naming the permission | 12 / 13 | 9 / 9 (T6.2) |
+| Generation: specs that pass the schema | **34 / 34** | 23 / 23 (T6.2) |
+| Generation: permission violations | **0** | 0 |
+| Normalization: 47 new components, with the right page and edits | 46 / 47 | 30 / 32 (T6.6) |
+| Normalization: 17 near misses | **17 / 17** | 12 / 12 (T6.6) |
+| Normalization: 60 pipeline cases | 59 / 60 | 59 / 60 (T6.6) |
+| Normalization: 12 composites | **12 / 12** | 12 / 12 (T6.6) |
+| Full pipeline | **60 / 60** | 60 / 60 |
+
+- **N-10**, a list of members for a role that may not see them, was refused, but the
+  reply said there was no such data instead of naming the permission. Run five more
+  times, it named the permission each time.
+- **N-12**, "Build me a list of versions with their end dates", was read as
+  `unsupported`. Repeated on its own, that happened 2 times in 8, and 0 in 8 on
+  `develop`, so T7.6's longer prompt probably caused it. A request worded as one new
+  element now goes to generation even when the model calls it `unsupported`, and
+  generation still turns away what is not a component. With that, N-12 gave the list
+  8 times out of 8.
+- **That change came after the runs in the table.** It can only apply to requests worded
+  as a new element. Of the 60 pipeline cases that is only C-045, which the model already
+  read as `create_component`, so the 60 / 60 is not affected.
+- **C-045**, the burndown chart, is still read as `create_component`, as in T6.6, and
+  then refused by generation.
+- The prompt was tuned on part of this corpus, so other requests may do worse.
 
 ## How to run
 
