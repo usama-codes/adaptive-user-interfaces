@@ -91,7 +91,10 @@ def _access(*permissions: str, project_id: int | None = 10) -> ProjectAccess:
 
 
 async def _generate(
-    page: str | None = "my_page", access: ProjectAccess | None = None, **settings: Any
+    page: str | None = "my_page",
+    access: ProjectAccess | None = None,
+    requested_actions: tuple[str, ...] = (),
+    **settings: Any,
 ) -> generation.GenerationOutcome:
     return await generation.generate(
         REQUEST,
@@ -101,6 +104,7 @@ async def _generate(
         access=access or _access(),
         settings=_settings(**settings),
         today=TODAY,
+        requested_actions=requested_actions,
     )
 
 
@@ -266,11 +270,38 @@ async def test_a_wrong_claim_of_no_permission_is_corrected(
 async def test_other_refusals(
     model, reason: str, status: str, message: str  # noqa: F811
 ) -> None:
-    model(_turn((generation.CANNOT_BUILD_TOOL, {"reason": reason})))
+    refusal = _turn((generation.CANNOT_BUILD_TOOL, {"reason": reason}))
+    model(refusal, refusal)
 
     outcome = await _generate()
 
     assert (outcome.status, outcome.message) == (status, message)
+
+
+@pytest.mark.asyncio
+async def test_no_data_is_checked_once_more(model) -> None:  # noqa: F811
+    scripted = model(
+        _turn((generation.CANNOT_BUILD_TOOL, {"reason": "no_data"})),
+        _turn((generation.GENERATE_COMPONENT_TOOL, OVERDUE_CARD)),
+    )
+
+    outcome = await _generate()
+
+    assert outcome.status == "generated"
+    assert "once more" in scripted.requests[1]["messages"][-1]["content"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("actions", [(), ("change_status",)])
+async def test_the_model_is_told_the_edits_normalization_found(
+    model, actions: tuple[str, ...]  # noqa: F811
+) -> None:
+    scripted = model(_turn((generation.GENERATE_COMPONENT_TOOL, OVERDUE_CARD)))
+
+    await _generate(requested_actions=actions)
+
+    sent = json.loads(scripted.requests[0]["messages"][1]["content"])
+    assert sent.get("requested_actions", []) == list(actions)
 
 
 def test_the_requested_page_wins_and_the_slot_fits_it() -> None:
@@ -467,17 +498,18 @@ def test_the_pipeline_never_returns_a_refused_spec(
 
 
 @respx.mock
-def test_one_component_with_several_conditions_is_generated(
-    pipeline_client, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+@pytest.mark.parametrize("action", ["compose", "unsupported"])
+def test_a_request_worded_as_a_component_is_generated_whatever_the_model_called_it(
+    action: str, pipeline_client, monkeypatch: pytest.MonkeyPatch  # noqa: F811
 ) -> None:
     client, store, _retriever = pipeline_client
     _enable_slow_path(monkeypatch)
     _mock_openproject_permissions(permissions=["view_work_packages"])
-    compose = {**CREATE_INTENT, "action": "compose"}
-    del compose["page"]
+    misread = {**CREATE_INTENT, "action": action}
+    del misread["page"]
     respx.post(GEMINI_URL).mock(
         side_effect=[
-            _gemini_tool_response(compose),
+            _gemini_tool_response(misread),
             _tool_calls_response((generation.GENERATE_COMPONENT_TOOL, OVERDUE_CARD)),
         ]
     )

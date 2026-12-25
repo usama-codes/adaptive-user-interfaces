@@ -23,7 +23,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from adaptive_ui_service.app.models.component_spec import BLOCKS, PAGES, SOURCES
+from adaptive_ui_service.app.models.component_spec import (
+    ACTIONS,
+    BLOCKS,
+    PAGES,
+    SOURCES,
+)
 from scripts.benchmark_fast_path import (
     DEFAULT_CASES,
     ROOT,
@@ -62,6 +67,11 @@ def load_generation_cases(path: Path = GENERATION_CASES) -> dict[str, Any]:
             raise ValueError(f"{case_id}: {case['source']} has no {case['block']}")
         if not set(case.get("fields", [])) <= set(source.fields):
             raise ValueError(f"{case_id} has an unknown field")
+        if any(
+            case["block"] not in ACTIONS[name].controls
+            for name in case.get("actions", [])
+        ):
+            raise ValueError(f"{case_id}: a {case['block']} can't carry its actions")
         if case["permission_profile"] not in profiles:
             raise ValueError(f"{case_id} has an unknown permission profile")
     return corpus
@@ -86,6 +96,7 @@ def load_requests() -> list[dict]:
             "text": case["text"],
             "current_page": case.get("current_page"),
             "expected_page": case.get("page"),
+            "expected_actions": case.get("actions", []),
         }
         for group, cases in groups.items()
         for case in cases
@@ -102,7 +113,11 @@ def classify(request: dict, intent: dict | None) -> str:
         return "misrouted" if created else "correct"
     if not created:
         return "missed"
-    return "correct" if intent.get("page") == request["expected_page"] else "wrong_page"
+    if intent.get("page") != request["expected_page"]:
+        return "wrong_page"
+    if set(intent.get("actions", [])) != set(request["expected_actions"]):
+        return "wrong_actions"
+    return "correct"
 
 
 def summarize(records: list[dict]) -> dict[str, dict]:

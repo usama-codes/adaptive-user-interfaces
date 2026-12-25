@@ -38,6 +38,7 @@ from adaptive_ui_service.app.prompts.component_generation import (
     CANNOT_BUILD_REASONS,
     CANNOT_BUILD_TOOL,
     GENERATE_COMPONENT_TOOL,
+    NO_DATA,
     NOT_A_COMPONENT,
     NOT_PERMITTED,
     SYSTEM_PROMPT,
@@ -81,6 +82,11 @@ NO_DATA_MESSAGE = (
     "I can't make that component: OpenProject has no data for it that I can show. I "
     "can build tables, lists, cards, charts and boards from work packages, time "
     "entries, meetings, versions, project members, news and your profile."
+)
+# Said once: the model sometimes misses a source that has the data.
+CHECK_SOURCES = (
+    f"Look through `sources` once more. If one has what the request names, call "
+    f"{GENERATE_COMPONENT_TOOL} with it; if none does, call {CANNOT_BUILD_TOOL} again."
 )
 GENERATION_FAILED_MESSAGE = (
     "I couldn't make that component. Try naming what it should show, for example "
@@ -350,6 +356,7 @@ def _user_message(
     access: ProjectAccess,
     today: date,
     current_spec: dict[str, Any] | None = None,
+    requested_actions: Iterable[str] = (),
 ) -> str:
     scope = default_scope(page or current_page, access)
     available = available_sources(access, scope)
@@ -362,6 +369,11 @@ def _user_message(
             "page": page,
             "current_page": current_page,
             "current_spec": current_spec,
+            **(
+                {"requested_actions": list(requested_actions)}
+                if requested_actions
+                else {}
+            ),
             "slots": {name: PAGE_SLOTS[name] for name in pages},
             "default_scope": scope,
             "sources": _sources_for_prompt(available, catalogue, access),
@@ -382,13 +394,15 @@ async def generate(
     settings: Settings,
     today: date | None = None,
     current_spec: dict[str, Any] | None = None,
+    requested_actions: Iterable[str] = (),
 ) -> GenerationOutcome:
     """Ask the model for a component spec and check it.
 
     ``page`` is where the component must go; without it the model chooses. An invalid
     spec is sent back to the model with the reason, up to `slow_path_max_retries`
     times. A permission violation ends at once: another try could only leave out what
-    the user asked for. ``current_spec`` is a proposal the user is changing (T6.9).
+    the user asked for. ``current_spec`` is a proposal the user is changing (T6.9), and
+    ``requested_actions`` are the edits normalization found in the request (T7.6).
     Raises LlmUnavailableError when no provider answers.
     """
     messages: list[dict[str, Any]] = [
@@ -403,6 +417,7 @@ async def generate(
                 access,
                 today or date.today(),
                 current_spec,
+                requested_actions,
             ),
         },
     ]
@@ -429,6 +444,8 @@ async def generate(
         try:
             arguments = parse_arguments(call["function"].get("arguments"))
             if name == CANNOT_BUILD_TOOL:
+                if arguments.get("reason") == NO_DATA and attempt == 0:
+                    raise ProposalError(CHECK_SOURCES)
                 outcome = _refusal(arguments, page or current_page, access)
                 logger.bind(attempt=attempt, status=outcome.status).info(
                     "component_generation_refused"

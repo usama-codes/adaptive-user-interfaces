@@ -402,7 +402,13 @@ My Page"), the normalized intent is:
 - A page the model inferred from the data ("the meetings I'm invited to") is ignored: it
   counts only when the request also mentions a place, such as "page", "overview" or "under
   the calendar" (`normalization_service.names_a_place`).
-- Changes to existing UI, and creating project data, are never `create_component`.
+- `actions` (T7.6) lists the edits the user wants to make in the component ("where I can
+  change the status" gives `["change_status"]`), from the seven types in "Actions (v2,
+  T7.1)". It is left out when there are none, and when the request has no words about
+  making an edit (`normalization_service.names_an_edit`), since the model reads "a column
+  for each status" as a status change.
+- Changes to existing UI, and creating project data, are never `create_component`. Nor is
+  an edit to do right now ("set #42 to In progress"): it is `unsupported`.
 - The request then goes to generation, below.
 
 ### Generating components (T6.2)
@@ -413,8 +419,8 @@ component spec. It needs `SLOW_PATH_ENABLED`.
 **Routing.** A confident direct match and a request that names several changes skip
 normalization. `router.asks_for_component` keeps requests such as "add a list of who is
 on this project and their roles" from both shortcuts; the model still decides what they
-are. Generation runs when the intent is `create_component`, or when it is `compose` and
-the request asks for one new element. If generation answers that the request is about
+are. Generation runs when the intent is `create_component`, or when it is `compose` or
+`unsupported` and the request asks for one new element. If generation answers that the request is about
 existing UI or project data, the request continues on its usual path.
 
 **What the model gets.** The page (or, when none is known, every page), its slots,
@@ -446,7 +452,12 @@ model, up to `SLOW_PATH_MAX_RETRIES` times. A permission error ends it at once.
 | A status, field, … this instance lacks | `fallback` | the option gate's message |
 | No source has the data | `fallback` | says which data components can show |
 
-**Edits (T7.1).** The prompt also lists the actions this user may offer in this scope
+**A second look (T7.6).** The model sometimes says no source has the data when one does,
+as with "a list of versions with their end dates". Its first `no_data` is answered once
+with a request to look through the sources again; a second one ends it.
+
+**Edits (T7.1).** The edits found by normalization are sent as `requested_actions`. The
+prompt also lists the actions this user may offer in this scope
 (`available_actions`); the others are listed by name only, and a request for one is
 `rejected`. The model adds an action only when the request asks for it. The service sets
 `spec_version` and adds the edited field to a table or list that lacks it.

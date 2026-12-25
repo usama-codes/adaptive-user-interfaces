@@ -89,9 +89,11 @@ def names_several_changes(text: str) -> bool:
 
 def is_component_request(intent: dict, maybe_component: bool) -> bool:
     """Whether to generate a component. The model reads some requests for one element
-    with several conditions as "compose"."""
+    as "compose" or "unsupported"; generation still turns away what is not one."""
     action = intent.get("action")
-    return action == CREATE_COMPONENT or (maybe_component and action == "compose")
+    return action == CREATE_COMPONENT or (
+        maybe_component and action in {"compose", "unsupported"}
+    )
 
 
 class RouteDecision(BaseModel):
