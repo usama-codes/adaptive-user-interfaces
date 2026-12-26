@@ -1,6 +1,18 @@
 ---
 en:
   adaptive_intent_widget:
+    assistant:
+      button: "Assistant"
+      title: "Assistant"
+      description: >-
+        Your conversations with the assistant, from every project and page. They are
+        kept for 90 days after you last use them, and only you can see them.
+      conversations: "Conversations"
+      conversation: "Conversation"
+      active_changes: "Changes on this page"
+      suggestions: "Suggestions"
+      suggestions_off: "Suggestions are turned off for everyone on this OpenProject."
+      needs_javascript: "The Assistant page needs JavaScript."
     label_implicit_signals: "Suggestions from repeated changes"
     settings:
       implicit_signals: "Suggest changes users repeat"

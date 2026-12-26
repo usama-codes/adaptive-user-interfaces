@@ -1,0 +1,50 @@
+<%#-- copyright
+Adaptive UI for OpenProject
+Copyright (C) 2026 the Adaptive UI Team
+
+This program is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
+++#%>
+<% html_title t("adaptive_intent_widget.assistant.title") %>
+
+<%= render(Primer::OpenProject::PageHeader.new) do |header| %>
+  <% header.with_title { t("adaptive_intent_widget.assistant.title") } %>
+  <% header.with_breadcrumbs(nil) %>
+  <% header.with_description { t("adaptive_intent_widget.assistant.description") } %>
+<% end %>
+
+<%= content_tag :div,
+                id: "aiw-assistant-page",
+                class: "aiw-assistant",
+                data: {
+                  bff_base_url: ENV.fetch("ADAPTIVE_UI_BFF_URL", "http://localhost:8000"),
+                  user_assertion: OpenProject::AdaptiveIntentWidget::UserAssertion.for(User.current).to_s
+                } do %>
+  <nav class="aiw-assistant__list" aria-labelledby="aiw-assistant-list-heading">
+    <h2 id="aiw-assistant-list-heading" class="aiw-assistant__heading">
+      <%= t("adaptive_intent_widget.assistant.conversations") %>
+    </h2>
+    <div class="aiw-assistant__list-body"></div>
+  </nav>
+  <section class="aiw-assistant__conversation" aria-label="<%= t("adaptive_intent_widget.assistant.conversation") %>"></section>
+  <aside class="aiw-assistant__side">
+    <section class="aiw-assistant__active" aria-labelledby="aiw-assistant-active-heading">
+      <h2 id="aiw-assistant-active-heading" class="aiw-assistant__heading">
+        <%= t("adaptive_intent_widget.assistant.active_changes") %>
+      </h2>
+      <div class="aiw-assistant__active-body"></div>
+    </section>
+    <section id="aiw-assistant-settings" class="aiw-assistant__settings" aria-labelledby="aiw-assistant-settings-heading">
+      <h2 id="aiw-assistant-settings-heading" class="aiw-assistant__heading">
+        <%= t("adaptive_intent_widget.assistant.suggestions") %>
+      </h2>
+      <% unless OpenProject::AdaptiveIntentWidget.implicit_signals_enabled? %>
+        <p class="aiw-assistant__settings-off"><%= t("adaptive_intent_widget.assistant.suggestions_off") %></p>
+      <% end %>
+    </section>
+  </aside>
+  <noscript><%= t("adaptive_intent_widget.assistant.needs_javascript") %></noscript>
+<% end %>
+
+<%= stylesheet_link_tag "assistant-page", media: "all" %>
+<%= nonced_javascript_include_tag "assistant-page", defer: true %>

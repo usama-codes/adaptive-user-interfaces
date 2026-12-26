@@ -12,6 +12,8 @@ team's private drive, apart from the data, and is deleted after grading.
       ([pilot-notes.md](pilot-notes.md)).
 - [ ] Information sheet and consent form ready, including the date after which
       data can no longer be withdrawn.
+- [ ] Information sheet says that conversations with the assistant are stored and
+      deleted at the end of each session (`user-study.md`, Consent and Data).
 - [ ] Notice posted in the department's channels and courses; invitations sent
       through the advisor's and the team's contacts.
 

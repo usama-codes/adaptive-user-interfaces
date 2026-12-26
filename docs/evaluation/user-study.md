@@ -229,8 +229,9 @@ Scoring (Brooke, 1996):
 5. **Second condition (15 min).** Same as step 3, with the other condition and
    set.
 6. **Open questions (5 min).**
-7. **Close (3 min).** Thanks. The facilitator exports the recorder data and
-   clears the browser.
+7. **Close (3 min).** Thanks. The facilitator exports the recorder data, deletes
+   the participant's conversations on the Assistant page (**Delete all
+   conversations**), and clears the browser.
 
 ## 8. Participants
 
@@ -257,6 +258,9 @@ Scoring (Brooke, 1996):
   - Before the session, each participant reads an information sheet (purpose,
     procedure, duration, data recorded, storage, withdrawal) and signs a consent
     form.
+  - The sheet says that in the assistant condition the requests they type and the
+    assistant's replies are stored in the assistant's database under the study
+    account, and deleted at the end of their session (see Data).
   - Participation is voluntary. Anyone may stop at any time without giving a
     reason, and may have their data deleted until the analysis starts (date
     stated on the sheet).
@@ -270,6 +274,12 @@ Scoring (Brooke, 1996):
     grading.
   - Recorder exports, SUS sheets and notes are stored on the team's private
     drive. Only aggregated results are committed to `docs/evaluation/`.
+  - The assistant keeps conversations in its database (T7.11,
+    `docs/assistant-stored-data.md`), keyed by the study account, not by name. At the
+    end of each session the facilitator opens the Assistant page and presses
+    **Delete all conversations**, so the next participant starts with none. Without
+    that, the service deletes them 90 days after their last use. Conversation text is
+    not exported or analysed; the recorder's counts are.
 
 ## 9. Analysis
 

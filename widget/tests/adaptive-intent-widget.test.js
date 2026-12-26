@@ -53,6 +53,10 @@ class FakeElement {
     this.children.push(...elements);
   }
 
+  replaceChildren(...elements) {
+    this.children = [...elements];
+  }
+
   appendChild(element) {
     this.children.push(element);
     return element;
@@ -131,9 +135,11 @@ function createWidget(
     timers = {},
     viewport,
     globals = {},
+    elements = {},
   } = {}
 ) {
   const root = new FakeElement("div");
+  const assistantSettings = new FakeElement("div");
   if (dispatched) root.dispatchEvent = (event) => dispatched.push(event);
   root.dataset.bffBaseUrl = "http://localhost:8000";
   if (projectId !== undefined) root.dataset.projectId = projectId;
@@ -150,6 +156,8 @@ function createWidget(
     head,
     getElementById(id) {
       if (id === "adaptive-intent-widget-root") return root;
+      if (id === "aiw-assistant-settings") return assistantSettings;
+      if (id in elements) return elements[id];
       return head.children.find((child) => child.id === id) ?? null;
     },
     querySelector(selector) {
@@ -210,6 +218,7 @@ function createWidget(
 
   return {
     root,
+    assistantSettings,
     launcher: root.findByClass("aiw-launcher"),
     head,
     visits,
@@ -1896,7 +1905,7 @@ test("signals stay in the browser and hold counts per visit, not table contents"
   assert.deepEqual(Object.keys(stored), ["visits", "seen", "snoozed", "views"]);
   assert.equal(stored.visits.length, 1);
   assert.deepEqual(stored.seen, { "column_hidden:author": stored.visits });
-  assert.ok(calls.every((call) => !call.url.startsWith("http") || /\/(session|diffs\/active)/.test(call.url)));
+  assert.ok(calls.every((call) => !call.url.startsWith("http") || /\/(session|diffs\/active|conversations)/.test(call.url)));
 });
 
 test("a column hidden on only some visits is not offered", async () => {
@@ -2194,11 +2203,11 @@ test("columns counted by the T4.7 prototype keep counting", async () => {
 const SIGNALS_OFF_KEY = "aiw-signals-off:31";
 
 function signalSettings(widget) {
-  const settings = widget.root.findByClass("aiw-signal-settings");
+  const settings = widget.assistantSettings.findByClass("aiw-signal-settings");
   return {
     settings,
-    toggle: widget.root.findByClass("aiw-signal-switch"),
-    clear: widget.root.findByClass("aiw-signal-clear"),
+    toggle: settings.findByClass("aiw-signal-switch"),
+    clear: settings.findByClass("aiw-signal-clear"),
   };
 }
 
@@ -2244,7 +2253,7 @@ test("stop suggestions on a card also turns the panel switch off", async () => {
   await click(widget, "aiw-suggestion-off");
 
   assert.equal(signalSettings(widget).toggle.checked, false);
-  assert.ok(messageTexts(widget).at(-1).endsWith("You can turn them back on below."));
+  assert.ok(messageTexts(widget).at(-1).endsWith("You can turn them back on from the Assistant page."));
 });
 
 async function offeredSuggestion(calls, options = {}) {
@@ -2362,7 +2371,7 @@ test("the welcome message says repeated changes are noticed only when they are",
   const turnedOff = await visitTable(new FakeStorage(), { page: { implicitSignals: "off" } });
 
   assert.ok(messageTexts(signedIn)[0].includes(notice));
-  assert.ok(messageTexts(signedIn)[0].endsWith("You can turn that off below."));
+  assert.ok(messageTexts(signedIn)[0].endsWith("You can turn that off on the Assistant page."));
   for (const widget of [signedOut, turnedOff]) {
     assert.ok(!messageTexts(widget)[0].includes(notice));
     assert.equal(signalSettings(widget).settings.hidden, true);
@@ -2819,10 +2828,11 @@ test("the panel is dragged by its header but not by the header's buttons", async
   assert.deepEqual(JSON.parse(storage.getItem("aiw-position:bar")), { left: 100, top: 100 });
 });
 
-test("the conversation and the open panel survive a reload in the same tab", async () => {
+test("without the service the conversation and the open panel survive a reload in the same tab", async () => {
   const tabStorage = new FakeStorage();
   const fetchMock = async (url) => {
     if (url.endsWith("/session")) return sessionResponse();
+    if (url.includes("/conversations")) throw new Error("offline");
     return intentResponse("fallback", { message: "Please rephrase your request." });
   };
   const options = { projectId: "7", userAssertion: "5.123.sig", tabStorage };
@@ -3935,7 +3945,7 @@ test("Not now and Stop suggestions close a suggested component and store nothing
   for (const [button, outcome, said] of [
     ["dismiss", "not_now", 'OK. I won\'t suggest "Open tasks" for a week.'],
     ["off", "stopped", "Suggestions are off, and what I had noted about how you use this page is deleted. " +
-      "You can turn them back on below."],
+      "You can turn them back on from the Assistant page."],
   ]) {
     const storage = new FakeStorage();
     const calls = [];
@@ -4315,4 +4325,302 @@ test("edits that fail are reported to the study recorder and leave nothing to un
   assert.equal(result.status, "conflict");
   assert.equal(widget.undoButton.disabled, true);
   assert.deepEqual(editEvents(), ["conflict"]);
+});
+
+// Conversations kept by the service (T7.11)
+
+const CONVERSATION_ID = "5d0c3a5e-7b1f-4d8e-9a61-0c7e3f2b9d10";
+const NEXT_CONVERSATION_ID = "8a4f1e2b-3c5d-4e6f-8a7b-9c0d1e2f3a4b";
+const MINUTE = 60 * 1000;
+const NOW = Date.parse("2026-12-26T10:00:00Z");
+
+function conversationService({
+  conversations = [],
+  intent = approvedIntent(HIDE_ASSIGNEE),
+  calls = [],
+  down = false,
+  missing = [],
+  created = [CONVERSATION_ID, NEXT_CONVERSATION_ID],
+} = {}) {
+  const page = pageFetch({ intent, calls });
+  const service = async (url, options = {}) => {
+    if (!url.includes("/conversations")) return page(url, options);
+    calls.push({ url, method: options.method ?? "GET", body: options.body });
+    if (down) throw new Error("offline");
+
+    const path = new URL(url).pathname;
+    if (path === "/conversations" && options.method === "POST") {
+      return createResponse({ conversation_id: created.shift() }, 201);
+    }
+    if (path === "/conversations") {
+      return createResponse({ conversations: conversations.map(({ messages, ...item }) => item) });
+    }
+    const id = path.split("/")[2];
+    if (path.endsWith("/messages")) {
+      return missing.includes(id)
+        ? createResponse({ error: { code: "CONVERSATION_NOT_FOUND" } }, 404)
+        : createResponse({ message_id: calls.length }, 201);
+    }
+    const conversation = conversations.find((item) => item.conversation_id === id);
+    return conversation
+      ? createResponse(conversation)
+      : createResponse({ error: { code: "CONVERSATION_NOT_FOUND" } }, 404);
+  };
+  return service;
+}
+
+function storedConversation(updatedMinutesAgo, messages, projectId = 7) {
+  return {
+    conversation_id: CONVERSATION_ID,
+    title: messages[0]?.text ?? null,
+    project_id: projectId,
+    page_path: "/projects/demo/work_packages",
+    updated_at: new Date(NOW - updatedMinutesAgo * MINUTE).toISOString(),
+    messages,
+  };
+}
+
+function clockAt(time) {
+  const clock = { now: time };
+  class ClockDate extends Date {
+    constructor(...args) {
+      super(...(args.length ? args : [clock.now]));
+    }
+
+    static now() {
+      return clock.now;
+    }
+  }
+  return { clock, Date: ClockDate };
+}
+
+async function flush() {
+  for (let i = 0; i < 6; i += 1) await settle();
+}
+
+function signedWidget(fetchMock, { clock = clockAt(NOW), ...options } = {}) {
+  return createWidget(fetchMock, {
+    projectId: "7",
+    userAssertion: SIGNED_USER,
+    pathname: "/projects/demo/work_packages",
+    pageSelectors: [".wp-table--cell-td.assignee"],
+    globals: { Date: clock.Date },
+    ...options,
+  });
+}
+
+function conversationWrites(calls) {
+  return calls
+    .filter((call) => call.method === "POST" && call.url.includes("/conversations"))
+    .map((call) => ({ path: new URL(call.url).pathname, ...JSON.parse(call.body) }));
+}
+
+test("every kept message is written to the service in order, the applied change as a card", async () => {
+  const calls = [];
+  const widget = signedWidget(conversationService({ calls }));
+  await flush();
+
+  await submit(widget, "hide the assignee column");
+  await flush();
+
+  assert.deepEqual(conversationWrites(calls), [
+    {
+      path: "/conversations",
+      session_id: "session-123",
+      project_id: 7,
+      page_path: "/projects/demo/work_packages",
+    },
+    {
+      path: `/conversations/${CONVERSATION_ID}/messages`,
+      session_id: "session-123",
+      text: "hide the assignee column",
+      sender: "user",
+    },
+    {
+      path: `/conversations/${CONVERSATION_ID}/messages`,
+      session_id: "session-123",
+      text: "Done: Hide the Assignee column (version 0d3c7a2e).",
+      sender: "assistant",
+      change: { name: "Hide the Assignee column", version_id: VERSION_2 },
+    },
+  ]);
+});
+
+test("on load the current conversation is read from the service, not the tab", async () => {
+  const tabStorage = new FakeStorage({
+    "aiw-conversation:31:7": JSON.stringify([{ text: "an old tab copy", sender: "user" }]),
+  });
+  const conversation = storedConversation(10, [
+    { message_id: 1, sender: "user", text: "hide the author column", change: null },
+    { message_id: 2, sender: "assistant", text: "Done: Hide the Author column.", change: null },
+  ]);
+  const calls = [];
+  const widget = signedWidget(conversationService({ conversations: [conversation], calls }), {
+    tabStorage,
+  });
+  await flush();
+
+  assert.deepEqual(messageTexts(widget).slice(1), [
+    "hide the author column",
+    "Done: Hide the Author column.",
+  ]);
+  assert.deepEqual(JSON.parse(tabStorage.getItem("aiw-conversation:31:7")), [
+    { text: "hide the author column", sender: "user" },
+    { text: "Done: Hide the Author column.", sender: "assistant" },
+  ]);
+
+  await submit(widget, "and the status column");
+  await flush();
+  assert.deepEqual(
+    conversationWrites(calls).map((write) => write.path),
+    [`/conversations/${CONVERSATION_ID}/messages`, `/conversations/${CONVERSATION_ID}/messages`]
+  );
+});
+
+test("a conversation in another project or idle for 30 minutes is not restored", async () => {
+  const messages = [{ message_id: 1, sender: "user", text: "hide the author column", change: null }];
+  for (const conversation of [storedConversation(31, messages), storedConversation(5, messages, 8)]) {
+    const calls = [];
+    const widget = signedWidget(conversationService({ conversations: [conversation], calls }));
+    await flush();
+
+    assert.deepEqual(messageTexts(widget).slice(1), []);
+    await submit(widget, "hide the assignee column");
+    await flush();
+    assert.equal(conversationWrites(calls)[0].path, "/conversations");
+  }
+});
+
+test("after 30 minutes without a message the next one starts a new conversation", async () => {
+  const time = clockAt(NOW);
+  const conversation = storedConversation(29, [
+    { message_id: 1, sender: "user", text: "hide the author column", change: null },
+  ]);
+  const calls = [];
+  const widget = signedWidget(conversationService({ conversations: [conversation], calls }), {
+    clock: time,
+  });
+  await flush();
+  assert.deepEqual(messageTexts(widget).slice(1), ["hide the author column"]);
+
+  time.clock.now = NOW + 2 * MINUTE;
+  await submit(widget, "hide the assignee column");
+  await flush();
+
+  assert.deepEqual(messageTexts(widget).slice(1), [
+    "hide the assignee column",
+    "Done: Hide the Assignee column (version 0d3c7a2e).",
+  ]);
+  assert.deepEqual(
+    conversationWrites(calls).map((write) => write.path),
+    [
+      "/conversations",
+      `/conversations/${CONVERSATION_ID}/messages`,
+      `/conversations/${CONVERSATION_ID}/messages`,
+    ]
+  );
+});
+
+test("New conversation clears the panel and the next message starts one", async () => {
+  const tabStorage = new FakeStorage();
+  const calls = [];
+  const widget = signedWidget(conversationService({ calls }), { tabStorage });
+  await flush();
+  await submit(widget, "hide the assignee column");
+  await flush();
+
+  await widget.root.findByClass("aiw-new-conversation").listeners.click();
+  assert.deepEqual(messageTexts(widget).slice(1), []);
+  assert.deepEqual(JSON.parse(tabStorage.getItem("aiw-conversation:31:7")), []);
+
+  await submit(widget, "hide the assignee column");
+  await flush();
+  const starts = conversationWrites(calls).filter((write) => write.path === "/conversations");
+  assert.equal(starts.length, 2);
+  assert.equal(conversationWrites(calls).at(-1).path, `/conversations/${NEXT_CONVERSATION_ID}/messages`);
+});
+
+test("a conversation deleted meanwhile is started again with the new message", async () => {
+  const conversation = storedConversation(5, [
+    { message_id: 1, sender: "user", text: "hide the author column", change: null },
+  ]);
+  const calls = [];
+  const widget = signedWidget(
+    conversationService({
+      conversations: [conversation],
+      calls,
+      missing: [CONVERSATION_ID],
+      created: [NEXT_CONVERSATION_ID],
+    })
+  );
+  await flush();
+
+  await submit(widget, "hide the assignee column");
+  await flush();
+
+  assert.deepEqual(
+    conversationWrites(calls).map((write) => [write.path, write.text]),
+    [
+      [`/conversations/${CONVERSATION_ID}/messages`, "hide the assignee column"],
+      ["/conversations", undefined],
+      [`/conversations/${NEXT_CONVERSATION_ID}/messages`, "hide the assignee column"],
+      [
+        `/conversations/${NEXT_CONVERSATION_ID}/messages`,
+        "Done: Hide the Assignee column (version 0d3c7a2e).",
+      ],
+    ]
+  );
+});
+
+test("when the service is unreachable the tab's copy is kept and still written", async () => {
+  const tabStorage = new FakeStorage({
+    "aiw-conversation:31:7": JSON.stringify([{ text: "hide the author column", sender: "user" }]),
+  });
+  const widget = signedWidget(conversationService({ down: true }), { tabStorage });
+  await flush();
+
+  assert.deepEqual(messageTexts(widget).slice(1), ["hide the author column"]);
+  await submit(widget, "hide the assignee column");
+  await flush();
+
+  assert.deepEqual(
+    JSON.parse(tabStorage.getItem("aiw-conversation:31:7")).map((entry) => entry.text),
+    [
+      "hide the author column",
+      "hide the assignee column",
+      "Done: Hide the Assignee column (version 0d3c7a2e).",
+    ]
+  );
+  assert.ok(messageTexts(widget).includes("Done: Hide the Assignee column (version 0d3c7a2e)."));
+});
+
+test("a signed-out user's conversation stays in the tab only", async () => {
+  const calls = [];
+  const widget = createWidget(conversationService({ calls }), {
+    projectId: "7",
+    pageSelectors: [".wp-table--cell-td.assignee"],
+  });
+  await flush();
+
+  await submit(widget, "hide the assignee column");
+  await flush();
+
+  assert.ok(messageTexts(widget).includes("Done: Hide the Assignee column (version 0d3c7a2e)."));
+  assert.deepEqual(calls.filter((call) => call.url.includes("/conversations")), []);
+});
+
+test("on the Assistant page the bar is hidden and the settings sit in the page", async () => {
+  const calls = [];
+  const widget = createWidget(conversationService({ calls }), {
+    projectId: "7",
+    userAssertion: SIGNED_USER,
+    pathname: "/my/assistant",
+    elements: { "aiw-assistant-page": new FakeElement("div") },
+  });
+  await flush();
+
+  assert.equal(widget.root.dataset.fullView, "true");
+  assert.ok(widget.assistantSettings.findByClass("aiw-signal-settings"));
+  assert.equal(widget.panel.findByClass("aiw-signal-settings"), null);
+  assert.deepEqual(calls.filter((call) => call.url.includes("/conversations")), []);
 });

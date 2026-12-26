@@ -139,6 +139,18 @@ class EditNotFoundError(APIError):
     default_message = "Edit not found"
 
 
+class ConversationNotFoundError(APIError):
+    status_code = 404
+    error_code = "CONVERSATION_NOT_FOUND"
+    default_message = "Conversation not found"
+
+
+class ConversationFullError(APIError):
+    status_code = 409
+    error_code = "CONVERSATION_FULL"
+    default_message = "This conversation is full; start a new one"
+
+
 class EditNotReversibleError(APIError):
     status_code = 422
     error_code = "EDIT_NOT_REVERSIBLE"

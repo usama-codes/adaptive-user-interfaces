@@ -27,6 +27,8 @@ module OpenProject::AdaptiveIntentWidget
       app.config.assets.precompile += %w(
         adaptive-intent-widget.js
         adaptive-intent-widget.css
+        assistant-page.js
+        assistant-page.css
         component-renderer.js
         component-renderer.css
         component-slots.js

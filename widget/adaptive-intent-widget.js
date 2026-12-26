@@ -236,6 +236,8 @@
   // The conversation is kept for the browser tab, so a change that reloads the
   // page does not lose the reply. Whether the bar is open is kept per user.
   const MAX_STORED_MESSAGES = 50;
+  // A conversation idle this long is over; the next message starts a new one (T7.11).
+  const CONVERSATION_IDLE_MS = 30 * 60 * 1000;
   // The replies above the bar fade this long after the last activity, unless
   // the pointer or focus is on the bar.
   const SHEET_FADE_MS = 6000;
@@ -1045,6 +1047,10 @@
       ? userAssertion.split(".")[0]
       : "anonymous";
     const conversationKey = `aiw-conversation:${conversationUser}:${hasProject ? projectId : "none"}`;
+    // Only a signed user's conversations are kept by the service (T7.11).
+    const keepsConversations = conversationUser !== "anonymous";
+    const onAssistantPage = document.getElementById("aiw-assistant-page") !== null;
+    if (onAssistantPage) root.dataset.fullView = "true";
     const panelOpenKey = `aiw-bar-open:${conversationUser}`;
 
     function readTabState(key, fallback) {
@@ -1180,7 +1186,12 @@
 
     const headerActions = document.createElement("div");
     headerActions.className = "aiw-header-actions";
-    headerActions.append(undoButton);
+    const newConversationButton = document.createElement("button");
+    newConversationButton.type = "button";
+    newConversationButton.className = "aiw-new-conversation";
+    newConversationButton.textContent = "New conversation";
+
+    headerActions.append(newConversationButton, undoButton);
 
     header.append(heading, headerActions);
 
@@ -1215,7 +1226,8 @@
     signalClear.textContent = "Delete what you noted";
 
     signalSettings.append(signalSwitchLabel, signalClear);
-    sheet.append(header, messages, signalSettings);
+    sheet.append(header, messages);
+    document.getElementById("aiw-assistant-settings")?.append(signalSettings);
 
     const form = document.createElement("form");
     form.className = "aiw-form";
@@ -1495,7 +1507,7 @@
 
     // `keep: false` is for passing notes such as "Working on it…" that are
     // removed again and must not come back after a reload.
-    function appendMessage(text, sender, { keep = true } = {}) {
+    function appendMessage(text, sender, { keep = true, change = null } = {}) {
       const message = document.createElement("p");
       message.className =
         sender === "user"
@@ -1508,26 +1520,129 @@
       if (!panel.hidden) showSheet();
 
       if (keep) {
+        const entry = { text: String(text), sender: sender === "user" ? "user" : "assistant" };
         const stored = readTabState(conversationKey, []);
         const conversation = Array.isArray(stored) ? stored : [];
-        conversation.push({ text: String(text), sender: sender === "user" ? "user" : "assistant" });
+        conversation.push(entry);
         writeTabState(conversationKey, conversation.slice(-MAX_STORED_MESSAGES));
+        keepInConversation(change ? { ...entry, change: change } : entry);
       }
       return message;
     }
 
-    function restoreConversation() {
-      const stored = readTabState(conversationKey, []);
-      if (!Array.isArray(stored)) return;
+    let conversationId = null;
+    let lastActivity = 0;
+    let conversationWrites = Promise.resolve();
 
-      for (const entry of stored) {
-        if (typeof entry?.text === "string") {
-          appendMessage(entry.text, entry.sender, { keep: false });
-        }
+    // Messages are written one after the other, so the service keeps their order.
+    function keepInConversation(entry) {
+      lastActivity = Date.now();
+      if (!keepsConversations) return;
+      conversationWrites = conversationWrites
+        .then(() => writeConversationMessage(entry))
+        .catch(function () {});
+    }
+
+    async function createConversation() {
+      const response = await sendWithSession(function (sessionId) {
+        return postJson("/conversations", {
+          session_id: sessionId,
+          ...(hasProject ? { project_id: projectId } : {}),
+          page_path: location.pathname || "/",
+        });
+      });
+      if (!response.ok) throw new Error("CONVERSATION_UNAVAILABLE");
+      return (await response.json()).conversation_id;
+    }
+
+    async function writeConversationMessage(entry) {
+      const post = () =>
+        sendWithSession(function (sessionId) {
+          return postJson(`/conversations/${encodeURIComponent(conversationId)}/messages`, {
+            session_id: sessionId,
+            ...entry,
+          });
+        });
+
+      conversationId = conversationId ?? (await createConversation());
+      // Deleted on the Assistant page meanwhile: the message starts a new one.
+      if ((await post()).status === 404) {
+        conversationId = await createConversation();
+        await post();
       }
     }
 
-    restoreConversation();
+    function restoreFromTab() {
+      const stored = readTabState(conversationKey, []);
+      if (!Array.isArray(stored)) return [];
+
+      return stored
+        .filter((entry) => typeof entry?.text === "string")
+        .map((entry) => appendMessage(entry.text, entry.sender, { keep: false }));
+    }
+
+    async function readCurrentConversation() {
+      const listed = await sendWithSession(function (sessionId) {
+        return getJson(`/conversations?session_id=${encodeURIComponent(sessionId)}`);
+      });
+      if (!listed.ok) throw new Error("CONVERSATION_UNAVAILABLE");
+
+      const here = hasProject ? projectId : null;
+      const current = ((await listed.json())?.conversations ?? []).find(
+        (item) =>
+          (item?.project_id ?? null) === here &&
+          Date.now() - Date.parse(item.updated_at) < CONVERSATION_IDLE_MS
+      );
+      if (!current) return null;
+
+      const read = await sendWithSession(function (sessionId) {
+        return getJson(
+          `/conversations/${encodeURIComponent(current.conversation_id)}?session_id=${encodeURIComponent(sessionId)}`
+        );
+      });
+      if (!read.ok) throw new Error("CONVERSATION_UNAVAILABLE");
+      const conversation = await read.json();
+      return {
+        id: conversation.conversation_id,
+        at: Date.parse(conversation.updated_at),
+        messages: (conversation.messages ?? []).filter((item) => typeof item?.text === "string"),
+      };
+    }
+
+    // The tab's copy shows at once; the service's, when it answers, replaces it. Without
+    // the service the tab's copy is all there is, as before T7.11.
+    async function restoreConversation() {
+      const shown = restoreFromTab();
+      if (!keepsConversations || onAssistantPage) return;
+
+      const current = await readCurrentConversation();
+      const later = Array.from(messages.children).filter(
+        (node) => node !== welcomeMessage && !shown.includes(node)
+      );
+      messages.replaceChildren(welcomeMessage);
+      const restored = current?.messages ?? [];
+      restored.forEach((item) => appendMessage(item.text, item.sender, { keep: false }));
+      messages.append(...later);
+      writeTabState(
+        conversationKey,
+        restored.map((item) => ({ text: item.text, sender: item.sender })).slice(-MAX_STORED_MESSAGES)
+      );
+      conversationId = current?.id ?? null;
+      lastActivity = current?.at ?? 0;
+    }
+
+    function startNewConversation() {
+      closePreview();
+      stopRevising();
+      messages.replaceChildren(welcomeMessage);
+      writeTabState(conversationKey, []);
+      conversationId = null;
+      lastActivity = 0;
+    }
+
+    const conversationRestored = restoreConversation().catch(function () {});
+    // A message kept while the restore runs belongs to the restored conversation.
+    conversationWrites = conversationRestored;
     if (readPanelOpen()) {
       setPanelOpen(true, { focus: false });
     }
@@ -2620,7 +2735,7 @@
       renderSignalSettings();
       appendMessage(
         "Suggestions are off, and what I had noted about how you use this page is deleted. " +
-          "You can turn them back on below.",
+          "You can turn them back on from the Assistant page.",
         "assistant"
       );
     }
@@ -2690,7 +2805,7 @@
     if (signalsAvailable()) {
       welcomeMessage.textContent +=
         " I also notice changes you repeat on the work-package list and may suggest " +
-        "keeping them. You can turn that off below.";
+        "keeping them. You can turn that off on the Assistant page.";
     } else if (signalUser !== null && root.dataset.implicitSignals === "off") {
       // Suggestions are off for everyone: keep nothing noted before.
       deleteSignals();
@@ -2995,7 +3110,9 @@
         const reply = await applyApprovedChange(data.ui_change, data.version_id, description);
 
         if (typeof reply === "string") {
-          appendMessage(reply, "assistant");
+          appendMessage(reply, "assistant", {
+            change: { name: capability.name.slice(0, 200), version_id: data.version_id ?? null },
+          });
           return;
         }
 
@@ -3101,6 +3218,11 @@
     document.aiwKeydown = onKeydown;
     document.addEventListener?.("keydown", onKeydown);
 
+    newConversationButton.addEventListener("click", function () {
+      startNewConversation();
+      input.focus();
+    });
+
     form.addEventListener("submit", async function (event) {
       event.preventDefault();
 
@@ -3110,6 +3232,10 @@
         return;
       }
 
+      await conversationRestored;
+      if (lastActivity && Date.now() - lastActivity > CONVERSATION_IDLE_MS) {
+        startNewConversation();
+      }
       appendMessage(message, "user");
       input.value = "";
       setBusy(true);
