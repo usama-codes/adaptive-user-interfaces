@@ -342,9 +342,28 @@
 
 /* The Angular list pages fill the viewport; a capped slot keeps the table in view. */
 .aiw-slot--capped {
-  flex-shrink: 0;
   max-height: 40vh;
   overflow: auto;
+}
+
+/* Those pages are a grid with one row for each of their own parts, so a slot would take
+ * the table's row and push the table out of view. In a column any number of slots fits:
+ * they shrink and scroll before the table gets less than its usual minimum of 200px. */
+@media screen {
+  .work-packages-partitioned-query-space--container:has(> .aiw-slot.aiw-slot--capped) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .work-packages-partitioned-query-space--container:has(> .aiw-slot.aiw-slot--capped) > :not(.aiw-slot) {
+    flex-shrink: 0;
+  }
+
+  .work-packages-partitioned-query-space--container:has(> .aiw-slot.aiw-slot--capped)
+    > .work-packages-partitioned-page--content-container {
+    flex: 1 0 200px;
+    min-height: 0;
+  }
 }
 
 .aiw-slot--details_panel {
