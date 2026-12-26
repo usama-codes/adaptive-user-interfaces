@@ -12,6 +12,9 @@ covers:
    page load) mounts the details panel's component and keeps the table's.
 4. A slot missing from the page: reported as `missing_slot`, with no script error.
 5. No script errors on any page after signing in.
+6. The table, board or calendar of the list pages stays in view under the components.
+   Added on 2026-12-26, after the run below: on the work-package page the component had
+   pushed the table off the screen.
 
 A slot passes when its component is placed there and visible. The component's own
 state (`ready`, `empty`, `error` or still `loading`) is in the detail column: data

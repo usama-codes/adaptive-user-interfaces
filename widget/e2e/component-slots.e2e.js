@@ -28,6 +28,8 @@ const EXAMPLES_DIR = path.join(REPO, "adaptive_ui_service/schemas/component_exam
 // Generous because a development OpenProject draws its Angular pages slowly.
 const PLACE_WAIT_MS = 60000;
 const LOAD_WAIT_MS = 45000;
+// The page's own table, board or calendar keeps at least this much height in view.
+const MIN_CONTENT_PX = 150;
 
 const results = [];
 const pageErrors = [];
@@ -164,6 +166,18 @@ async function mount(page, specs) {
   );
 }
 
+// How much of the list pages' own content is on screen; null on other pages.
+function visibleContent(page) {
+  return page.evaluate(() => {
+    const content = document.querySelector(".work-packages-partitioned-page--content-container");
+    if (!content) return null;
+    const box = content.getBoundingClientRect();
+    const frame = content.parentElement.getBoundingClientRect();
+    const bottom = Math.min(box.bottom, frame.bottom, window.innerHeight);
+    return Math.max(0, Math.round(bottom - Math.max(box.top, frame.top, 0)));
+  });
+}
+
 async function checkStop(page, stop, allExamples) {
   if (stop.missing) {
     check(`${stop.missing}: page found`, false, stop.reason);
@@ -189,6 +203,15 @@ async function checkStop(page, stop, allExamples) {
       `placement ${result.status}, ${result.visible ? "visible" : "not visible"}, state ${result.state}, in ${result.parent || "nothing"}`
     );
   });
+
+  const content = await visibleContent(page);
+  if (content !== null) {
+    check(
+      `${stop.url}: the page's own content stays in view under ${placed.length} component(s)`,
+      content >= MIN_CONTENT_PX,
+      `${content}px in view`
+    );
+  }
 
   await page.evaluate(() => window.__aiwE2eSlots.sync([]));
   const left = await page.$$eval(".aiw-slot", (hosts) => hosts.length);
