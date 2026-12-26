@@ -34,6 +34,8 @@ TABLES = {
     "suggestion_event_counts",
     "library_components",
     "component_edits",
+    "conversations",
+    "conversation_messages",
 }
 
 

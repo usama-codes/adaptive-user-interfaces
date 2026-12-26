@@ -352,9 +352,9 @@ Conversations disappear when the tab closes and can't be found again from anothe
 
 ### Definition of Done
 
-- [ ] Service tests for ownership (user A can't read or delete user B's conversations), migration up and down
-- [ ] Module request/feature specs for the route and the top-bar button
-- [ ] Widget tests for writing and restoring through the service; falls back to the current behaviour when the service is unreachable
+- [x] Service tests for ownership (user A can't read or delete user B's conversations), migration up and down
+- [x] Module request/feature specs for the route and the top-bar button
+- [x] Widget tests for writing and restoring through the service; falls back to the current behaviour when the service is unreachable
 
 ### Acceptance Criteria
 

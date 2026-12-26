@@ -61,7 +61,8 @@ async def db_engine(migrated_database: None) -> AsyncIterator[AsyncEngine]:
         await connection.execute(
             text(
                 "TRUNCATE audit_log, diffs, versions, suggestion_event_counts, "
-                "library_components, component_edits RESTART IDENTITY"
+                "library_components, component_edits, conversation_messages, "
+                "conversations RESTART IDENTITY"
             )
         )
     yield engine

@@ -238,3 +238,71 @@ class ComponentEdit(Base):
             postgresql_where=text("status IN ('pending', 'done')"),
         ),
     )
+
+
+class Conversation(Base):
+    """A chat with the assistant, kept so it can be found again from any tab,
+    project or device (T7.11)."""
+
+    __tablename__ = "conversations"
+
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[int] = mapped_column(BigInteger)
+    # Null on pages outside a project, such as My page.
+    project_id: Mapped[int | None] = mapped_column(BigInteger)
+    # The URL path the conversation started on, for "Go to page".
+    page_path: Mapped[str] = mapped_column(String(2048))
+    # The first request, until the user renames it.
+    title: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "page_path LIKE '/%'", name="ck_conversations_page_path_is_path"
+        ),
+        Index("ix_conversations_user_updated_at", "user_id", "updated_at"),
+    )
+
+
+class ConversationMessage(Base):
+    __tablename__ = "conversation_messages"
+
+    message_id: Mapped[int] = mapped_column(
+        BigInteger, Identity(always=True), primary_key=True
+    )
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(
+            "conversations.conversation_id",
+            name="fk_conversation_messages_conversation",
+            ondelete="CASCADE",
+        )
+    )
+    sender: Mapped[str] = mapped_column(String(16))
+    text: Mapped[str] = mapped_column(Text)
+    # The change the message reports as applied, shown as a card on the Assistant page.
+    change: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "sender IN ('user', 'assistant')", name="ck_conversation_messages_sender"
+        ),
+        CheckConstraint(
+            "change IS NULL OR jsonb_typeof(change) = 'object'",
+            name="ck_conversation_messages_change_is_object",
+        ),
+        Index(
+            "ix_conversation_messages_conversation",
+            "conversation_id",
+            "message_id",
+        ),
+    )

@@ -1707,11 +1707,80 @@ Counts what users do with suggestions, so their usefulness can be measured.
   the signed user in that browser, and shows neither the settings nor the welcome
   line.
 - **User:** when suggestions are available (signed user, not turned off by the
-  administrator), the panel shows **Suggest changes I repeat** and **Delete what
-  you noted** above the message box, and the welcome message ends with "I also
+  administrator), the Assistant page's side column (T7.11) shows **Suggest changes
+  I repeat** and **Delete what you noted**, and the welcome message ends with "I also
   notice changes you repeat on the work-package list and may suggest keeping
-  them. You can turn that off below."
+  them. You can turn that off on the Assistant page."
   - Switching off does what **Stop suggestions** does. Switching on removes
     `aiw-signals-off:<user_id>` and starts counting on the current page.
   - **Delete what you noted** deletes the user's counts for every project in this
     browser and closes an open suggestion; suggestions stay on.
+
+## Conversations (T7.11)
+
+The service keeps each signed user's conversations with the assistant, so they can be
+found again from another tab, project or device. All endpoints take a `session_id`
+(query for `GET` and `DELETE`, body otherwise) and act only on the session user's own
+conversations: another user's conversation answers `404 CONVERSATION_NOT_FOUND`, the
+same as one that does not exist. Text is never logged.
+
+| Endpoint | Body or query | Answer |
+|---|---|---|
+| `GET /conversations` | `session_id` | `200 {"conversations": [summary…]}`, newest first, at most 200 |
+| `POST /conversations` | `session_id`, `project_id` (optional), `page_path` (starts with `/`) | `201` summary |
+| `GET /conversations/{id}` | `session_id` | `200` summary with `messages` (oldest first) |
+| `POST /conversations/{id}/messages` | `session_id`, `sender` (`user`/`assistant`), `text` (≤ 4000), `change` (optional `{name, version_id}`) | `201` message |
+| `PATCH /conversations/{id}` | `session_id`, `title` (≤ 120) | `200` summary |
+| `DELETE /conversations/{id}` | `session_id` | `204`; its messages are deleted with it |
+| `DELETE /conversations` | `session_id` | `204`; every conversation of the user |
+
+- **Summary:** `conversation_id`, `title`, `project_id`, `page_path`, `created_at`,
+  `updated_at`. The title is the first user message (one line, ≤ 120 characters) until
+  the user renames it. Each message moves `updated_at`.
+- **Limits:** a conversation takes 500 messages, then answers `409 CONVERSATION_FULL`.
+  `change` holds only the change's name and version id, never page data; anything else
+  in it is a `422`.
+- **Retention:** a conversation not used for 90 days is deleted with its messages, for
+  every user, whenever a list is read.
+- **Tables:** `conversations` and `conversation_messages` (migration
+  `0005_conversations`); messages reference their conversation with `ON DELETE CASCADE`.
+
+### Widget
+
+- **Writing:** for a signed user, every message the chat keeps (not passing notes such
+  as "Working on it…") is also written to the service, one after the other. The first
+  one creates the conversation with the page's project and URL path. An applied change
+  carries `change: {name, version_id}`. If the conversation was deleted meanwhile (`404`),
+  the message starts a new one.
+- **Restoring:** on load the tab's copy (`sessionStorage`, as before) shows at once; the
+  widget then lists the user's conversations and, if the newest one in the same project
+  was used in the last 30 minutes, reads it and shows it instead, replacing the tab's
+  copy. Otherwise the panel starts empty. If the service can't be reached the tab's copy
+  stays and is still written, so the chat works as before T7.11.
+- **New conversation:** the header's **New conversation** button, or a message sent more
+  than 30 minutes after the last one, clears the panel; the next message starts a new
+  conversation.
+- **Signed-out users** keep their chat in the tab only.
+
+### Assistant page
+
+- **Route:** `/my/assistant` (`AdaptiveIntentWidget::AssistantController#show`), for
+  logged-in users; `404` in the baseline study build. The top bar has an **Assistant**
+  button for logged-in users whenever the widget is shown. On this page the widget's bar
+  is hidden (`data-full-view` on its root) and its suggestion settings move into the
+  page's side column (`#aiw-assistant-settings`).
+- **List:** every conversation, grouped **Today**, **This week** (the last 7 days) and
+  **Older**, each with its project name (from `/api/v3/projects/{id}`) and page. The
+  newest opens, or the one named by `?conversation=<id>`.
+- **Conversation:** its messages, applied changes as cards, **Go to page** (its
+  `page_path`), **Rename** and **Delete** (after a confirmation). **Delete all
+  conversations** is under the list.
+- **Continuing:** the composer creates a session for the conversation's project and sends
+  `POST /intent` with the conversation's page, so an approved change is stored for that
+  page and shows when the user opens it. A new component is not stored here; the reply
+  says to open the page to preview and add it. Both messages are written to the
+  conversation.
+- **Side column:** the changes active on the conversation's page (`GET /diffs/active`,
+  with `page` for My page and time tracking), and the suggestion settings.
+
+What is stored and for how long is summarised in `docs/assistant-stored-data.md`.

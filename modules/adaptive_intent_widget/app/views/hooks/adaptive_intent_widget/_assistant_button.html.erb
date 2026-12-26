@@ -1,0 +1,23 @@
+<%#-- copyright
+Adaptive UI for OpenProject
+Copyright (C) 2026 the Adaptive UI Team
+
+This program is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
+++#%>
+<% if User.current.logged? && OpenProject::AdaptiveIntentWidget.assistant_shown? %>
+  <%= render(Primer::BaseComponent.new(tag: :div, classes: "op-app-menu--item", px: 1)) do %>
+    <%= render(
+          Primer::Beta::Button.new(
+            tag: :a,
+            href: my_assistant_path,
+            scheme: :invisible,
+            classes: "op-app-header--primer-button",
+            test_selector: "adaptive-assistant-button"
+          )
+        ) do |button| %>
+      <% button.with_leading_visual_icon(icon: :"comment-discussion") %>
+      <%= t("adaptive_intent_widget.assistant.button") %>
+    <% end %>
+  <% end %>
+<% end %>

@@ -1,0 +1,248 @@
+/*-- copyright
+Adaptive UI for OpenProject
+Copyright (C) 2026 the Adaptive UI Team
+
+This program is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md.
+++*/
+
+.aiw-assistant {
+  --aiw-a-bg: var(--bgColor-default, #ffffff);
+  --aiw-a-fg: var(--fgColor-default, #1f2328);
+  --aiw-a-muted: var(--fgColor-muted, #59636e);
+  --aiw-a-border: var(--borderColor-default, #d1d9e0);
+  --aiw-a-subtle: var(--bgColor-muted, #f6f8fa);
+  --aiw-a-accent: var(--fgColor-accent, #0969da);
+  --aiw-a-accent-bg: var(--bgColor-accent-muted, #ddf4ff);
+  --aiw-a-success-bg: var(--bgColor-success-muted, #dafbe1);
+  --aiw-a-success-fg: var(--fgColor-success, #1a7f37);
+  --aiw-a-danger: var(--fgColor-danger, #d1242f);
+  --aiw-a-radius: var(--borderRadius-medium, 6px);
+
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr) minmax(220px, 300px);
+  gap: 16px;
+  align-items: start;
+  margin-top: 16px;
+  color: var(--aiw-a-fg);
+}
+
+.aiw-assistant__list,
+.aiw-assistant__conversation,
+.aiw-assistant__side > section {
+  padding: 12px;
+  border: 1px solid var(--aiw-a-border);
+  border-radius: var(--aiw-a-radius);
+  background: var(--aiw-a-bg);
+}
+
+.aiw-assistant__side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.aiw-assistant__heading {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.aiw-assistant__group {
+  margin: 12px 0 4px;
+  color: var(--aiw-a-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.aiw-assistant__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aiw-assistant__item {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px;
+  border-radius: var(--aiw-a-radius);
+}
+
+.aiw-assistant__item:has([aria-current="true"]) {
+  background: var(--aiw-a-accent-bg);
+}
+
+.aiw-assistant__open {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--aiw-a-accent);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aiw-assistant__open:focus-visible,
+.aiw-assistant__item a:focus-visible {
+  outline: 2px solid var(--aiw-a-accent);
+  outline-offset: 2px;
+}
+
+.aiw-assistant__place {
+  color: var(--aiw-a-muted);
+  font-size: 12px;
+}
+
+.aiw-assistant__delete-all {
+  margin-top: 16px;
+}
+
+.aiw-assistant__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--aiw-a-border);
+}
+
+.aiw-assistant__title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.aiw-assistant__actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.aiw-assistant__rename-form {
+  display: flex;
+  gap: 8px;
+}
+
+.aiw-assistant__messages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 60vh;
+  padding: 12px 0;
+  overflow-y: auto;
+}
+
+.aiw-assistant__message {
+  max-width: 80%;
+  padding: 8px 12px;
+  border-radius: var(--aiw-a-radius);
+  background: var(--aiw-a-subtle);
+}
+
+.aiw-assistant__message--user {
+  align-self: flex-end;
+  background: var(--aiw-a-accent-bg);
+}
+
+.aiw-assistant__text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.aiw-assistant__change {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: var(--aiw-a-radius);
+  background: var(--aiw-a-success-bg);
+  font-size: 12px;
+}
+
+.aiw-assistant__change-label {
+  color: var(--aiw-a-success-fg);
+  font-weight: 600;
+}
+
+.aiw-assistant__change-version {
+  color: var(--aiw-a-muted);
+}
+
+.aiw-assistant__composer {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--aiw-a-border);
+}
+
+.aiw-assistant__input {
+  resize: vertical;
+}
+
+.aiw-assistant__status {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--aiw-a-muted);
+  font-size: 12px;
+}
+
+.aiw-assistant__status:empty {
+  display: none;
+}
+
+.aiw-assistant__note,
+.aiw-assistant__settings-off {
+  margin: 0;
+  color: var(--aiw-a-muted);
+}
+
+.aiw-assistant__error {
+  margin: 8px 0;
+  color: var(--aiw-a-danger);
+}
+
+.aiw-assistant__active-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.aiw-assistant__settings .aiw-signal-settings {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.aiw-assistant__settings .aiw-signal-settings[hidden] {
+  display: none;
+}
+
+.aiw-assistant__settings .aiw-signal-switch-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.aiw-assistant__settings .aiw-signal-clear {
+  padding: 3px 10px;
+  border: 1px solid var(--aiw-a-border);
+  border-radius: var(--aiw-a-radius);
+  background: transparent;
+  color: var(--aiw-a-danger);
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (max-width: 1012px) {
+  .aiw-assistant {
+    grid-template-columns: 1fr;
+  }
+
+  .aiw-assistant__message {
+    max-width: 100%;
+  }
+}

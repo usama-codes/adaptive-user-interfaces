@@ -10,6 +10,8 @@
 
 module OpenProject::AdaptiveIntentWidget
   class Hooks < ::OpenProject::Hook::ViewListener
+    render_on :view_layouts_base_top_menu,
+              partial: "hooks/adaptive_intent_widget/assistant_button"
     render_on :view_layouts_base_body_bottom,
               partial: "hooks/adaptive_intent_widget/widget"
   end

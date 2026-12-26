@@ -22,6 +22,11 @@ module OpenProject
       value.presence_in(STUDY_CONDITIONS)
     end
 
+    # The baseline study build is plain OpenProject: no widget and no Assistant page.
+    def self.assistant_shown?
+      study_condition != "baseline"
+    end
+
     # Administration > Plugins > Adaptive intent widget. Off renders
     # data-implicit-signals="off", so the widget records nothing for anyone.
     def self.implicit_signals_enabled?

@@ -20,6 +20,7 @@ from adaptive_ui_service.app.models.capability import load_manifest
 from adaptive_ui_service.app.models.retrieval import ScoredCapability
 from adaptive_ui_service.app.routes.actions import router as actions_router
 from adaptive_ui_service.app.routes.components import router as components_router
+from adaptive_ui_service.app.routes.conversations import router as conversations_router
 from adaptive_ui_service.app.routes.diffs import router as diffs_router
 from adaptive_ui_service.app.routes.health import router as health_router
 from adaptive_ui_service.app.routes.intent import router as intent_router
@@ -92,7 +93,7 @@ def create_app() -> FastAPI:
         allow_origins=[settings.openproject_origin],
         # Edits need the OpenProject login cookie (T7.4).
         allow_credentials=True,
-        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "Authorization"],
     )
     app.add_middleware(logging_config.RequestLoggingMiddleware)
@@ -109,6 +110,7 @@ def create_app() -> FastAPI:
     app.include_router(actions_router)
     app.include_router(diffs_router)
     app.include_router(suggestions_router)
+    app.include_router(conversations_router)
 
     return app
 

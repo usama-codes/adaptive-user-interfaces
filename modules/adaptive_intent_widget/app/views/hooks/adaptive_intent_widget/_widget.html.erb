@@ -12,7 +12,7 @@ the terms of the GNU General Public License version 3. See LICENSE and NOTICE.md
   <%= stylesheet_link_tag "study-recorder", media: "all" %>
   <%= nonced_javascript_include_tag "study-recorder", defer: true %>
 <% end %>
-<% unless study_condition == "baseline" %>
+<% if OpenProject::AdaptiveIntentWidget.assistant_shown? %>
   <%= content_tag :div,
                   "",
                   id: "adaptive-intent-widget-root",
