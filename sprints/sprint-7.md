@@ -280,8 +280,8 @@ A suggested component should appear the same way as a requested one, with the re
 
 ### Definition of Done
 
-- [ ] Preview, Add, Not now and Stop suggestions tested
-- [ ] Live E2E result committed
+- [x] Preview, Add, Not now and Stop suggestions tested
+- [x] Live E2E result committed
 
 ### Acceptance Criteria
 

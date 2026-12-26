@@ -62,6 +62,7 @@
         pageLoads: 0,
         results: {},
         components: {},
+        suggestedComponents: {},
         edits: {},
       };
     });
@@ -86,6 +87,7 @@
         pageLoads: current.pageLoads,
         results: current.results,
         components: current.components ?? {},
+        suggestedComponents: current.suggestedComponents ?? {},
         edits: current.edits ?? {},
       });
       state.current = null;
@@ -266,9 +268,10 @@
 
   document.addEventListener("aiw:component-preview", function (event) {
     const action = event.detail?.action ?? "unknown";
+    const kind = event.detail?.suggested === true ? "suggestedComponents" : "components";
     countDuringTask(function (current) {
-      current.components = current.components ?? {};
-      current.components[action] = (current.components[action] ?? 0) + 1;
+      current[kind] = current[kind] ?? {};
+      current[kind][action] = (current[kind][action] ?? 0) + 1;
     });
   });
 
