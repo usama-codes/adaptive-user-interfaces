@@ -972,20 +972,20 @@
     return parts.join("; ");
   }
 
+  function suggestionReason(signal) {
+    const days =
+      signal.occurrences === signal.visits
+        ? `all ${signal.visits} days`
+        : `${signal.occurrences} of the ${signal.visits} days`;
+    return `Suggested because you set up the table this way on ${days} you opened it (${describeView(signal)}).`;
+  }
+
   // The card's question, its accept button and what "Not now" snoozes.
   function describeSuggestion({ key, signal }) {
     const counts = `on ${signal.occurrences} of your last ${signal.visits} visits`;
     const label = QUERY_SIGNAL_LABELS[key];
 
     switch (signal.type) {
-      case "view_repeated":
-        return {
-          text:
-            `You set up the table the same way on ${signal.occurrences} days ` +
-            `(${describeView(signal)}). Want a component that shows it?`,
-          accept: "Show me",
-          about: "that view",
-        };
       case "column_hidden":
       case "column_shown": {
         const column = `the ${columnLabel(signal.column)} column`;
@@ -2433,9 +2433,52 @@
       saveSignals(signals);
 
       // A whole view first: it holds the single changes the user repeats.
-      const suggestion =
-        (viewOffered() ? null : pickView(signals)) ?? pickSuggestion(signals, applied);
+      const repeated = viewOffered() ? null : pickView(signals);
+      if (repeated) {
+        await suggestView(repeated);
+        return;
+      }
+      const suggestion = pickSuggestion(signals, applied);
       if (suggestion) offerSuggestion(suggestion);
+    }
+
+    let viewRequested = false;
+
+    // The service proposes a component for the view; nothing is stored until Add.
+    // A proposal any gate refused is dropped without a word (T7.2).
+    async function suggestView(suggestion) {
+      if (
+        viewRequested ||
+        suggestionCard ||
+        preview ||
+        typeof AdaptiveComponentRenderer !== "object"
+      ) {
+        return;
+      }
+      viewRequested = true;
+
+      const response = await sendWithSession(function (sessionId) {
+        return postJson("/suggestions/component", {
+          session_id: sessionId,
+          project_id: projectId,
+          signal: suggestion.signal,
+        });
+      });
+      if (!response.ok) {
+        return;
+      }
+
+      const result = await response.json();
+      rememberViewOffered();
+      if (result?.status !== "proposed") {
+        forgetSignal(suggestion.key, true);
+        return;
+      }
+      if (!signalsEnabled() || suggestionCard || preview) {
+        return;
+      }
+
+      showPreview(result, { suggestion: suggestion });
     }
 
     function viewOffered() {
@@ -2455,6 +2498,7 @@
     }
 
     function closeSuggestion() {
+      if (preview?.suggestion) closePreview();
       suggestionCard?.remove();
       suggestionCard = null;
       shownSuggestion = null;
@@ -2483,13 +2527,10 @@
       }).catch(function () {});
     }
 
-    // A view becomes a proposal, shown as a preview; any other suggestion is applied.
     async function acceptSuggestion(suggestion) {
-      const isWholeView = suggestion.signal.type === "view_repeated";
       const response = await sendWithSession(function (sessionId) {
-        return postJson(isWholeView ? "/suggestions/component" : "/suggestions/accept", {
+        return postJson("/suggestions/accept", {
           session_id: sessionId,
-          ...(isWholeView ? { project_id: projectId } : {}),
           signal: suggestion.signal,
         });
       });
@@ -2558,10 +2599,13 @@
       actions.append(accept, dismiss, turnOff);
       card.append(text, actions);
 
+      messages.appendChild(card);
+      markSuggestionShown(suggestion, card);
+    }
+
+    function markSuggestionShown(suggestion, card) {
       suggestionCard = card;
       shownSuggestion = suggestion;
-      if (suggestion.signal.type === "view_repeated") rememberViewOffered();
-      messages.appendChild(card);
       suggestionWaiting = true;
       if (!panel.hidden) showSheet();
       recordSuggestionEvent(suggestion, "shown");
@@ -2719,7 +2763,7 @@
     }
 
 
-    function announcePreview(action) {
+    function announcePreview(action, suggested = false) {
       if (
         typeof root.dispatchEvent === "function" &&
         typeof CustomEvent === "function"
@@ -2727,7 +2771,7 @@
         root.dispatchEvent(
           new CustomEvent("aiw:component-preview", {
             bubbles: true,
-            detail: { action: action },
+            detail: { action: action, suggested: suggested },
           })
         );
       }
@@ -2739,11 +2783,13 @@
     }
 
     function closePreview() {
-      if (!preview) return;
-      preview.rendered?.destroy?.();
-      preview.card.remove();
-      if (revising?.proposalId === preview.proposalId) stopRevising();
+      const closing = preview;
+      if (!closing) return;
       preview = null;
+      closing.rendered?.destroy?.();
+      closing.card.remove();
+      if (revising?.proposalId === closing.proposalId) stopRevising();
+      if (closing.suggestion) closeSuggestion();
     }
 
     function setPreviewDisabled(disabled) {
@@ -2765,7 +2811,7 @@
     }
 
     // Nothing is stored or placed until Add: the preview draws the spec here only.
-    function showPreview(data) {
+    function showPreview(data, { suggestion = null } = {}) {
       const spec = data.ui_change?.value;
       const proposalId = data.proposal_id;
       const named = data.capability?.name;
@@ -2796,9 +2842,17 @@
       const text = document.createElement("p");
       text.className = "aiw-preview-text";
       text.textContent =
-        typeof data.message === "string" && data.message.trim()
+        !suggestion && typeof data.message === "string" && data.message.trim()
           ? `${data.message} Here's a preview.`
           : `Here's a preview of "${title}".`;
+      const intro = [text];
+      if (suggestion) {
+        const reason = document.createElement("p");
+        reason.className = "aiw-preview-reason";
+        reason.textContent = suggestionReason(suggestion.signal);
+        intro.unshift(reason);
+      }
+      const announce = (action) => announcePreview(action, Boolean(suggestion));
 
       const body = document.createElement("div");
       body.className = "aiw-preview-body";
@@ -2807,14 +2861,17 @@
         if (add.disabled) return;
         setPreviewDisabled(true);
         setBusy(true);
+        if (suggestion) recordSuggestionEvent(suggestion, "accepted");
 
         try {
           const answer = await acceptProposal(proposalId);
 
           if (answer.result) {
             closePreview();
+            const added = answer.result.status === "ok";
+            if (suggestion) forgetSignal(suggestion.key, !added);
             const shown = await displayIntentResult(answer.result);
-            announcePreview(answer.result.status === "ok" && !shown ? "added" : "not_added");
+            announce(added && !shown ? "added" : "not_added");
             return;
           }
 
@@ -2825,7 +2882,8 @@
           }
 
           closePreview();
-          announcePreview("not_added");
+          if (suggestion) forgetSignal(suggestion.key, true);
+          announce("not_added");
           appendMessage(
             answer.status === 404
               ? "That preview has expired. Ask for the component again."
@@ -2840,6 +2898,19 @@
         } finally {
           setBusy(false);
         }
+      });
+
+      const notNow = suggestionButton("aiw-suggestion-dismiss", "Not now", function () {
+        recordSuggestionEvent(suggestion, "not_now");
+        closePreview();
+        forgetSignal(suggestion.key, true);
+        announce("not_now");
+        appendMessage(`OK. I won't suggest "${title}" for a week.`, "assistant");
+      });
+
+      const stop = suggestionButton("aiw-suggestion-off", "Stop suggestions", function () {
+        announce("stopped");
+        stopSuggestions();
       });
 
       const change = suggestionButton("aiw-preview-change", "Change", function () {
@@ -2862,8 +2933,9 @@
 
       const actions = document.createElement("div");
       actions.className = "aiw-suggestion-actions aiw-preview-actions";
-      actions.append(add, change, cancel);
-      card.append(text, body, actions);
+      const buttons = suggestion ? [add, notNow, stop] : [add, change, cancel];
+      actions.append(...buttons);
+      card.append(...intro, body, actions);
       messages.appendChild(card);
 
       let rendered = null;
@@ -2875,10 +2947,14 @@
         body.textContent = "The preview couldn't be drawn.";
       }
 
-      preview = { card, proposalId, rendered, buttons: [add, change, cancel] };
+      preview = { card, proposalId, rendered, buttons, suggestion };
       messages.scrollTop = messages.scrollHeight;
-      if (!panel.hidden) showSheet();
-      announcePreview("shown");
+      if (suggestion) {
+        markSuggestionShown(suggestion, card);
+      } else if (!panel.hidden) {
+        showSheet();
+      }
+      announce("shown");
     }
 
     async function displayIntentResult(data) {

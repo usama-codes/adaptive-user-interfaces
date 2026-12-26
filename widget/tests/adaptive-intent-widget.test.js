@@ -1799,7 +1799,7 @@ function tableWithProps(props) {
   return `?query_props=${encodeURIComponent(JSON.stringify(props))}`;
 }
 
-function signalFetch({ calls = [], active = chain(), accepted } = {}) {
+function signalFetch({ calls = [], active = chain(), accepted, component = () => proposedIntent(), added } = {}) {
   const page = pageFetch({
     calls,
     active,
@@ -1817,6 +1817,14 @@ function signalFetch({ calls = [], active = chain(), accepted } = {}) {
     if (url.endsWith("/suggestions/events")) {
       calls.push({ url, method: options.method, body: options.body });
       return new Response(null, { status: 204 });
+    }
+    if (url.endsWith("/suggestions/component")) {
+      calls.push({ url, method: options.method, body: options.body });
+      return component();
+    }
+    if (url.endsWith("/components/accept")) {
+      calls.push({ url, method: options.method, body: options.body });
+      return added();
     }
 
     return page(url, options);
@@ -3778,24 +3786,35 @@ function propsOf(visit) {
 }
 
 // Each visit is a new browser session unless `tab` is given.
-async function visitView(storage, visit, { index = 0, tab = new FakeStorage(), fetch, globals, calls = [] } = {}) {
-  const widget = createWidget(fetch ?? signalFetch({ calls }), {
+async function visitView(
+  storage,
+  visit,
+  { index = 0, tab = new FakeStorage(), fetch, globals, calls = [], answers = {}, dispatched } = {}
+) {
+  const widget = createWidget(fetch ?? signalFetch({ calls, ...answers }), {
     projectId: "7",
     userAssertion: SIGNED_USER,
     pathname: "/projects/demo/work_packages",
     search: tableWithProps(propsOf(visit)),
     storage,
     tabStorage: tab,
-    globals: { Date: dateOn(visit.day, index), ...globals },
+    dispatched,
+    globals: {
+      Date: dateOn(visit.day, index),
+      AdaptiveComponentSlots: fakeSlots().module,
+      AdaptiveComponentRenderer: fakeRenderer().module,
+      ...globals,
+    },
   });
   await settle();
   return widget;
 }
 
+// The views the widget asked the service to turn into a component.
 function offeredViews(calls) {
-  return suggestionEvents(calls)
-    .filter((event) => event.outcome === "shown" && event.signal.type === "view_repeated")
-    .map((event) => event.signal);
+  return calls
+    .filter((call) => call.url.endsWith("/suggestions/component"))
+    .map((call) => JSON.parse(call.body).signal);
 }
 
 function onDays(count, visit = MY_OVERDUE) {
@@ -3830,27 +3849,113 @@ for (const example of SUGGESTION_CASES.cases) {
   });
 }
 
-test("a repeated view is asked about once in a session, with its reason", async () => {
+async function threeDays(storage, options = {}) {
+  const [first, second, third] = onDays(3);
+  await visitView(storage, first);
+  await visitView(storage, second);
+  return visitView(storage, third, { index: 2, ...options });
+}
+
+function previewEvents(dispatched) {
+  return dispatched
+    .filter((event) => event.type === "aiw:component-preview")
+    .map((event) => [event.detail.action, event.detail.suggested]);
+}
+
+test("a repeated view is previewed live in the chat with why it was suggested", async () => {
   const storage = new FakeStorage();
   const calls = [];
-  const [first, second, third, fourth] = onDays(4);
-  await visitView(storage, first, { calls });
-  await visitView(storage, second, { calls });
+  const renderer = fakeRenderer();
+  const slots = fakeSlots();
   const tab = new FakeStorage();
-  const widget = await visitView(storage, third, { calls, tab });
+  const widget = await threeDays(storage, {
+    calls,
+    tab,
+    globals: { AdaptiveComponentRenderer: renderer.module, AdaptiveComponentSlots: slots.module },
+  });
 
+  const card = previewCard(widget);
+  assert.ok(card, "the suggestion is a live preview");
   assert.equal(
-    openSuggestion(widget).findByClass("aiw-suggestion-text").textContent,
-    "You set up the table the same way on 3 days (filtered by assignee, due date). " +
-      "Want a component that shows it?"
+    card.findByClass("aiw-preview-reason").textContent,
+    "Suggested because you set up the table this way on all 3 days you opened it " +
+      "(filtered by assignee, due date)."
+  );
+  assert.equal(card.findByClass("aiw-preview-text").textContent, 'Here\'s a preview of "Open tasks".');
+  assert.equal(renderer.rendered.length, 1);
+  assert.equal(renderer.rendered[0].container, card.findByClass("aiw-preview-body"));
+  assert.deepEqual(
+    card.findByClass("aiw-preview-actions").children.map((button) => button.textContent),
+    ["Add", "Not now", "Stop suggestions"]
+  );
+  assert.equal(JSON.parse(calls.find((call) => call.url.endsWith("/suggestions/component")).body).project_id, 7);
+  assert.deepEqual(stored(calls), []);
+  assert.ok(slots.synced.every((ids) => ids.length === 0), "nothing is placed");
+  assert.equal(widget.root.findByClass("aiw-launcher").dataset.suggestion, "true");
+  assert.deepEqual(
+    suggestionEvents(calls).map((event) => [event.signal.type, event.outcome]),
+    [["view_repeated", "shown"]]
   );
   assert.equal(tab.getItem(VIEW_OFFERED_KEY), "true");
-  assert.ok(calls.every((call) => !call.url.endsWith("/suggestions/component")));
 
-  await visitView(storage, fourth, { calls, tab });
-  assert.equal(offeredViews(calls).length, 1);
-  await visitView(storage, fourth, { calls });
+  const [, , , fourth] = onDays(4);
+  await visitView(storage, fourth, { index: 3, calls, tab });
+  assert.equal(offeredViews(calls).length, 1, "once per browser session");
+  await visitView(storage, fourth, { index: 4, calls });
   assert.equal(offeredViews(calls).length, 2);
+});
+
+test("Add on a suggested component stores it through T6.5 and places it", async () => {
+  const storage = new FakeStorage();
+  const calls = [];
+  const dispatched = [];
+  const slots = fakeSlots();
+  const widget = await threeDays(storage, {
+    calls,
+    dispatched,
+    answers: { added: () => approvedIntent(ADD_OPEN_TASKS, "Open tasks") },
+    globals: { AdaptiveComponentSlots: slots.module },
+  });
+
+  await previewButton(widget, "add").listeners.click();
+
+  const accept = calls.find((call) => call.url.endsWith("/components/accept"));
+  assert.deepEqual(JSON.parse(accept.body), { session_id: "session-123", proposal_id: PROPOSAL_1 });
+  assert.equal(previewCard(widget), undefined, "the preview closes");
+  assert.ok(messageTexts(widget).includes("Done: Open tasks (version 0d3c7a2e)."));
+  assert.equal(widget.root.findByClass("aiw-launcher").dataset.suggestion, undefined);
+  assert.deepEqual(outcomes(calls), ["shown", "accepted"]);
+  assert.deepEqual(previewEvents(dispatched), [["shown", true], ["added", true]]);
+  const kept = JSON.parse(storage.getItem(SIGNAL_KEY));
+  assert.deepEqual(kept.views, [], "the view is not suggested again");
+  assert.deepEqual(kept.snoozed, {});
+});
+
+test("Not now and Stop suggestions close a suggested component and store nothing", async () => {
+  for (const [button, outcome, said] of [
+    ["dismiss", "not_now", 'OK. I won\'t suggest "Open tasks" for a week.'],
+    ["off", "stopped", "Suggestions are off, and what I had noted about how you use this page is deleted. " +
+      "You can turn them back on below."],
+  ]) {
+    const storage = new FakeStorage();
+    const calls = [];
+    const dispatched = [];
+    const renderer = fakeRenderer();
+    const widget = await threeDays(storage, {
+      calls,
+      dispatched,
+      globals: { AdaptiveComponentRenderer: renderer.module },
+    });
+
+    await click(widget, `aiw-suggestion-${button}`);
+
+    assert.equal(previewCard(widget), undefined);
+    assert.deepEqual(renderer.destroyed, ["open-tasks"]);
+    assert.deepEqual(stored(calls), []);
+    assert.deepEqual(outcomes(calls), ["shown", outcome]);
+    assert.deepEqual(previewEvents(dispatched), [["shown", true], [outcome, true]]);
+    assert.equal(messageTexts(widget).at(-1), said);
+  }
 });
 
 test("Not now on a view keeps it quiet for a week, Stop suggestions forgets it", async () => {
@@ -3871,31 +3976,30 @@ test("Not now on a view keeps it quiet for a week, Stop suggestions forgets it",
   }
 });
 
-test("accepting a view asks for a component and previews it, storing nothing", async () => {
+test("a suggested component that a gate refused is never shown", async () => {
   const storage = new FakeStorage();
-  const [first, second, third] = onDays(3);
-  await visitView(storage, first);
-  await visitView(storage, second);
   const calls = [];
-  const renderer = fakeRenderer();
-  const base = signalFetch({ calls });
-  const widget = await visitView(storage, third, {
-    fetch: async (url, options = {}) => {
-      if (!url.endsWith("/suggestions/component")) return base(url, options);
-      calls.push({ url, method: options.method, body: options.body });
-      return proposedIntent();
-    },
-    globals: { AdaptiveComponentSlots: fakeSlots().module, AdaptiveComponentRenderer: renderer.module },
+  const tab = new FakeStorage();
+  const widget = await threeDays(storage, {
+    calls,
+    tab,
+    answers: { component: () => intentResponse("fallback", { message: "I can't make that component." }) },
   });
 
-  await click(widget, "aiw-suggestion-accept");
+  assert.equal(previewCard(widget), undefined);
+  assert.equal(openSuggestion(widget), null);
+  assert.deepEqual(suggestionEvents(calls), []);
+  assert.ok(!messageTexts(widget).some((text) => text.includes("can't make that component")));
+  assert.equal(tab.getItem(VIEW_OFFERED_KEY), "true");
+  assert.ok(Object.keys(JSON.parse(storage.getItem(SIGNAL_KEY)).snoozed).some((key) => key.startsWith("view:")));
+});
 
-  const request = JSON.parse(calls.find((call) => call.url.endsWith("/suggestions/component")).body);
-  assert.equal(request.project_id, 7);
-  assert.equal(request.signal.type, "view_repeated");
-  assert.ok(previewCard(widget));
-  assert.deepEqual(stored(calls), []);
-  assert.ok(calls.every((call) => !call.url.endsWith("/suggestions/accept")));
+test("no model is asked for a view where components can't be previewed", async () => {
+  const storage = new FakeStorage();
+  const calls = [];
+  await threeDays(storage, { calls, globals: { AdaptiveComponentRenderer: undefined } });
+
+  assert.deepEqual(offeredViews(calls), []);
 });
 
 test("a view with a word the user searched for is not recorded", async () => {

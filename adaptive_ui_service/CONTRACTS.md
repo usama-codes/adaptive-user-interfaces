@@ -986,6 +986,35 @@ but nothing is stored or placed in a slot until Add.
   `added`, `not_added`, `cancelled`). The study recorder counts them per task in
   `components`, beside the `results` of `aiw:intent-result`.
 
+### Previewing a suggested component (T7.9)
+
+A view the user keeps setting up (T7.2) is shown the same way as a requested component:
+a live preview in the chat panel, with the reason above it and **Add**, **Not now** and
+**Stop suggestions** instead of Add, Change and Cancel.
+
+- **When:** as soon as the widget picks the view, it calls `POST /suggestions/component`,
+  once per page load and once per browser session. Only a `proposed` answer is shown.
+  Any other answer (a gate refused it) is dropped without a word, and the view is snoozed
+  for 7 days. Nothing is asked where the renderer isn't loaded, or while another preview or
+  suggestion is open.
+- **Reason:** *Suggested because you set up the table this way on 3 of the 4 days you
+  opened it (filtered by assignee, due date).*, from the signal's `occurrences` and
+  `visits` and the parts of the view.
+- **Add:** `POST /components/accept` with the proposal id, as in T6.9: an `ok` reply goes
+  into its slot through T6.5 and Undo removes it. The noted view is forgotten; when the
+  component isn't added, the view is snoozed for 7 days.
+- **Not now:** closes the preview, snoozes the view for 7 days and says so. **Stop
+  suggestions:** closes it and turns suggestions off, as on any suggestion card (T5.3).
+- **Nothing is stored or placed until Add.** The preview reads `/api/v3` like a placed
+  component.
+- **Metrics:** `POST /suggestions/events` gets `shown`, `accepted` (when Add is pressed),
+  `not_now` or `stopped` with the `view_repeated` signal (T5.5).
+- **Recorder:** the `aiw:component-preview` events carry `detail.suggested: true`
+  (`shown`, `added`, `not_added`, `not_now`, `stopped`), and the study recorder counts
+  them per task in `suggestedComponents`, apart from `components`.
+- **E2E:** `widget/e2e/suggested-component.e2e.js`, with its result in
+  `docs/evaluation/suggested-component-e2e.md`.
+
 ### Page slots (T6.8)
 
 A component goes into one named slot on one page. `widget/component-slots.js`
@@ -1663,9 +1692,9 @@ Counts what users do with suggestions, so their usefulness can be measured.
   entry per visit under `views` (the visit with its fullest view), kept 30 days and never
   sent until the user accepts. A view with a word search in it is not noted. The same view
   on 3 different days is offered before any single change, at most once per browser session
-  (`aiw-view-offered:<user_id>` in `sessionStorage`). **Show me** calls
-  `POST /suggestions/component` and shows the proposal in T6.9's preview; until then no
-  model is asked. T7.9 replaces this card with a live preview.
+  (`aiw-view-offered:<user_id>` in `sessionStorage`). The widget then calls
+  `POST /suggestions/component` and shows the proposal as a live preview (T7.9, below);
+  a view that is not shown asks no model.
 - **Not now:** snoozes that signal for 7 days. **Stop suggestions:** deletes the
   user's signals for every project and sets `aiw-signals-off:<user_id>`.
 

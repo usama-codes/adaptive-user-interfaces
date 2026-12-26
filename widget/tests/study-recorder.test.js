@@ -250,6 +250,23 @@ test("component previews are counted by what the user did", () => {
 
   const [record] = page.records();
   assert.deepEqual(record.components, { shown: 2, change: 1, added: 1, cancelled: 1 });
+  assert.deepEqual(record.suggestedComponents, {});
+});
+
+test("suggested components are counted apart from requested ones", () => {
+  const page = createPage({ condition: "assistant" });
+
+  startTask(page, { task: "T10" });
+  page.dispatch("aiw:component-preview", { detail: { action: "shown", suggested: true } });
+  page.dispatch("aiw:component-preview", { detail: { action: "not_now", suggested: true } });
+  page.dispatch("aiw:component-preview", { detail: { action: "shown", suggested: true } });
+  page.dispatch("aiw:component-preview", { detail: { action: "added", suggested: true } });
+  page.dispatch("aiw:component-preview", { detail: { action: "shown", suggested: false } });
+  page.click(page.control("aiw-study-done"));
+
+  const [record] = page.records();
+  assert.deepEqual(record.suggestedComponents, { shown: 2, not_now: 1, added: 1 });
+  assert.deepEqual(record.components, { shown: 1 });
 });
 
 test("edits made through components and their undo are counted", () => {
@@ -349,6 +366,7 @@ test("records hold counts and times only, never page or chat text", () => {
     "participant",
     "results",
     "startedAt",
+    "suggestedComponents",
     "task",
     "taskSet",
   ]);

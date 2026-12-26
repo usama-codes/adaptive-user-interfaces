@@ -280,6 +280,13 @@
   line-height: 1.45;
 }
 
+#adaptive-intent-widget-root .aiw-preview-reason {
+  margin: 0 0 4px;
+  color: var(--aiw-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 #adaptive-intent-widget-root .aiw-preview-body {
   max-height: 260px;
   margin-bottom: 8px;
