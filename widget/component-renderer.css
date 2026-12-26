@@ -519,3 +519,18 @@
   color: var(--aiw-c-muted);
   font-size: 12px;
 }
+
+/* Moving board cards (T7.8) */
+
+.aiw-component__board-card[draggable="true"] {
+  cursor: grab;
+}
+
+.aiw-component__column[data-drop-target="true"] {
+  outline: 2px dashed var(--aiw-c-accent);
+  outline-offset: -2px;
+}
+
+.aiw-edit__move {
+  margin-top: 4px;
+}

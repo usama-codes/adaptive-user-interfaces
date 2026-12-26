@@ -62,6 +62,7 @@
         pageLoads: 0,
         results: {},
         components: {},
+        edits: {},
       };
     });
   }
@@ -85,6 +86,7 @@
         pageLoads: current.pageLoads,
         results: current.results,
         components: current.components ?? {},
+        edits: current.edits ?? {},
       });
       state.current = null;
     });
@@ -267,6 +269,14 @@
     countDuringTask(function (current) {
       current.components = current.components ?? {};
       current.components[action] = (current.components[action] ?? 0) + 1;
+    });
+  });
+
+  document.addEventListener("aiw:component-edit", function (event) {
+    const action = event.detail?.action ?? "unknown";
+    countDuringTask(function (current) {
+      current.edits = current.edits ?? {};
+      current.edits[action] = (current.edits[action] ?? 0) + 1;
     });
   });
 

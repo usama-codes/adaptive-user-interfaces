@@ -252,6 +252,20 @@ test("component previews are counted by what the user did", () => {
   assert.deepEqual(record.components, { shown: 2, change: 1, added: 1, cancelled: 1 });
 });
 
+test("edits made through components and their undo are counted", () => {
+  const page = createPage({ condition: "assistant" });
+
+  startTask(page, { task: "T9" });
+  page.dispatch("aiw:component-edit", { detail: { action: "saved" } });
+  page.dispatch("aiw:component-edit", { detail: { action: "conflict" } });
+  page.dispatch("aiw:component-edit", { detail: { action: "saved" } });
+  page.dispatch("aiw:component-edit", { detail: { action: "undone" } });
+  page.click(page.control("aiw-study-done"));
+
+  const [record] = page.records();
+  assert.deepEqual(record.edits, { saved: 2, conflict: 1, undone: 1 });
+});
+
 test("a task keeps running across page loads and counts them", () => {
   const storage = new FakeStorage();
   const clock = { now: 5_000 };
@@ -328,6 +342,7 @@ test("records hold counts and times only, never page or chat text", () => {
     "components",
     "condition",
     "durationMs",
+    "edits",
     "messages",
     "outcome",
     "pageLoads",

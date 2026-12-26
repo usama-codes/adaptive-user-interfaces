@@ -557,6 +557,7 @@ test("every T7.1 example spec renders, with edit controls only for its actions",
     assert.deepEqual([...labels].sort(), want.cells === 0 ? [] : [...want.cells].sort(), spec.id);
     const forms = new Set(byClass(root, "aiw-edit__open").map((button) => button.textContent));
     assert.deepEqual([...forms], want.forms, spec.id);
+    assert.equal(byClass(root, "aiw-edit__move-open").length > 0, spec.block === "board", spec.id);
   }
 });
 
@@ -564,7 +565,12 @@ test("without runAction a v2 spec renders read-only", async () => {
   for (const spec of EDITABLE_EXAMPLES) {
     const { root, handle } = await draw(structuredClone(spec));
     assert.equal(handle.state, "ready", spec.id);
-    assert.equal(byClass(root, "aiw-edit").length + byClass(root, "aiw-edit__forms").length, 0, spec.id);
+    assert.equal(
+      byClass(root, "aiw-edit").length + byClass(root, "aiw-edit__forms").length + byClass(root, "aiw-edit__move").length,
+      0,
+      spec.id
+    );
+    assert.equal(all(root, (node) => node.getAttribute("draggable") === "true").length, 0, spec.id);
   }
 });
 
@@ -620,6 +626,11 @@ test("changing a status uses the form's choices, confirms old and new, then save
       workPackageId: 104,
       lockVersion: 1,
       value: { href: "/api/v3/statuses/4" },
+      summary: {
+        done: 'Status of "Fix broken image upload" is now On hold.',
+        undone: 'Status of "Fix broken image upload" is back to In progress.',
+        what: 'Status of "Fix broken image upload"',
+      },
     },
   ]);
   assert.equal(noticeText(root), 'Saved: Status of "Fix broken image upload" is now On hold.');
@@ -965,4 +976,190 @@ test("a 403 names the missing permission beside the error state", async () => {
 
   assert.equal(handle.state, "error");
   assert.equal(noticeText(root), 'You need "Edit work packages" in this project');
+});
+
+// ---- Moving board cards (T7.8) ----
+
+function fire(node, type, extra = {}) {
+  const event = {
+    type,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
+    dataTransfer: { setData() {} },
+    ...extra,
+  };
+  (node.listeners[type] ?? []).forEach((listener) => listener(event));
+  return event;
+}
+
+function boardColumn(root, name) {
+  const [found] = byClass(root, "aiw-component__column").filter((node) => node.getAttribute("data-column") === name);
+  assert.ok(found, `column ${name} is shown`);
+  return found;
+}
+
+function boardCard(root, text) {
+  const [found] = byClass(root, "aiw-component__board-card").filter((node) => node.textContent.includes(text));
+  assert.ok(found, `card "${text}" is shown`);
+  return found;
+}
+
+function columnOf(root, text) {
+  return byClass(root, "aiw-component__column")
+    .find((column) => byClass(column, "aiw-component__board-card").some((card) => card.textContent.includes(text)))
+    ?.getAttribute("data-column");
+}
+
+function columnCount(root, name) {
+  return one(boardColumn(root, name), "aiw-component__count").textContent;
+}
+
+async function dragCard(root, text, to) {
+  fire(boardCard(root, text), "dragstart");
+  const target = boardColumn(root, to);
+  const over = fire(target, "dragover");
+  fire(target, "drop");
+  await flush();
+  return over;
+}
+
+const FIX = "Fix broken image upload";
+
+test("a card dragged to another column moves there once the move is confirmed", async () => {
+  const { root, runAction, spec } = await drawEditable("move-cards-by-status");
+  assert.equal(columnOf(root, FIX), "In progress");
+  assert.equal(boardCard(root, FIX).getAttribute("draggable"), "true");
+  const newBefore = Number(columnCount(root, "New"));
+
+  const over = await dragCard(root, FIX, "New");
+
+  assert.equal(over.defaultPrevented, true, "the other column accepts the drop");
+  assert.equal(one(root, "aiw-edit__question").textContent, `Move "${FIX}" from In progress to New?`);
+  assert.equal(columnOf(root, FIX), "New", "the card waits in its new column");
+  assert.equal(columnCount(root, "New"), String(newBefore + 1));
+  assert.deepEqual(runAction.requests, [], "nothing is sent before Confirm");
+
+  one(root, "aiw-edit__confirm-yes").click();
+  await flush();
+
+  assert.deepEqual(runAction.requests, [
+    {
+      component: { id: spec.id, page: spec.page },
+      action: "change_status",
+      workPackageId: 104,
+      lockVersion: 1,
+      value: { href: "/api/v3/statuses/1" },
+      summary: {
+        done: `Status of "${FIX}" is now New.`,
+        undone: `Status of "${FIX}" is back to In progress.`,
+        what: `Status of "${FIX}"`,
+      },
+    },
+  ]);
+  assert.equal(noticeText(root), `Moved "${FIX}" to New.`);
+  assert.equal(columnOf(root, FIX), "New", "the reloaded board has it in New");
+});
+
+test("Cancel, Escape or a drop on its own column leaves the card where it was", async () => {
+  const { root, runAction } = await drawEditable("move-cards-by-status");
+  const before = columnCount(root, "In progress");
+
+  await dragCard(root, FIX, "New");
+  one(root, "aiw-edit__back").click();
+  assert.equal(columnOf(root, FIX), "In progress");
+  assert.equal(columnCount(root, "In progress"), before);
+
+  await dragCard(root, FIX, "New");
+  key(one(root, "aiw-edit__confirm"), "Escape");
+  assert.equal(columnOf(root, FIX), "In progress");
+
+  const over = await dragCard(root, FIX, "In progress");
+  assert.equal(over.defaultPrevented, false, "its own column doesn't take the drop");
+  assert.equal(byClass(root, "aiw-edit__confirm").length, 0);
+  assert.deepEqual(runAction.requests, []);
+});
+
+test("acceptance: a failed move puts the card back in its original column", async () => {
+  const failures = {
+    forbidden: async () => ({ status: "forbidden", message: "You need the Edit work packages permission." }),
+    conflict: async () => ({ status: "conflict", currentText: "In progress" }),
+    error: async () => ({ status: "error", message: "OpenProject is not answering" }),
+    thrown: async () => {
+      throw new TypeError("Failed to fetch");
+    },
+  };
+  for (const [name, runAction] of Object.entries(failures)) {
+    const fetch = fakeFetch();
+    const { root, handle } = await draw(editable("move-cards-by-status"), fetch, { runAction });
+    const counts = ["In progress", "New"].map((column) => columnCount(root, column));
+
+    await dragCard(root, FIX, "New");
+    one(root, "aiw-edit__confirm-yes").click();
+    await flush();
+
+    assert.equal(handle.state, "ready", name);
+    assert.equal(columnOf(root, FIX), "In progress", name);
+    assert.deepEqual(["In progress", "New"].map((column) => columnCount(root, column)), counts, name);
+  }
+});
+
+test("a refused move keeps the board and says the card is back", async () => {
+  const runAction = async () => ({ status: "forbidden", message: "You need the Edit work packages permission." });
+  const { root } = await draw(editable("move-cards-by-status"), fakeFetch(), { runAction });
+
+  await dragCard(root, FIX, "New");
+  one(root, "aiw-edit__confirm-yes").click();
+  await flush();
+
+  assert.equal(byClass(root, "aiw-component__state--error").length, 0);
+  assert.equal(
+    noticeText(root),
+    `You need the Edit work packages permission. "${FIX}" is back in In progress.`
+  );
+});
+
+test("a move the workflow doesn't allow is refused before anything is asked", async () => {
+  const base = fakeFetch();
+  const fetch = async (url, init) => {
+    const response = await base(url, init);
+    if (!url.endsWith("/form")) return response;
+    const body = await response.json();
+    body._embedded.schema.status._links.allowedValues = body._embedded.schema.status._links.allowedValues.filter(
+      (link) => link.title !== "New"
+    );
+    return { ok: true, status: 200, json: async () => body };
+  };
+  fetch.store = base.store;
+  const { root, runAction } = await drawEditable("move-cards-by-status", { fetch });
+
+  await dragCard(root, FIX, "New");
+
+  assert.equal(columnOf(root, FIX), "In progress");
+  assert.equal(byClass(root, "aiw-edit__confirm").length, 0);
+  assert.equal(noticeText(root), `OpenProject doesn't allow moving "${FIX}" to New.`);
+  assert.deepEqual(runAction.requests, []);
+});
+
+test("a card moves from the keyboard with its Move button", async () => {
+  const { root, runAction } = await drawEditable("move-cards-by-status");
+  const card = boardCard(root, FIX);
+  const move = one(card, "aiw-edit__move-open");
+  assert.equal(move.getAttribute("type"), "button");
+  assert.equal(move.getAttribute("aria-label"), `Move "${FIX}" to another status`);
+
+  move.click();
+  const select = one(card, "aiw-edit__input");
+  const names = select.children.map((option) => option.textContent);
+  assert.ok(!names.includes("In progress"), "its own column isn't offered");
+  select.value = String(names.indexOf("New"));
+  key(select, "Enter");
+  await flush();
+
+  assert.equal(one(root, "aiw-edit__question").textContent, `Move "${FIX}" from In progress to New?`);
+  one(root, "aiw-edit__confirm-yes").click();
+  await flush();
+  assert.equal(runAction.requests.length, 1);
+  assert.equal(columnOf(root, FIX), "New");
 });

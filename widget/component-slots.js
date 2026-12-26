@@ -304,6 +304,7 @@
       sync,
       placement,
       check: reconcile,
+      refresh: () => mounted.forEach((entry) => entry.handle?.refresh?.()),
       stop,
       mountedIds: () => [...mounted.keys()],
     };

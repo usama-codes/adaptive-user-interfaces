@@ -929,11 +929,46 @@ and only for the actions the spec lists:
   other error shows the service's message and reloads.
 
 Placed components get the widget's `runAction`; the chat preview (T6.9) gets none, so a
-proposed component is read-only until it is added. Boards stay read-only: moving a card
-is T7.8, and so is undoing an edit.
+proposed component is read-only until it is added.
 
 `widget/test-pages/components.html` shows all 16 example specs. Its edits change a fake
 store, with switches for a `403` and for someone else changing a work package first.
+
+### Moving board cards and undoing edits (T7.8)
+
+**Moving cards.** A board whose spec lists the action for its `column_field`
+(`change_status` for `status`, `change_assignee` for `assignee`) lets a card be dragged
+to another column, or moved with its **Move** button and a list of the other columns from
+the keyboard. The card waits in the new column while the work package's form is checked
+(a status the workflow doesn't allow is refused before anything is asked) and the move
+is confirmed with its old and new column. It is then sent through `POST /actions/run`
+like any other edit. If the move fails for any reason, the card goes back to the column
+it came from: a `403` keeps the board and says why, a `409` or another error reloads it.
+
+**Undo.** Every request the renderer passes to `runAction` carries a `summary` in words
+(`done`, `undone`, `what`); `actionClient` doesn't send it to the service. After a saved
+edit the widget says what changed in the chat and keeps the edit for Undo. The chat's
+Undo button takes the newest change first, whether an edit or a layout change from this
+page visit; an edit is undone with `POST /actions/{edit_id}/reverse` (body: only
+`session_id`), and older layout changes still go to `/diffs/{version_id}/rollback`.
+
+| Reverse answers | What the chat says | Kept for another Undo |
+|---|---|---|
+| 200 | "Undid your edit: Status of "…" is back to New." Components reload. | no |
+| 409 | "I couldn't undo that: someone changed Status of "…" after your edit, and it's now Closed. I left it as it is." | no |
+| 403, 404, 422 | "I couldn't undo that edit." and the service's message | no |
+| anything else | the usual error message | yes |
+
+A comment can't be undone, so the chat only says it was added. Edits are kept for the
+page visit; after a reload Undo goes back to the layout history.
+
+**Study recorder.** The widget dispatches `aiw:component-edit` with `action` one of
+`saved`, `conflict`, `refused`, `failed`, `undone`, `undo_conflict`, `undo_refused` and
+`undo_failed`; each task's record counts them in `edits`.
+
+`widget/e2e/component-edits.e2e.js` checks the whole path on a live OpenProject: add an
+editable component through the chat, change a status through it, undo the change, then
+undo the component. The last result is in `docs/evaluation/component-edits-e2e.md`.
 
 ### Previewing a component (T6.9)
 

@@ -1464,16 +1464,24 @@
     let preview = null;
     let revising = null;
 
+    // Edits and layout changes made on this page visit, newest last. Edits are undone
+    // here; anything older goes to the stored layout history.
+    let undoStack = [];
+
+    function canUndo() {
+      return undoAvailable || undoStack.some((entry) => entry.kind === "edit");
+    }
+
     function setUndoAvailable(available) {
       undoAvailable = available;
-      undoButton.disabled = !available || form.getAttribute("aria-busy") === "true";
-      undoButton.title = available ? "Undo the last change" : "Nothing to undo";
+      undoButton.disabled = !canUndo() || form.getAttribute("aria-busy") === "true";
+      undoButton.title = canUndo() ? "Undo the last change" : "Nothing to undo";
     }
 
     function setBusy(isBusy) {
       input.disabled = isBusy;
       sendButton.disabled = isBusy;
-      undoButton.disabled = isBusy || !undoAvailable;
+      undoButton.disabled = isBusy || !canUndo();
       setPreviewDisabled(isBusy);
 
       if (isBusy) {
@@ -1713,11 +1721,11 @@
     }
 
     // T7.4 forwards the user's OpenProject login, so the cookie has to be sent.
-    async function postAction(payload) {
+    async function postToActions(path, payload, withProject) {
       const post = async function () {
         const body = { session_id: await getSession(), ...payload };
-        if (hasProject) body.project_id = projectId;
-        return fetch(`${bffBaseUrl}/actions/run`, {
+        if (withProject && hasProject) body.project_id = projectId;
+        return fetch(`${bffBaseUrl}${path}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
@@ -1736,11 +1744,98 @@
       return response;
     }
 
-    const runComponentAction =
+    function postAction(payload) {
+      return postToActions("/actions/run", payload, true);
+    }
+
+    function announceEdit(action) {
+      if (typeof root.dispatchEvent === "function" && typeof CustomEvent === "function") {
+        root.dispatchEvent(new CustomEvent("aiw:component-edit", { bubbles: true, detail: { action: action } }));
+      }
+    }
+
+    const EDIT_OUTCOMES = { ok: "saved", conflict: "conflict" };
+
+    function rememberEdit(request, edit) {
+      const summary = request?.summary;
+      if (typeof edit?.edit_id !== "string" || typeof summary?.done !== "string") return;
+      if (typeof summary.undone !== "string") {
+        appendMessage(summary.done, "assistant");
+        return;
+      }
+      undoStack = undoStack.concat([{ kind: "edit", editId: edit.edit_id, summary: summary }]);
+      setUndoAvailable(undoAvailable);
+      appendMessage(`${summary.done} Undo changes it back.`, "assistant");
+    }
+
+    const actionClient =
       typeof AdaptiveComponentRenderer === "object" &&
       typeof AdaptiveComponentRenderer.actionClient === "function"
         ? AdaptiveComponentRenderer.actionClient(postAction)
         : undefined;
+
+    const runComponentAction = actionClient
+      ? async function (request) {
+          let result;
+          try {
+            result = await actionClient(request);
+          } catch (error) {
+            announceEdit("failed");
+            throw error;
+          }
+          announceEdit(EDIT_OUTCOMES[result?.status] ?? "refused");
+          if (result?.status === "ok") rememberEdit(request, result.edit);
+          return result;
+        }
+      : undefined;
+
+    function currentText(value) {
+      if (value === null) return "none";
+      if (typeof value === "string" || typeof value === "number") return String(value);
+      return typeof value?.name === "string" ? value.name : null;
+    }
+
+    function dropUndo(entry) {
+      undoStack = undoStack.filter((item) => item !== entry);
+      setUndoAvailable(undoAvailable);
+    }
+
+    async function undoEdit(entry) {
+      const response = await postToActions(
+        `/actions/${encodeURIComponent(entry.editId)}/reverse`,
+        {},
+        false
+      );
+      const body = await response.json().catch(() => null);
+
+      if (response.ok) {
+        dropUndo(entry);
+        announceEdit("undone");
+        componentSlots?.refresh?.();
+        appendMessage(`Undid your edit: ${entry.summary.undone}`, "assistant");
+        return;
+      }
+      if (response.status === 409) {
+        dropUndo(entry);
+        announceEdit("undo_conflict");
+        componentSlots?.refresh?.();
+        const now = currentText(body?.error?.details?.current_value);
+        appendMessage(
+          `I couldn't undo that: someone changed ${entry.summary.what} after your edit${now ? `, and it's now ${now}` : ""}. I left it as it is.`,
+          "assistant"
+        );
+        return;
+      }
+      if ([403, 404, 422].includes(response.status)) {
+        dropUndo(entry);
+        announceEdit("undo_refused");
+        const reason = typeof body?.error?.message === "string" ? ` ${body.error.message}` : "";
+        appendMessage(`I couldn't undo that edit.${reason}`, "assistant");
+        return;
+      }
+      announceEdit("undo_failed");
+      throw new Error("UNDO_FAILED");
+    }
 
     // Turbo runs this again on every visit, so the previous page's slots stop first.
     document.aiwComponentSlots?.stop();
@@ -2136,7 +2231,10 @@
 
     async function applyApprovedChange(change, versionId, description) {
       appliedChanges = appliedChanges.concat([change]);
-      if (versionId) setUndoAvailable(true);
+      if (versionId) {
+        undoStack = undoStack.concat([{ kind: "layout" }]);
+        setUndoAvailable(true);
+      }
       const { latest, state } = renderUiState(appliedChanges);
       const version = versionId ? ` (version ${versionId.slice(0, 8)})` : "";
 
@@ -2977,6 +3075,13 @@
       setBusy(true);
 
       try {
+        const latest = undoStack[undoStack.length - 1];
+        if (latest?.kind === "edit") {
+          await undoEdit(latest);
+          return;
+        }
+        if (latest) undoStack = undoStack.slice(0, -1);
+
         const result = await undoLastChange();
         let refreshFailed = false;
 
