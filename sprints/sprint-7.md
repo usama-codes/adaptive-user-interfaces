@@ -252,8 +252,8 @@ A generated board should let the user move cards between columns, and every edit
 
 ### Definition of Done
 
-- [ ] Drag-and-drop, undo and conflict tested
-- [ ] E2E check passes on the study build
+- [x] Drag-and-drop, undo and conflict tested
+- [x] E2E check passes on the study build
 
 ### Acceptance Criteria
 

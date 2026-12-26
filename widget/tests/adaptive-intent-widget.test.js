@@ -4035,3 +4035,180 @@ test("the chat preview stays read-only: it gets no runAction", async () => {
   assert.equal(rendered.length, 1);
   assert.equal(rendered[0].runAction, undefined);
 });
+
+// -- undo for edits, and edits for the study recorder (T7.8) -----------------
+
+const STATUS_SUMMARY = {
+  done: 'Status of "Fix broken image upload" is now On hold.',
+  undone: 'Status of "Fix broken image upload" is back to In progress.',
+  what: 'Status of "Fix broken image upload"',
+};
+
+function statusEdit(summary = STATUS_SUMMARY) {
+  return {
+    component: { id: "open-bugs", page: "work_packages" },
+    action: "change_status",
+    workPackageId: 104,
+    lockVersion: 1,
+    value: { href: "/api/v3/statuses/4" },
+    summary,
+  };
+}
+
+function editWidget({ run, reverse, intent, active } = {}) {
+  const fake = fakeSlots();
+  fake.refreshed = 0;
+  const create = fake.module.create;
+  fake.module.create = (options) => ({ ...create(options), refresh: () => fake.refreshed++ });
+  const calls = [];
+  const dispatched = [];
+  const reverses = [...(reverse ?? [])];
+  const base = pageFetch({ calls, intent, active });
+  const widget = createWidget(
+    async (url, options = {}) => {
+      if (url.endsWith("/actions/run")) {
+        calls.push({ url, method: options.method, body: options.body });
+        return run ?? createResponse({ edit_id: "edit-1", action: "change_status", lock_version: 2 });
+      }
+      if (url.endsWith("/reverse")) {
+        calls.push({ url, method: options.method, body: options.body, credentials: options.credentials });
+        return reverses.shift() ?? createResponse({ edit_id: "edit-2", reverses_id: "edit-1" });
+      }
+      return base(url, options);
+    },
+    {
+      projectId: "1",
+      pathname: "/projects/demo/work_packages",
+      dispatched,
+      globals: { AdaptiveComponentSlots: fake.module, AdaptiveComponentRenderer: RealRenderer },
+    }
+  );
+  const editEvents = () => dispatched.filter((event) => event.type === "aiw:component-edit").map((event) => event.detail.action);
+  return { widget, fake, calls, editEvents };
+}
+
+test("an edit made through a component is undone from the chat", async () => {
+  const { widget, fake, calls, editEvents } = editWidget();
+  await settle();
+  assert.equal(widget.undoButton.disabled, true, "nothing to undo yet");
+
+  await fake.options.runAction(statusEdit());
+
+  assert.ok(messageTexts(widget).includes(`${STATUS_SUMMARY.done} Undo changes it back.`));
+  assert.equal(widget.undoButton.disabled, false);
+
+  await widget.undoButton.listeners.click();
+
+  const reverse = calls.find((call) => call.url.endsWith("/reverse"));
+  assert.equal(reverse.url, "http://localhost:8000/actions/edit-1/reverse");
+  assert.equal(reverse.method, "POST");
+  assert.equal(reverse.credentials, "include");
+  assert.deepEqual(JSON.parse(reverse.body), { session_id: "session-123" }, "an undo names only the session");
+  assert.ok(!calls.some((call) => call.url.endsWith("/rollback")), "the layout history is left alone");
+  assert.ok(messageTexts(widget).includes(`Undid your edit: ${STATUS_SUMMARY.undone}`));
+  assert.equal(fake.refreshed, 1, "components reload to show the old value");
+  assert.equal(widget.undoButton.disabled, true);
+  assert.deepEqual(editEvents(), ["saved", "undone"]);
+});
+
+test("an undo that meets a later change says so in plain words and changes nothing", async () => {
+  const conflict = createResponse(
+    {
+      error: {
+        code: "EDIT_CONFLICT",
+        message: "Changed since.",
+        details: { field: "status", current_value: { id: 12, name: "Closed" }, lock_version: 5 },
+      },
+    },
+    409
+  );
+  const { widget, fake, editEvents } = editWidget({ reverse: [conflict] });
+  await settle();
+  await fake.options.runAction(statusEdit());
+
+  await widget.undoButton.listeners.click();
+
+  assert.ok(
+    messageTexts(widget).includes(
+      `I couldn't undo that: someone changed ${STATUS_SUMMARY.what} after your edit, and it's now Closed. I left it as it is.`
+    )
+  );
+  assert.equal(fake.refreshed, 1);
+  assert.equal(widget.undoButton.disabled, true, "that edit can't be undone any more");
+  assert.deepEqual(editEvents(), ["saved", "undo_conflict"]);
+});
+
+test("an undo that fails on the way keeps the edit, so Undo can be tried again", async () => {
+  const down = createResponse({ error: { code: "EDIT_UNCONFIRMED", message: "" } }, 502);
+  const { widget, fake, calls, editEvents } = editWidget({ reverse: [down] });
+  await settle();
+  await fake.options.runAction(statusEdit());
+
+  await widget.undoButton.listeners.click();
+  assert.equal(widget.undoButton.disabled, false);
+
+  await widget.undoButton.listeners.click();
+  assert.equal(calls.filter((call) => call.url.endsWith("/reverse")).length, 2);
+  assert.ok(messageTexts(widget).includes(`Undid your edit: ${STATUS_SUMMARY.undone}`));
+  assert.deepEqual(editEvents(), ["saved", "undo_failed", "undone"]);
+});
+
+test("an edit that can't be undone is refused with the service's reason", async () => {
+  const gone = createResponse({ error: { code: "EDIT_NOT_REVERSIBLE", message: "It was already undone." } }, 422);
+  const { widget, fake, editEvents } = editWidget({ reverse: [gone] });
+  await settle();
+  await fake.options.runAction(statusEdit());
+
+  await widget.undoButton.listeners.click();
+
+  assert.ok(messageTexts(widget).includes("I couldn't undo that edit. It was already undone."));
+  assert.equal(widget.undoButton.disabled, true);
+  assert.deepEqual(editEvents(), ["saved", "undo_refused"]);
+});
+
+test("a comment can't be undone, so Undo isn't offered for it", async () => {
+  const { widget, fake } = editWidget();
+  await settle();
+
+  await fake.options.runAction({
+    ...statusEdit({ done: 'Added your comment to "Fix broken image upload".', undone: null, what: "the comment" }),
+    action: "add_comment",
+    value: { comment: "Looks good" },
+  });
+
+  assert.ok(messageTexts(widget).includes('Added your comment to "Fix broken image upload".'));
+  assert.equal(widget.undoButton.disabled, true);
+});
+
+test("the newest change is undone first, whether an edit or a layout change", async () => {
+  let reads = 0;
+  const { widget, fake, calls } = editWidget({
+    intent: approvedIntent(HIDE_ASSIGNEE),
+    active: () => (reads++ === 0 ? chain() : chain(HIDE_ASSIGNEE)),
+  });
+  await settle();
+  await fake.options.runAction(statusEdit());
+  await submit(widget, "hide the assignee column");
+
+  await widget.undoButton.listeners.click();
+  assert.ok(calls.some((call) => call.url.endsWith("/rollback")), "the layout change goes first");
+  assert.ok(!calls.some((call) => call.url.endsWith("/reverse")));
+
+  await widget.undoButton.listeners.click();
+  assert.ok(calls.some((call) => call.url.endsWith("/reverse")), "then the edit");
+});
+
+test("edits that fail are reported to the study recorder and leave nothing to undo", async () => {
+  const conflict = createResponse(
+    { error: { code: "EDIT_CONFLICT", message: "", details: { field: "status", current_value: { name: "Closed" } } } },
+    409
+  );
+  const { widget, fake, editEvents } = editWidget({ run: conflict });
+  await settle();
+
+  const result = await fake.options.runAction(statusEdit());
+
+  assert.equal(result.status, "conflict");
+  assert.equal(widget.undoButton.disabled, true);
+  assert.deepEqual(editEvents(), ["conflict"]);
+});
