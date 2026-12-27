@@ -20,9 +20,9 @@ Those weeks go to **generated components**. Users get new UI that OpenProject's 
 | Guardrails + diff/rollback | Nov 11 → Nov 25 | 3 | Done (planned Dec 20 → Jan 19) |
 | Generate UI: slow path, composites | Nov 25 → Dec 13 | 4–5 | Done |
 | Adversarial evaluation, implicit signals, study protocol and pilot | Nov 25 → Dec 13 | 4–5 | Done |
-| **Generated components, read-only** | Dec 14 → Jan 6 | 6 | Planned |
-| **Generated components that edit data; suggested components** | Jan 6 → Jan 20 | 7 | Planned |
-| Integrate + test; tag the study build | Jan 20 → Feb 3 | 8 | Planned |
+| **Generated components, read-only** | Dec 14 → Jan 6 | 6 | Done |
+| **Generated components that edit data; suggested components** | Jan 6 → Jan 20 | 7 | Done (2026-12-26) |
+| Integrate + test; tag the study build | Jan 20 → Feb 3 | 8 | Planned in [sprint-8.md](sprint-8.md); starts early |
 | User study | Feb 3 → Feb 17 | 9 | Planned |
 | Report + demo | Feb 17 → Feb 28 | 10 | Planned |
 
